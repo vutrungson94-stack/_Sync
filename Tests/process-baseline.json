@@ -1,7 +1,7 @@
 {
   "$schema": "./process-baseline.schema.json",
   "description": "Sync process baseline",
-  "generatedAtUtc": "2026-11-13T17:05:00+07:00 (coverage section MEASURED 2026-11-13; the adoptionFloor below is intentionally kept at its 2026-10-20 measurements - refreshing it is a separate ratchet step, never an edit upward to fix a run)",
+  "generatedAtUtc": "2026-11-13T19:00:00+07:00 (MEASURED 2026-11-13 by full engine re-scan: platformPathLiterals 74/74, localeKeyWiring 242/242, i18nProseCoverage 290/290 - the adoptionFloor floor values were raised to those parity values; coverage section unchanged; raise-only doctrine)",
   "adoptionFloor": {
     "fileLockDelegation": {
       "minAdoption": 1.0,
@@ -28,20 +28,20 @@
       "why": "UTF8->SHA256->hex over a STRING goes through the shared Get-BuildStringHash; byte-stream file digests are a separate concern and are not counted"
     },
     "platformPathLiterals": {
-      "minAdoption": 0.98,
-      "measured": "49/50",
+      "minAdoption": 1.0,
+      "measured": "74/74",
       "metric": "files constructing a repository path with a backslash separator (production and test)",
       "why": "No shipped file constructs a repository path with a hardcoded Windows backslash separator, so a path built here resolves on POSIX too (production Modules/Steps/Hooks AND the test suite are both scanned)"
     },
     "localeKeyWiring": {
-      "minAdoption": 0.0336,
-      "measured": "9/268",
+      "minAdoption": 1.0,
+      "measured": "242/242",
       "metric": "unreferenced locale keys",
       "why": "Every shipped locale key is reachable from code (no translated strings nobody reads)"
     },
     "i18nProseCoverage": {
-      "minAdoption": 0.0,
-      "measured": "0/154",
+      "minAdoption": 1.0,
+      "measured": "290/290",
       "metric": "log emit sites whose message argument carries translatable English but no locale resolver",
       "why": "User-facing log PROSE routes through a locale resolver (separators, ASCII art and relayed tool output are excluded from the denominator and counted as summary.EmitSitesNonProse; every emit verb is scanned at every position on the line, including Write-Host, Write-Warning and throw; production entry scripts at the tool root are in scope)"
     }
@@ -55,3 +55,4 @@
     "minCommandCoverage": 36
   }
 }
+

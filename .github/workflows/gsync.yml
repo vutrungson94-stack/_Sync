@@ -154,6 +154,20 @@ jobs:
           & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./gsync.ps1 -SelfTest
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Upload process-trend sample
+        # The L5 curve: appended by every SelfTest run (ci channel on CI, local
+        # otherwise). Trend is per-checkout/history state, not a committed file;
+        # the floor comparison inside the gate keeps fresh checkouts safe.
+        if: always()
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: gsync-process-trend
+          path: Tests/TestResults/process-trend.jsonl
+          retention-days: 30
+          compression-level: 9
+          if-no-files-found: ignore
+
       - name: Upload test results
         if: failure() # debug only
         uses: actions/upload-artifact@v7
@@ -334,3 +348,44 @@ jobs:
           platforms: linux/amd64
           push: false
           tags: gsync:ci
+
+  macos:
+    name: macOS (Apple Silicon) self-test + suite
+    needs: syntax
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Cache PSGallery modules
+        uses: actions/cache@v5
+        with:
+          path: ~/.local/share/powershell/Modules
+          key: psgallery-${{ runner.os }}-${{ hashFiles('**/*.psd1', '**/*.psm1') }}
+          restore-keys: |
+            psgallery-${{ runner.os }}-
+
+      - name: Install Pester
+        shell: pwsh
+        run: |
+          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) { Register-PSRepository -Default }
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -ge [version]'5.0.0' -and $_.Version -lt [version]'6.0.0' })) {
+              Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+
+      - name: Self-test gates
+        shell: pwsh
+        run: |
+          $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'gsync.ps1') -SelfTest
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Run the test suite
+        shell: pwsh
+        run: |
+          $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'Run-Tests.ps1') -OutputPath (Join-Path $root 'TestResults')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -216,6 +216,15 @@ if ($SelfTest.IsPresent) {
                 exit 1
             }
             Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsOk' -MessageArgs @($($pm.ClassesAtParity), $($pm.ClassCount), $($pm.MeanAdoption), $($pm.TotalRemaining)))
+            # L5: the trend file is the curve; append ONE record per run. The floor
+            # comparison above covers fresh checkouts; the trend is the SPC series.
+            # Best-effort only: history must not make the self-test red.
+            try {
+                $trendPath = Write-SyncProcessTrend -Metrics $pm -ToolRoot $PSScriptRoot -Channel $(if ($env:GITHUB_ACTIONS) { 'ci' } else { 'local' })
+                Write-Host ("process-trend: sample appended to {0}" -f $trendPath)
+            } catch {
+                Write-Host ("process-trend: history append failed (non-fatal): {0}" -f $_.Exception.Message)
+            }
         } catch { Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsFailedEx' -MessageArgs @($($_.Exception.Message))) -ForegroundColor Red; exit 1 }
     }
     # Security gate (secret scan + sensitive files + dependency audit).
