@@ -53,6 +53,13 @@
     "coveredFiles": 37,
     "floorsNote": "Floor ratcheted to the MEASURED value (36) after audit found the CI gate compared against an untracked magic number (35). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
     "minCommandCoverage": 36
+  },
+  "core": {
+    "scopes": 1,
+    "scopeMap": "flat Pester batch (one call per Tests/*.Tests.ps1); deliberate isolation-free design - see Docs/ADRs/ADR-0001-flat-batch-runner.md",
+    "testsTotal": 180,
+    "passed": 180,
+    "skipped": 0,
+    "skippedMaxAllowed": 0
   }
 }
-

@@ -139,6 +139,40 @@ $summary = [PSCustomObject]@{
 }
 
 $summary | ConvertTo-Json -Depth 5 | Out-File $jsonPath -Encoding UTF8
+
+# Auto-CAR: every failing test opens a corrective-action record. The record is
+# an artefact of the failed gate, not a task somebody remembers to write. CI
+# uploads TestResults/** (car/ included) so the records reach the runner
+# afterwards; the Hygiene-style gate (Tests/CarGate.Tests.ps1) fails on records
+# left open for longer than the disposition budget.
+if ($failCount -gt 0) {
+    $carDir = Join-Path $OutputPath 'car'
+    New-Item -ItemType Directory -Path $carDir -Force | Out-Null
+    foreach ($failedTest in @($result.Failed)) {
+        $slug = ([string]$failedTest.ExpandedName -replace '[^A-Za-z0-9]+', '-').Trim('-')
+        if ($slug.Length -gt 48) { $slug = $slug.Substring(0, 48) }
+        $record = [ordered]@{
+            Schema       = 'car.record.v1'
+            Id           = [guid]::NewGuid().ToString('N')
+            Timestamp    = (Get-Date).ToString('o')
+            Category     = 'VerificationGateFailure'
+            Severity     = 'High'
+            Status       = 'Open'
+            Suggestion   = ("Verification gate failed in test '{0}'. Gate that fired: flat Pester batch verdict (Run-Tests.ps1). Detected by: Pester." -f [string]$failedTest.ExpandedName)
+            Verification = [ordered]@{
+                Scope          = 'flat-batch'
+                FailedTests    = @([string]$failedTest.ExpandedName)
+                GateThatMissed = 'flat Pester batch verdict (Run-Tests.ps1)'
+                DetectedBy     = 'Pester'
+            }
+        }
+        $id8 = [guid]::NewGuid().ToString('N').Substring(0, 8)
+        $sanitized = if ($slug) { $slug } else { $id8 }
+        $carPath = Join-Path $carDir ("car-{0}-{1}.json" -f $id8, $sanitized)
+        $record | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $carPath -Encoding UTF8
+    }
+    Write-Host ("corrective-action records opened: {0}" -f (+ $result.Failed.Count))
+}
 Write-Host (Get-LocaleMessage -Key 'gsync.msg.test.resultsSaved') -ForegroundColor Cyan
 Write-Host (Get-LocaleMessage -Key 'gsync.msg.test.jsonPath' -MessageArgs @($jsonPath))
 Write-Host (Get-LocaleMessage -Key 'gsync.msg.test.summary' -MessageArgs @($passCount, $failCount, $skipCount, $($summary.PassRatePercent))) -ForegroundColor $(if($failCount -gt 0){'Red'}else{'Green'})

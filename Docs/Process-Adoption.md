@@ -35,6 +35,10 @@ Measured evidence on this host (and confirmed by CI):
 | The trend curve is recorded per run | `gsync.ps1 -SelfTest` appends to `Tests/TestResults/process-trend.jsonl` (ci/local channel); CI uploads `gsync-process-trend` | `gsync.ps1`, workflow step |
 | Process ratchet doctrine | Apply raise-only verdicts from engine; floors never lowered to adjuvate a run | this doc + `process-baseline.json` |
 | Flake escapes are tracked | `Tests/flake-ledger.json` + `Tests/FlakeLedger.Tests.ps1` (falsifiability fixtures); committed zero entries; 4/30-day budget | committed |
+| Verifying failing tests open corrective-action records automatically | `Run-Tests.ps1` writes a CAR per failing test on failure; CI uploads `TestResults/car/` | `Run-Tests.ps1`, workflow step |
+| No CAR accumulates stale open records | `Tests/CarGate.Tests.ps1` fails on Open >14 days, falsifiability fixture required | committed |
+| Architectural decisions recorded in ADRs | `Docs/ADRs/` (0001-0003) + index | committed |
+| Maturity verdict recorded honestly | `Docs/CMMI-L5-Assessment.md` (L4 with L5 mechanisms; not CMMI L5) | committed |
 | Stray type-name artifacts cannot ship | CI guard on workspace root (hashtable-as-path coercion) | `gsync.yml` job `syntax` step "Guard against stray type-name artifacts" |
 | Every shipped PowerShell file parses in CI | CI parse gate over 75 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
 | Hygiene gates exist here, too | `Modules/` scanned; `Run-Tests.ps1` flat; `PSScriptAnalyzerSettings.psd1` honoured | `PSScriptAnalyzerSettings.psd1`, CI analyzer step |
