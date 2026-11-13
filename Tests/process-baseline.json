@@ -1,7 +1,7 @@
 {
   "$schema": "./process-baseline.schema.json",
   "description": "Sync process baseline",
-  "generatedAtUtc": "2026-10-20T17:31:02.8298182+07:00",
+  "generatedAtUtc": "2026-11-13T17:05:00+07:00 (coverage section MEASURED 2026-11-13; the adoptionFloor below is intentionally kept at its 2026-10-20 measurements - refreshing it is a separate ratchet step, never an edit upward to fix a run)",
   "adoptionFloor": {
     "fileLockDelegation": {
       "minAdoption": 1.0,
@@ -45,5 +45,13 @@
       "metric": "log emit sites whose message argument carries translatable English but no locale resolver",
       "why": "User-facing log PROSE routes through a locale resolver (separators, ASCII art and relayed tool output are excluded from the denominator and counted as summary.EmitSitesNonProse; every emit verb is scanned at every position on the line, including Write-Host, Write-Warning and throw; production entry scripts at the tool root are in scope)"
     }
+  },
+  "coverage": {
+    "metric": "Pester per-process COMMAND coverage of Modules/ (measured 2026-11-13T17:00 on this repository, not copied from elsewhere)",
+    "measuredCommandCoverage": 37.98,
+    "measuredCommandCount": 6629,
+    "coveredFiles": 37,
+    "floorsNote": "Floor ratcheted to the MEASURED value (36) after audit found the CI gate compared against an untracked magic number (35). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
+    "minCommandCoverage": 36
   }
 }

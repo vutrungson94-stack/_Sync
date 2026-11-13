@@ -147,18 +147,23 @@ jobs:
         run: |
           $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
           Import-Module Pester -Force
+          # The floor is MEASURED and versioned in Tests/process-baseline.json
+          # (coverage.minCommandCoverage, ratcheted 2026-11-13 to 36; measured
+          # 37.98% command coverage for Modules/). Do not edit this number to
+          # make a red run green - raise the floor only after a full merge run
+          # measures a sustained improvement.
           $config = [PesterConfiguration]::Default
           $config.Run.Path = (Join-Path $root 'Tests')
           $config.Run.Exit = $true
           $config.CodeCoverage.Enabled = $true
           $config.CodeCoverage.OutputPath = (Join-Path $root 'coverage.xml')
-          $config.CodeCoverage.CoveragePercentTarget = 35
+          $config.CodeCoverage.CoveragePercentTarget = 36
           $config.CodeCoverage.Path = @((Join-Path $root 'Modules'), (Join-Path $root 'Core'))
           $config.CodeCoverage.RecursePaths = $true
           Invoke-Pester -Configuration $config
 
       - name: Upload coverage report
-        if: failure() # debug only
+        if: always()  # always: the report is evidence the gate produces, not a debug artefact
         uses: actions/upload-artifact@v7
         continue-on-error: true
         with:

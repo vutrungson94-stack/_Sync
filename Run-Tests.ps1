@@ -102,8 +102,10 @@ $jsonPath = Join-Path $OutputPath "gsync_tests_${timestamp}.json"
 
 $testFiles = Get-ChildItem -Path $TestPath -Filter '*.Tests.ps1' | Sort-Object FullName
 if ($testFiles.Count -eq 0) {
-    Write-Host (Get-LocaleMessage -Key 'gsync.msg.test.noTestFiles' -MessageArgs @($TestPath)) -ForegroundColor Yellow
-    exit 0
+    # A checkout with no tests is an infrastructure failure, not a green build:
+    # a silent pass made empty-test CI jobs look green (audited 2026-11-13).
+    Write-Error (Get-LocaleMessage -Key 'gsync.msg.test.noTestFiles' -MessageArgs @($TestPath))
+    exit 2
 }
 
 Write-Host (Get-LocaleMessage -Key 'gsync.msg.test.running' -MessageArgs @($($testFiles.Count))) -ForegroundColor Cyan
