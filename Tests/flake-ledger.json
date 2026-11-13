@@ -1,0 +1,6 @@
+{
+  "description": "Append-only ledger of FLAKES: tests that failed and passed on an equivalent re-run (CI diagnostic, instrumentation context, or a local re-run). This is the second-project counterpart of the flake ledger maintained by the `_Build` tool, kept separate because the tools stay independent (see ADR-0007 in `_Build`). A flake that reaches a green state is recorded like an escape. Enforced by Tests/FlakeLedger.Tests.ps1: no entry may stay open longer than maxOpenDays, and no more than maxNewPerRolling30Days entries may appear in any rolling 30-day window. The committed file must validate clean.",
+  "maxOpenDays": 30,
+  "maxNewPerRolling30Days": 4,
+  "entries": []
+}
