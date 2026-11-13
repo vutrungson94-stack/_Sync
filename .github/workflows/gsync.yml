@@ -120,6 +120,7 @@ jobs:
     needs: syntax
     # Pinned image: ubuntu-latest migrates to Ubuntu 26 (starts 2026-10-19).
     # ubuntu-24.04 is a GitHub-hosted image with pwsh preinstalled, no setup action needed.
+    timeout-minutes: 25
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -182,6 +183,7 @@ jobs:
   ps51-smoke:
     name: Windows PowerShell 5.1 smoke
     needs: syntax
+    timeout-minutes: 20
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -203,6 +205,7 @@ jobs:
   sbom:
     name: SBOM + provenance (CycloneDX)
     needs: syntax
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -238,6 +241,7 @@ jobs:
   coverage:
     name: Code coverage
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     needs: test
     steps:
       - uses: actions/checkout@v7
@@ -287,6 +291,7 @@ jobs:
   otel:
     name: OTLP telemetry export
     needs: syntax
+    timeout-minutes: 10
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -310,6 +315,7 @@ jobs:
   arm64:
     name: Native arm64 build
     needs: syntax
+    timeout-minutes: 20
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
@@ -326,6 +332,7 @@ jobs:
   container:
     name: Container build (multi-arch)
     needs: syntax
+    timeout-minutes: 30
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -352,6 +359,7 @@ jobs:
   macos:
     name: macOS (Apple Silicon) self-test + suite
     needs: syntax
+    timeout-minutes: 25
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -389,3 +397,4 @@ jobs:
           $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
           & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'Run-Tests.ps1') -OutputPath (Join-Path $root 'TestResults')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
