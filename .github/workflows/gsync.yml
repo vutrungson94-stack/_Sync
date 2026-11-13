@@ -21,8 +21,103 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  syntax:
+    name: Parse + PSScriptAnalyzer
+    runs-on: ubuntu-24.04
+    # Bounded: the default 6 h would let a wedged step burn the whole budget.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Cache PSGallery modules
+        uses: actions/cache@v5
+        with:
+          path: ~/.local/share/powershell/Modules
+          key: psgallery-${{ runner.os }}-${{ hashFiles('**/*.psd1', '**/*.psm1') }}
+          restore-keys: |
+            psgallery-${{ runner.os }}-
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          if (-not (Get-PSRepository -Name PSGallery -ErrorAction SilentlyContinue)) { Register-PSRepository -Default }
+          [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+          Set-PSRepository PSGallery -InstallationPolicy Trusted
+          if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
+              Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+
+      - name: Parse every shipped script
+        shell: pwsh
+        run: |
+          $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
+          # Shipped sources only: lib, core, steps, plugins, tests and the module
+          # surface are what CI verifies; generated trees and caches are not.
+          $exclude = '\\.git\\|\\.gbuild\\|\\.sync_snapshots'
+          $exclude += '|build-reports\\|logs\\|TestResults\\|\\.tools\\|\\obj\\|\\bin\\'
+          $files = Get-ChildItem -Path $root -Recurse -Include '*.ps1', '*.psm1', '*.psd1' -File |
+            Where-Object { $_.FullName -notmatch $exclude }
+          $failed = 0
+          foreach ($f in $files) {
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors)
+            if ($errors -and $errors.Count -gt 0) {
+              $failed++
+              Write-Error ("$($f.Name):$($errors[0].Extent.StartLineNumber) $($errors[0].Message)")
+            }
+          }
+          Write-Host "Parsed $($files.Count) file(s), $failed with errors"
+          if ($failed -gt 0) { exit 1 }
+
+      - name: Guard against stray type-name artifacts
+        # Regression guard: invoking gsync with a literal hashtable instead of a
+        # splatted variable (`& cmd @{...}` vs `& cmd @args`) coerces the
+        # hashtable to "System.Collections.Hashtable" and binds it as a path,
+        # which has created a stray artifact directory outside _Sync.
+        shell: pwsh
+        run: |
+          $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
+          $patterns = @('System.Collections.*', 'System.Object', 'System.Management.Automation.*')
+          $hits = [System.Collections.Generic.List[string]]::new()
+          foreach ($p in $patterns) {
+            foreach ($item in @(Get-ChildItem -LiteralPath $root -Force -Filter $p -ErrorAction SilentlyContinue)) {
+              $hits.Add($item.FullName) | Out-Null
+            }
+          }
+          if ($hits.Count -gt 0) {
+            Write-Host 'Stray type-name artifact(s) detected in workspace root (possible hashtable-as-path coercion):'
+            $hits | Sort-Object -Unique | ForEach-Object { Write-Host " - $_" }
+            exit 1
+          }
+          Write-Host 'No stray type-name artifacts detected in workspace root'
+
+      - name: PSScriptAnalyzer (Error severity only)
+        # The project's own PSScriptAnalyzerSettings.psd1 is honoured (TypeNotFound
+        # excluded) so CI agrees with a local run instead of red-lighting a rule
+        # the repo deliberately does not enforce.
+        shell: pwsh
+        run: |
+          $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
+          $settings = Join-Path $root 'PSScriptAnalyzerSettings.psd1'
+          $exclude = '\\.git\\|\\.gbuild\\|\\.sync_snapshots'
+          $exclude += '|build-reports\\|logs\\|TestResults\\|\\.tools\\|\\obj\\|\\bin\\'
+          $files = Get-ChildItem -Path $root -Recurse -Include '*.ps1', '*.psm1', '*.psd1' -File |
+            Where-Object { $_.FullName -notmatch $exclude }
+          $count = 0
+          foreach ($f in $files) {
+            Invoke-ScriptAnalyzer -Path $f.FullName -Settings $settings -ErrorAction SilentlyContinue |
+              Where-Object Severity -eq 'Error' | ForEach-Object {
+                Write-Error "$($_.ScriptName):$($_.Line): $($_.Message)"
+                $count++
+              }
+          }
+          if ($count -gt 0) { exit 1 }
+
   test:
     name: Pester batch (fail-closed)
+    needs: syntax
     # Pinned image: ubuntu-latest migrates to Ubuntu 26 (starts 2026-10-19).
     # ubuntu-24.04 is a GitHub-hosted image with pwsh preinstalled, no setup action needed.
     runs-on: ubuntu-24.04
@@ -72,6 +167,7 @@ jobs:
 
   ps51-smoke:
     name: Windows PowerShell 5.1 smoke
+    needs: syntax
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -92,6 +188,7 @@ jobs:
 
   sbom:
     name: SBOM + provenance (CycloneDX)
+    needs: syntax
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -175,6 +272,7 @@ jobs:
 
   otel:
     name: OTLP telemetry export
+    needs: syntax
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -193,3 +291,40 @@ jobs:
           Add-SyncMetric -Name 'gsync_ci_run_total' -Value 1
           $ok = Push-MetricsOtlp -ServiceName 'gsync-ci'
           if (-not $ok) { Write-Error 'OTLP export failed'; exit 1 }
+
+
+  arm64:
+    name: Native arm64 build
+    needs: syntax
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Self-test gates on arm64
+        shell: pwsh
+        run: |
+          $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'gsync.ps1') -SelfTest
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+  container:
+    name: Container build (multi-arch)
+    needs: syntax
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build linux/amd64 and linux/arm64
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+          tags: gsync:ci
