@@ -142,10 +142,6 @@
   "gsync.msg.event.handlerFailedWithSource": "同步事件处理程序对 '{0}' 失败，位于 {1}:{2}：{3}",
   "gsync.msg.event.handlerFailed": "同步事件处理程序对 '{0}' 失败：{1}",
   "gsync.msg.event.invalidManager": "Add-SyncEventListener: 管理器无效。",
-  "gsync.msg.autocommit.disabled": "AutoCommit: 配置中已禁用",
-  "gsync.msg.autocommit.smartStaged": "AutoCommit: 已智能暂存 {0} 个文件",
-  "gsync.msg.autocommit.noFiles": "AutoCommit: 没有暂存任何文件",
-  "gsync.msg.autocommit.success": "AutoCommit: 成功 - 已提交 {0} 个文件",
   "gsync.msg.security.patternMatch": "[安全] 在以下位置匹配到机密模式：{0}",
   "gsync.msg.security.noStateKey": "未设置 GSYNC_STATE_KEY；无法保护该值。",
   "gsync.msg.security.noStateKeyUnprotect": "未设置 GSYNC_STATE_KEY；无法解除保护该值。",
@@ -182,7 +178,6 @@
   "gsync.msg.locale.notFound": "未找到语言包 '{0}'，保持 '{1}'。",
   "gsync.msg.logging.invalidWidth": "宽度无效",
   "gsync.msg.logging.endedAt": "=== 日志结束于 {0} ===",
-  "gsync.msg.progress.bar": "[{0}%] {1} > {2}",
   "gsync.msg.metrics.otlpFailed": "[指标] OTLP 推送失败：{0}",
   "gsync.msg.rules.excludedExtension": "按扩展名排除：{0}",
   "gsync.msg.rules.excludedDirectory": "按目录排除：{0}",
@@ -240,5 +235,8 @@
   "gsync.msg.selftest.otlpInvalid": "OTLP 正文不是有效的 OTLP 指标负载",
   "gsync.msg.dependency.requiredMissing": "缺少必需的依赖项；在触及 repository 之前中止。",
   "gsync.msg.dependency.failed": "依赖项 '{0}' 失败：{1}",
-  "gsync.msg.dependency.warning": "依赖项 '{0}' 警告：{1}"
+  "gsync.msg.dependency.warning": "依赖项 '{0}' 警告：{1}",
+  "gsync.msg.supplyChain.generated": "供应链产物：SBOM {0}，来源证明 {1}",
+  "gsync.msg.supplyChain.policyFailed": "SBOM 策略阻止了 {0} 个组件",
+  "gsync.msg.supplyChain.failed": "供应链产物生成失败：{0}"
 }

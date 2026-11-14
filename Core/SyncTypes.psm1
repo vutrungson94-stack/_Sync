@@ -1,4 +1,5 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
+Set-StrictMode -Version 1.0
 # File: _Sync/Core/SyncTypes.psm1
 # Purpose: Constants and lightweight types for the Sync system.
 # Convention: No hardcoding, portable, professional implementation.
@@ -73,15 +74,6 @@ $script:SyncLogLevels = @{
     'Debug'  = 3
 }
 
-function Get-SyncLogColorMap {
-    [CmdletBinding()]
-    param()
-
-Set-StrictMode -Version 1.0
-    $clone = @{}
-    foreach ($k in $script:SyncLogColors.Keys) { $clone[$k] = $script:SyncLogColors[$k] }
-    return $clone
-}
 
 function Get-SyncLogColor {
     [CmdletBinding()]
@@ -188,5 +180,5 @@ function ConvertTo-Hashtable {
     ISyncLogger: Log(), Info(), Warn(), Error(), Success(), Debug(), SetLevel()
 #>
 
-Export-ModuleMember -Function @('New-SyncError', 'ConvertTo-Hashtable', 'Get-SyncLogColorMap', 'Get-SyncLogColor', 'Get-SyncLogLevelValue')
+Export-ModuleMember -Function @('New-SyncError', 'ConvertTo-Hashtable', 'Get-SyncLogColor', 'Get-SyncLogLevelValue')
 

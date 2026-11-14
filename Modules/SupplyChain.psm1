@@ -339,8 +339,12 @@ function Invoke-SyncSupplyChainChecks {
     if ($cfg.policy.enabled) {
         $gate = Invoke-SyncSbomPolicyGate -SbomPath $sbomPath -Root $Root -State $State
     }
+    # The gate result used to be discarded: Passed was hardcoded true even when
+    # the policy blocked a component. Propagate it so the live path can act.
+    $passed = $true
+    if ($gate -and -not [bool]$gate.Passed) { $passed = $false }
     return [PSCustomObject]@{
-        Passed         = $true
+        Passed         = $passed
         SbomPath       = $sbomPath
         ProvenancePath = $provenancePath
         Policy         = $gate

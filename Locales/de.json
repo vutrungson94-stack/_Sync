@@ -142,10 +142,6 @@
   "gsync.msg.event.handlerFailedWithSource": "Der Handler für das Synchronisierungsereignis '{0}' ist in {1}:{2} fehlgeschlagen: {3}",
   "gsync.msg.event.handlerFailed": "Der Handler für das Synchronisierungsereignis '{0}' ist fehlgeschlagen: {1}",
   "gsync.msg.event.invalidManager": "Add-SyncEventListener: ungültiger Manager.",
-  "gsync.msg.autocommit.disabled": "AutoCommit: in der Konfiguration deaktiviert",
-  "gsync.msg.autocommit.smartStaged": "AutoCommit: {0} Datei(en) intelligent gestaged",
-  "gsync.msg.autocommit.noFiles": "AutoCommit: keine Dateien gestaged",
-  "gsync.msg.autocommit.success": "AutoCommit: erfolgreich - {0} Datei(en) committet",
   "gsync.msg.security.patternMatch": "[SICHERHEIT] Geheimnismuster erkannt in: {0}",
   "gsync.msg.security.noStateKey": "GSYNC_STATE_KEY ist nicht gesetzt; der Wert kann nicht geschützt werden.",
   "gsync.msg.security.noStateKeyUnprotect": "GSYNC_STATE_KEY ist nicht gesetzt; der Wert kann nicht entschlüsselt werden.",
@@ -182,7 +178,6 @@
   "gsync.msg.locale.notFound": "Gebietsschema '{0}' nicht gefunden, '{1}' bleibt aktiv.",
   "gsync.msg.logging.invalidWidth": "Ungültige Breite",
   "gsync.msg.logging.endedAt": "=== Protokoll beendet um {0} ===",
-  "gsync.msg.progress.bar": "[{0}%] {1} > {2}",
   "gsync.msg.metrics.otlpFailed": "[METRIKEN] OTLP-Push fehlgeschlagen: {0}",
   "gsync.msg.rules.excludedExtension": "Nach Erweiterung ausgeschlossen: {0}",
   "gsync.msg.rules.excludedDirectory": "Nach Verzeichnis ausgeschlossen: {0}",
@@ -240,5 +235,8 @@
   "gsync.msg.selftest.otlpInvalid": "OTLP-Body ist kein gültiger OTLP-Metrics-Payload",
   "gsync.msg.dependency.requiredMissing": "Erforderliche Abhängigkeiten fehlen; Abbruch vor dem Zugriff auf das Repository.",
   "gsync.msg.dependency.failed": "Abhängigkeit '{0}' fehlgeschlagen: {1}",
-  "gsync.msg.dependency.warning": "Abhängigkeit '{0}' Warnung: {1}"
+  "gsync.msg.dependency.warning": "Abhängigkeit '{0}' Warnung: {1}",
+  "gsync.msg.supplyChain.generated": "Supply-Chain-Artefakte: SBOM {0}, Provenienz {1}",
+  "gsync.msg.supplyChain.policyFailed": "SBOM-Richtlinie hat {0} Komponente(n) blockiert",
+  "gsync.msg.supplyChain.failed": "Supply-Chain-Artefakte konnten nicht erzeugt werden: {0}"
 }

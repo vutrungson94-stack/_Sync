@@ -142,10 +142,6 @@
   "gsync.msg.event.handlerFailedWithSource": "Le gestionnaire d'événement de synchronisation a échoué pour '{0}' dans {1}:{2} : {3}",
   "gsync.msg.event.handlerFailed": "Le gestionnaire d'événement de synchronisation a échoué pour '{0}' : {1}",
   "gsync.msg.event.invalidManager": "Add-SyncEventListener : gestionnaire invalide.",
-  "gsync.msg.autocommit.disabled": "AutoCommit : désactivé dans la configuration",
-  "gsync.msg.autocommit.smartStaged": "AutoCommit : {0} fichier(s) indexé(s) intelligemment",
-  "gsync.msg.autocommit.noFiles": "AutoCommit : aucun fichier indexé",
-  "gsync.msg.autocommit.success": "AutoCommit : succès - {0} fichier(s) commité(s)",
   "gsync.msg.security.patternMatch": "[SÉCURITÉ] Motif de secret détecté dans : {0}",
   "gsync.msg.security.noStateKey": "GSYNC_STATE_KEY n'est pas défini ; impossible de protéger la valeur.",
   "gsync.msg.security.noStateKeyUnprotect": "GSYNC_STATE_KEY n'est pas défini ; impossible de déprotéger la valeur.",
@@ -182,7 +178,6 @@
   "gsync.msg.locale.notFound": "Paramètres régionaux '{0}' introuvables, conservation de '{1}'.",
   "gsync.msg.logging.invalidWidth": "Largeur invalide",
   "gsync.msg.logging.endedAt": "=== Journal terminé à {0} ===",
-  "gsync.msg.progress.bar": "[{0}%] {1} > {2}",
   "gsync.msg.metrics.otlpFailed": "[MÉTRIQUES] Échec du push OTLP : {0}",
   "gsync.msg.rules.excludedExtension": "Extension exclue : {0}",
   "gsync.msg.rules.excludedDirectory": "Répertoire exclu : {0}",
@@ -240,5 +235,8 @@
   "gsync.msg.selftest.otlpInvalid": "le corps OTLP n'est pas un payload OTLP metrics valide",
   "gsync.msg.dependency.requiredMissing": "Les dépendances requises sont manquantes ; abandon avant de toucher au dépôt.",
   "gsync.msg.dependency.failed": "La dépendance '{0}' a échoué : {1}",
-  "gsync.msg.dependency.warning": "Dépendance '{0}' avertissement : {1}"
+  "gsync.msg.dependency.warning": "Dépendance '{0}' avertissement : {1}",
+  "gsync.msg.supplyChain.generated": "Artefacts de chaîne d'approvisionnement : SBOM {0}, provenance {1}",
+  "gsync.msg.supplyChain.policyFailed": "La politique SBOM a bloqué {0} composant(s)",
+  "gsync.msg.supplyChain.failed": "Échec de la génération de la chaîne d'approvisionnement : {0}"
 }

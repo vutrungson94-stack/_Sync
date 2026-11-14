@@ -300,26 +300,6 @@ function _2Col {
     else    { Write-Host "" }
 }
 
-function Show-ProgressBar {
-    [CmdletBinding()]
-    param(
-        [int]$Current,
-        [int]$Total,
-        [string]$Label
-    )
-    if ($Total -le 0) { $Total = 1 }
-    $pct  = [int][Math]::Min([Math]::Ceiling($Current / $Total * 100), 100)
-    $barWidth = $script:LogConfig.ProgressBarWidth
-    $fill = [int][Math]::Min([Math]::Floor($pct / 100.0 * $barWidth), $barWidth)
-    $bar  = ("█" * $fill) + ("░" * ($barWidth - $fill))
-
-    $infoColor = Resolve-SafeColor -ColorName 'Info' -Fallback 'Cyan'
-    $grayColor = Resolve-SafeColor -ColorName 'Gray' -Fallback 'DarkGray'
-
-    Write-Host ""
-    Write-Host (Get-LocaleMessage -Key 'gsync.msg.progress.bar' -MessageArgs @($($pct.ToString('D2')), $bar, $Label)) -ForegroundColor $infoColor
-    Write-Host ($script:LogConfig.SeparatorChar * $script:GW) -ForegroundColor $grayColor
-}
 
 function Write-Done {
     [CmdletBinding()]
@@ -388,44 +368,9 @@ function Write-Sep {
         Write-Log $Message -Level ERROR -Color 'Err'
     }
 
-function Set-LogSyncConfig {
-    [CmdletBinding()]
-    param([PSCustomObject]$Config)
-    $script:LogSyncConfig = $Config
-}
 
-function Set-LogCorrelationId {
-    [CmdletBinding()]
-    param([Parameter(Mandatory)][string]$Id)
-    $script:LogCorrelationId = $Id
-}
 
-function Get-LogCorrelationId {
-    [CmdletBinding()]
-    param()
-    return $script:LogCorrelationId
-}
 
-function Write-JsonLog {
-    [CmdletBinding()]
-    param(
-        [Parameter(Mandatory)][string]$Message,
-        [string]$Level = 'Info',
-        [hashtable]$Data = @{}
-    )
-    try {
-        $Message = Protect-GSyncLogMessage -Message $Message -State $null
-        $logFile = if ($script:CurrentLogFile) { "$($script:CurrentLogFile).json" } else { Join-Path $PSScriptRoot "../.gsync.log.json" }
-        $entry = @{
-            timestamp     = (Get-Date).ToString('o')
-            level         = $Level.ToUpper()
-            message       = $Message
-            correlationId = if ($script:LogCorrelationId) { $script:LogCorrelationId } else { '' }
-            data          = $Data
-        } | ConvertTo-Json -Compress -Depth 3
-        $entry | Out-File -FilePath $logFile -Append -Encoding utf8
-    } catch { }
-}
 
 function Remove-GSyncCredentials {
     # Clear credential-bearing environment variables after sync completes
@@ -434,8 +379,8 @@ function Remove-GSyncCredentials {
     }
 }
 
-    Export-ModuleMember -Function @('Set-LogLevel', 'Set-LogSyncConfig', 'Set-LogCorrelationId', 'Get-LogCorrelationId', 'Write-Log', '_2Col', 'Show-ProgressBar', `
+    Export-ModuleMember -Function @('Set-LogLevel', 'Write-Log', '_2Col', `
       'Write-Done', 'Write-Fail', 'Write-Info', 'Write-Warn', `
       'Write-GSyncError', 'Write-Success', 'Write-Sep', 'Start-Log', 'Stop-Log', 'Get-VisualLength', 'Resolve-SafeColor', `
-      'Write-JsonLog', 'Remove-GSyncCredentials', 'Protect-GSyncLogMessage'
+      'Remove-GSyncCredentials', 'Protect-GSyncLogMessage'
   )

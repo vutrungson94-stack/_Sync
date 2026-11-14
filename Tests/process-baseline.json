@@ -1,40 +1,40 @@
 {
   "$schema": "./process-baseline.schema.json",
   "description": "Sync process baseline",
-  "generatedAtUtc": "2026-11-14T10:20:00+07:00 (MEASURED 2026-11-14 after removing the four _Build-only classes that scored 0/0 as 1.0: platformPathLiterals 79/79, localeKeyWiring 242/242, i18nProseCoverage 292/292; only measured classes enter the mean)",
+  "generatedAtUtc": "2026-11-14T12:00:00+07:00 (MEASURED 2026-11-14: platformPathLiterals 81/81, localeKeyWiring 240/240, i18nProseCoverage 298/371 after the prompt/error verbs were added to the scan; only measured classes enter the mean)",
   "adoptionFloor": {
     "platformPathLiterals": {
       "minAdoption": 1.0,
-      "measured": "79/79",
+      "measured": "81/81",
       "metric": "files constructing a repository path with a backslash separator (production and test)",
       "why": "No shipped file constructs a repository path with a hardcoded Windows backslash separator, so a path built here resolves on POSIX too (production Modules/Steps/Hooks AND the test suite are both scanned)"
     },
     "localeKeyWiring": {
       "minAdoption": 1.0,
-      "measured": "242/242",
+      "measured": "240/240",
       "metric": "unreferenced locale keys",
       "why": "Every shipped locale key is reachable from code (no translated strings nobody reads)"
     },
     "i18nProseCoverage": {
-      "minAdoption": 1.0,
-      "measured": "292/292",
-      "metric": "log emit sites whose message argument carries translatable English but no locale resolver",
-      "why": "User-facing log PROSE routes through a locale resolver (separators, ASCII art and relayed tool output are excluded from the denominator and counted as summary.EmitSitesNonProse; every emit verb is scanned at every position on the line, including Write-Host, Write-Warning and throw; production entry scripts at the tool root are in scope)"
+      "minAdoption": 0.80,
+      "measured": "298/371",
+      "metric": "user-facing emit sites whose message argument carries translatable English but no locale resolver (Write-GSyncError, Write-StepTitle, Confirm-YesNo and Read-Host are now included)",
+      "why": "The metric used to exclude prompt and error paths, so it reported 100% while dozens of operator-facing strings were hardcoded. The scope was widened on 2026-11-14; 73 guards remain and the floor is the measured value until the backlog is localized."
     }
   },
   "coverage": {
     "metric": "Pester per-process COMMAND coverage of Modules/ (measured 2026-11-14T10:48 on this repository, not copied from elsewhere)",
-    "measuredCommandCoverage": 44.36,
+    "measuredCommandCoverage": 49.92,
     "measuredCommandCount": 6629,
     "coveredFiles": 37,
-    "floorsNote": "Floor ratcheted to 37 after the 2026-11-14 full run measured 44.36% Pester coverage (191 tests). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
-    "minCommandCoverage": 37
+    "floorsNote": "Floor ratcheted to 49 after the 2026-11-14 full run measured 49.92% Pester coverage (195 tests). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
+    "minCommandCoverage": 49
   },
   "core": {
     "scopes": 1,
     "scopeMap": "flat Pester batch (one call per Tests/*.Tests.ps1); deliberate isolation-free design - see Docs/ADRs/ADR-0001-flat-batch-runner.md",
-    "testsTotal": 191,
-    "passed": 191,
+    "testsTotal": 195,
+    "passed": 195,
     "skipped": 0,
     "skippedMaxAllowed": 0
   }

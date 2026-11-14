@@ -41,6 +41,24 @@ Describe 'CAR queue (Tests/TestResults/car)' {
             return $stale.ToArray()
         }
         $script:Fixtures = New-Object System.Collections.Generic.List[string]
+        # Closure-effectiveness: a CAR marked Resolved without N consecutive
+        # green runs is paperwork, not evidence. The old gate only checked that
+        # open records were not stale, so a resolved CAR with no proof passed.
+        $script:ClosureFn = {
+            param([string]$Dir, [int]$MinGreenRuns)
+            $findings = New-Object System.Collections.Generic.List[string]
+            if (-not (Test-Path -LiteralPath $Dir -PathType Container)) { return @() }
+            foreach ($item in @(Get-ChildItem -LiteralPath $Dir -Filter 'car-*.json' -File -ErrorAction SilentlyContinue)) {
+                $car = $null
+                try { $car = Get-Content -LiteralPath $item.FullName -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop }
+                catch { $findings.Add("$($item.Name): unparsable CAR record"); continue }
+                if ([string]$car.Status -ne 'Resolved') { continue }
+                $runs = 0
+                if ($car.PSObject.Properties.Name -contains 'ClosureGreenRuns') { [void][int]::TryParse([string]$car.ClosureGreenRuns, [ref]$runs) }
+                if ($runs -lt $MinGreenRuns) { $findings.Add("$($item.Name): resolved without $MinGreenRuns consecutive green runs") }
+            }
+            return $findings.ToArray()
+        }
     }
 
     AfterAll {
@@ -70,6 +88,30 @@ Describe 'CAR queue (Tests/TestResults/car)' {
             Remove-Item -LiteralPath (Join-Path $tmp 'car-stale.json') -Force
             $foundClean = @(& $script:GateFn $tmp ([datetime]::UtcNow) 14)
             $foundClean.Count | Should -Be 0
+        } finally {
+            Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        }
+    }
+
+    It 'a resolved CAR must carry closure evidence' {
+        $dir = Join-Path (Split-Path -Parent $PSScriptRoot) 'TestResults'
+        $dir = [System.IO.Path]::GetFullPath((Join-Path $dir 'car'))
+        $findings = @(& $script:ClosureFn $dir 3)
+        $findings | Should -BeNullOrEmpty -Because ($findings -join '; ')
+    }
+
+    It 'the closure gate fails loudly without green-run evidence (falsifiability)' {
+        $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('gsync-car-closure-' + [guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $tmp -Force | Out-Null
+        try {
+            $car = [ordered]@{ Schema = 'car.record.v1'; Id = 'test'; Timestamp = ([datetime]::UtcNow).ToString('o'); Status = 'Resolved'; Suggestion = 'test' }
+            $car | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $tmp 'car-no-evidence.json') -Encoding UTF8
+            $found = @(& $script:ClosureFn $tmp 3)
+            $found.Count | Should -BeGreaterThan 0 -Because 'resolved without green runs is not closure'
+
+            $car.ClosureGreenRuns = 3
+            $car | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $tmp 'car-no-evidence.json') -Encoding UTF8
+            @(& $script:ClosureFn $tmp 3).Count | Should -Be 0
         } finally {
             Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
         }

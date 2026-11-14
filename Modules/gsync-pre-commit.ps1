@@ -6,66 +6,33 @@ param($Config)
 Set-StrictMode -Version 1.0
 $script:EmDash = if ($PSVersionTable.PSVersion -ge [Version]'5.1') { [char]0x2014 } else { '-' }
 
+# Smart staging and the canonical secret gate live in AutoCommit. Importing them
+# here removes the second, drifted copy of both rules that used to live in this
+# hook.
+if (-not (Get-Command Get-SmartAutoStageChanges -ErrorAction SilentlyContinue)) {
+    $autoPath = Join-Path $PSScriptRoot 'AutoCommit.psm1'
+    if (Test-Path -LiteralPath $autoPath) { Import-Module $autoPath -Force -Global -DisableNameChecking -ErrorAction SilentlyContinue }
+}
+
 # Pre-commit hook: validate commit before allowing it (Non-Interactive Auto-Smart)
 Write-Debug (Get-LocaleMessage -Key 'gsync.msg.hook.preCommitStarted')
 
 # --- Auto Smart Commit Integration ---
 if ($Config.autoCommit -and $Config.autoCommit.enabled) {
-    # Step 1: Smart auto-staging
+    # Step 1: Smart auto-staging (single owner: AutoCommit.Get-SmartAutoStageChanges)
     if ($Config.autoCommit.smartStaging) {
-        $staged = & git diff --cached --name-only
-        if ($staged) {
-            # Unstage all
+        $staged = @(& git diff --cached --name-only)
+        if ($staged.Count -gt 0) {
+            $smartFiles = @(Get-SmartAutoStageChanges -StagedFiles $staged -AutoConfig $Config.autoCommit)
+            # Unstage all, then re-stage only the files the shared rules accept.
             & git reset HEAD $staged 2>$null
-            
-            # Re-stage only smart changes
-            foreach ($file in $staged) {
-                $ext = [System.IO.Path]::GetExtension($file)
-                $excludedExts = $Config.autoCommit.excludedExtensions
-                
-                # Check extension
-                if ($excludedExts -contains $ext) { continue }
-                
-                # Check directory exclusion
-                $excludedDirs = $Config.autoCommit.excludedDirectories
-                $isExcluded = $false
-                $normalized = $file.Replace('\', '/')
-                foreach ($d in $excludedDirs) {
-                    $dirName = $d.TrimEnd('/').TrimEnd('\')
-                    if ($normalized.StartsWith("$dirName/")) {
-                        $isExcluded = $true; break
-                    }
-                }
-                if (-not $isExcluded) { & git add $file 2>$null }
-            }
+            foreach ($file in $smartFiles) { & git add $file 2>$null }
         }
     }
     
-    # Step 2: Smart secret blocking (canonical scanner in Security.psm1)
+    # Step 2: Smart secret blocking (single owner: AutoCommit.Test-SmartSecretBlocking)
     if ($Config.security -and $Config.security.enabled -and $Config.security.blockOnMatch) {
-        $patterns = @($Config.security.secretPatterns)
-        if ($patterns.Count -eq 0 -and (Get-Command Get-SyncSecretPatternCatalog -ErrorAction SilentlyContinue)) {
-            $patterns = @(Get-SyncSecretPatternCatalog)
-        }
-        $staged = @(git diff --cached --name-only)
-        $blocked = @()
-        if (Get-Command Invoke-SyncSecretScan -ErrorAction SilentlyContinue) {
-            $blocked = @((Invoke-SyncSecretScan -Files $staged -Patterns $patterns) | Select-Object -ExpandProperty File -Unique)
-        } else {
-            foreach ($file in $staged) {
-                if (Test-Path $file) {
-                    try {
-                        $content = Get-Content $file -Raw -ErrorAction SilentlyContinue
-                        foreach ($p in $patterns) {
-                            if ($content -match $p) {
-                                $blocked += $file
-                                break
-                            }
-                        }
-                    } catch { }
-                }
-            }
-        }
+        $blocked = @(Test-SmartSecretBlocking -SecurityConfig $Config.security)
         
         if ($blocked.Count -gt 0) {
             Write-Warning (Get-LocaleMessage -Key 'gsync.msg.hook.autoBlock' -MessageArgs @($($blocked.Count)))

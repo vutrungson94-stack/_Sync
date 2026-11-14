@@ -142,10 +142,6 @@
   "gsync.msg.event.handlerFailedWithSource": "同期イベントハンドラー '{0}' が {1}:{2} で失敗しました: {3}",
   "gsync.msg.event.handlerFailed": "同期イベントハンドラー '{0}' が失敗しました: {1}",
   "gsync.msg.event.invalidManager": "Add-SyncEventListener: マネージャーが無効です。",
-  "gsync.msg.autocommit.disabled": "AutoCommit: 設定で無効です",
-  "gsync.msg.autocommit.smartStaged": "AutoCommit: {0} 件のファイルをスマートにステージしました",
-  "gsync.msg.autocommit.noFiles": "AutoCommit: ステージされたファイルはありません",
-  "gsync.msg.autocommit.success": "AutoCommit: 成功 - {0} 件をコミットしました",
   "gsync.msg.security.patternMatch": "[セキュリティ] 機微なパターンを検出: {0}",
   "gsync.msg.security.noStateKey": "GSYNC_STATE_KEY が設定されていません。値を保護できません。",
   "gsync.msg.security.noStateKeyUnprotect": "GSYNC_STATE_KEY が設定されていません。値の保護を解除できません。",
@@ -182,7 +178,6 @@
   "gsync.msg.locale.notFound": "ロケール '{0}' が見つからないため、'{1}' のままにします。",
   "gsync.msg.logging.invalidWidth": "幅が無効です",
   "gsync.msg.logging.endedAt": "=== ログ終了 {0} ===",
-  "gsync.msg.progress.bar": "[{0}%] {1} > {2}",
   "gsync.msg.metrics.otlpFailed": "[メトリクス] OTLP プッシュに失敗しました: {0}",
   "gsync.msg.rules.excludedExtension": "拡張子で除外: {0}",
   "gsync.msg.rules.excludedDirectory": "ディレクトリで除外: {0}",
@@ -240,5 +235,8 @@
   "gsync.msg.selftest.otlpInvalid": "OTLP 本文は有効な OTLP メトリクスペイロードではありません",
   "gsync.msg.dependency.requiredMissing": "必要な依存関係が欠落しています。repository に触れる前に中止します。",
   "gsync.msg.dependency.failed": "依存関係 '{0}' が失敗しました：{1}",
-  "gsync.msg.dependency.warning": "依存関係 '{0}' 警告：{1}"
+  "gsync.msg.dependency.warning": "依存関係 '{0}' 警告：{1}",
+  "gsync.msg.supplyChain.generated": "サプライチェーン成果物: SBOM {0}、来歴 {1}",
+  "gsync.msg.supplyChain.policyFailed": "SBOM ポリシーが {0} 個のコンポーネントをブロックしました",
+  "gsync.msg.supplyChain.failed": "サプライチェーン成果物の生成に失敗しました: {0}"
 }

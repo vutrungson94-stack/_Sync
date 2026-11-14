@@ -1,4 +1,5 @@
 #Requires -Version 5.1
+Set-StrictMode -Version 1.0
 # Event dependency: canonical Send-GSyncEventSafe lives in EventBus.psm1 (same dir).
 if (-not (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue)) {
     Import-Module (Join-Path $PSScriptRoot 'EventBus.psm1') -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue
@@ -19,82 +20,12 @@ if (-not (Get-Command New-AiCommitSummary -ErrorAction SilentlyContinue)) {
     $aiPath = Join-Path $PSScriptRoot 'AiCommit.psm1'
     if (Test-Path $aiPath) { Import-Module $aiPath -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue }
 }
-# Main auto commit function
-function Start-AutoCommit {
-    param(
-        [PSCustomObject]$Config,
-        [string]$CommitMessage,
-        [string]$RepoRoot = (Get-Location)
-    )
-
-Set-StrictMode -Version 1.0
-    
-    if (-not $Config.autoCommit.enabled) {
-        Write-Log (Get-LocaleMessage -Key 'gsync.msg.autocommit.disabled') -Level Info
-        return $false
-    }
-    
-    Push-Location $RepoRoot
-    try {
-        # Step 1: Smart staging
-        if ($Config.autoCommit.smartStaging) {
-            $staged = & git diff --cached --name-only
-            $smartFiles = Get-SmartAutoStageChanges -StagedFiles $staged -Config $Config.autoCommit
-            
-            # Unstage all first
-            if ($staged) { & git reset HEAD $staged 2>$null }
-            
-            # Re-stage only smart files
-            foreach ($file in $smartFiles) {
-                & git add $file 2>$null
-            }
-            
-            Write-Log (Get-LocaleMessage -Key 'gsync.msg.autocommit.smartStaged' -MessageArgs @($($smartFiles.Count))) -Level Info
-        }
-        
-        # Step 2: Security scan
-        if ($Config.security.enabled -and $Config.security.blockOnMatch) {
-            $blocked = Test-SmartSecretBlocking -SecurityConfig $Config.security
-            if ($blocked.Count -gt 0) {
-                Write-GSyncError "AutoCommit: Blocked - sensitive files detected: $($blocked -join ', ')"
-                return $false
-            }
-        }
-        
-        # Step 3: Create commit
-        $staged = & git diff --cached --name-only
-        if (-not $staged) {
-            Write-Log (Get-LocaleMessage -Key 'gsync.msg.autocommit.noFiles') -Level Info
-            return $true
-        }
-        
-        $message = $CommitMessage
-        if (-not $message) {
-            $stagedNow = & git diff --cached --name-only
-            # AI-powered concise summary when enabled; graceful-degrade otherwise
-            if ((Get-Command New-AiCommitSummary -ErrorAction SilentlyContinue) -and $Config.autoCommit.ai -and $Config.autoCommit.ai.enabled -and ($Config.autoCommit.ai.locale)) {
-                $message = New-AiCommitSummary -ChangedFiles @($stagedNow) -Locale $Config.autoCommit.ai.locale -Config $Config
-            } else {
-                $message = New-CommitMessageSuggestion -StagedFiles $stagedNow -AnalyzeDiff
-            }
-            if (-not $message) {
-                $message = $Config.autoCommit.commitMessageTemplate -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-            }
-        }
-        
-        & git commit -m "$message" -m "Auto-committed by gsync"
-        if ($LASTEXITCODE -eq 0) {
-            Send-GSyncEventSafe -Name (Get-LocaleMessage -Key 'gsync.msg.autocommit.success' -MessageArgs @($($staged.Count))) -Data @{ files=$staged.Count } | Out-Null; Write-Log "AutoCommit: Success - $($staged.Count) files committed" -Level Success
-            return $true
-        } else {
-            Write-GSyncError "AutoCommit: Commit failed"
-            return $false
-        }
-    }
-    finally {
-        Pop-Location
-    }
-}
+# NOTE: _Sync used to ship a second commit engine here (Start-AutoCommit). The
+# live path already owns AI message generation and the interactive confirm, and
+# the pre-commit hook owns staging and the secret gate. A third engine drifted:
+# the hook checked extensions differently and its secret scan had no canonical
+# fallback. The hook now calls the two helpers below, so this module has one
+# purpose and no duplicate commit path.
 
 # Smart secret blocking - check staged files for secrets.
 # Delegates content matching to canonical Invoke-SyncSecretScan (Security.psm1).
@@ -181,7 +112,7 @@ function Get-SmartAutoStageChanges {
     return $smart
 }
 
-Export-ModuleMember -Function @('Start-AutoCommit', 'Test-SmartSecretBlocking', 'Get-SmartAutoStageChanges')
+Export-ModuleMember -Function @('Test-SmartSecretBlocking', 'Get-SmartAutoStageChanges')
 
 
 

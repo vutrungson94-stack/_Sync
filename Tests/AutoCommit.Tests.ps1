@@ -1,21 +1,26 @@
 ﻿#Requires -Version 5.1
 #Requires -Module Pester
-# AutoCommit exists in the module registry but the live path used to commit
-# inline. This test pins the public contract and the disabled-mode guard so
-# the module cannot rot silently while nobody calls it.
+# _Sync used to ship a second commit engine (Start-AutoCommit) while the live
+# path committed inline and the pre-commit hook carried a third copy of the
+# staging rules. The helpers below are now the single owners of those rules.
 
 BeforeAll {
     $script:SyncRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
     $null = Import-Module (Join-Path $script:SyncRoot 'gsync.module.psm1') -Force -Global -DisableNameChecking -ErrorAction SilentlyContinue
 }
 
-Describe 'AutoCommit module contract' {
-    It 'exports the commit entry point' {
-        Get-Command Start-AutoCommit -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
+Describe 'AutoCommit staging helpers' {
+    It 'does not expose a duplicate commit engine' {
+        Get-Command Start-AutoCommit -ErrorAction SilentlyContinue | Should -BeNullOrEmpty -Because 'the live path owns commit message generation and the interactive confirm'
     }
 
-    It 'returns false without touching git when autoCommit is disabled' {
-        $cfg = [PSCustomObject]@{ autoCommit = [PSCustomObject]@{ enabled = $false } }
-        Start-AutoCommit -Config $cfg -CommitMessage 'test' -RepoRoot $TestDrive | Should -BeFalse
+    It 'filters excluded extensions and directories' {
+        $cfg = [PSCustomObject]@{
+            excludedExtensions  = @('.tmp', '.log')
+            excludedDirectories = @('bin', 'obj')
+        }
+        $staged = @('src/app.ps1', 'notes.tmp', 'bin/tool.dll', 'obj/cache.bin', 'README.md')
+        $smart = @(Get-SmartAutoStageChanges -StagedFiles $staged -AutoConfig $cfg)
+        $smart | Should -Be @('src/app.ps1', 'README.md')
     }
 }

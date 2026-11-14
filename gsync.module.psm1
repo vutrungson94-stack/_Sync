@@ -49,6 +49,7 @@ $script:GSyncModules = @(
     'AutoCommit.psm1'
     'SmartCommitRules.psm1'
     'Metrics.psm1'
+    'SupplyChain.psm1'
     'Messages.psm1'
     'Alerting.psm1'
     'PluginRegistry.psm1'
@@ -754,6 +755,27 @@ function Start-GSync {
                 if ($endpoint) { Push-MetricsOtlp -Endpoint $endpoint -ServiceName 'gsync' | Out-Null }
             }
         } catch { }
+    }
+    # Supply-chain artifacts (SBOM + provenance + policy) used to run only in
+    # the self-test, so a normal sync produced no evidence. Generate them at the
+    # end of the sync when the feature is enabled. Artifacts land in the
+    # project's configured report directory and do not modify tracked files.
+    if ($cfg.supplyChain -and $cfg.supplyChain.enabled -and (Get-Command Invoke-SyncSupplyChainChecks -ErrorAction SilentlyContinue)) {
+        try {
+            $state = [PSCustomObject]@{ SyncConfig = $cfg }
+            $sc = Invoke-SyncSupplyChainChecks -Root $projectDir -ToolName 'gsync' -State $state
+            Write-Log (Get-LocaleMessage -Key 'gsync.msg.supplyChain.generated' -MessageArgs @($sc.SbomPath, $sc.ProvenancePath)) -Level Info
+            if ($sc.Policy -and -not $sc.Passed) {
+                Write-Log (Get-LocaleMessage -Key 'gsync.msg.supplyChain.policyFailed' -MessageArgs @(@($sc.Policy.Violations).Count)) -Level Warn
+            }
+        } catch {
+            Write-Log (Get-LocaleMessage -Key 'gsync.msg.supplyChain.failed' -MessageArgs @($($_.Exception.Message))) -Level Warn
+        }
+    }
+    # Retention: the snapshot directory was unbounded because Remove-SyncSnapshot
+    # had no caller. Keep the newest 20 and drop anything older than 14 days.
+    if (Get-Command Prune-SyncSnapshots -ErrorAction SilentlyContinue) {
+        try { $null = Prune-SyncSnapshots -MaxSnapshots 20 -RetentionDays 14 -SnapshotsDir $script:GSyncSnapshotDir } catch { }
     }
     Write-StepTitle "COMPLETED IN $($duration.TotalSeconds.ToString('F1')) SECONDS" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     Send-GSyncNotification -Config $cfg -Status "success" -Message "Sync completed"

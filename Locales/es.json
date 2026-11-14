@@ -142,10 +142,6 @@
   "gsync.msg.event.handlerFailedWithSource": "El manejador del evento de sincronización falló para '{0}' en {1}:{2}: {3}",
   "gsync.msg.event.handlerFailed": "El manejador del evento de sincronización falló para '{0}': {1}",
   "gsync.msg.event.invalidManager": "Add-SyncEventListener: gestor no válido.",
-  "gsync.msg.autocommit.disabled": "AutoCommit: deshabilitado en la configuración",
-  "gsync.msg.autocommit.smartStaged": "AutoCommit: {0} archivo(s) preparado(s) de forma inteligente",
-  "gsync.msg.autocommit.noFiles": "AutoCommit: no hay archivos preparados",
-  "gsync.msg.autocommit.success": "AutoCommit: correcto - {0} archivo(s) confirmado(s)",
   "gsync.msg.security.patternMatch": "[SEGURIDAD] Patrón de secreto detectado en: {0}",
   "gsync.msg.security.noStateKey": "GSYNC_STATE_KEY no está definido; no se puede proteger el valor.",
   "gsync.msg.security.noStateKeyUnprotect": "GSYNC_STATE_KEY no está definido; no se puede desproteger el valor.",
@@ -182,7 +178,6 @@
   "gsync.msg.locale.notFound": "No se encontró la configuración regional '{0}'; se mantiene '{1}'.",
   "gsync.msg.logging.invalidWidth": "Ancho no válido",
   "gsync.msg.logging.endedAt": "=== Registro finalizado a las {0} ===",
-  "gsync.msg.progress.bar": "[{0}%] {1} > {2}",
   "gsync.msg.metrics.otlpFailed": "[MÉTRICAS] Fallo al subir por OTLP: {0}",
   "gsync.msg.rules.excludedExtension": "Excluido por extensión: {0}",
   "gsync.msg.rules.excludedDirectory": "Excluido por directorio: {0}",
@@ -240,5 +235,8 @@
   "gsync.msg.selftest.otlpInvalid": "el cuerpo OTLP no es un payload OTLP metrics válido",
   "gsync.msg.dependency.requiredMissing": "Faltan dependencias requeridas; se aborta antes de tocar el repositorio.",
   "gsync.msg.dependency.failed": "La dependencia '{0}' falló: {1}",
-  "gsync.msg.dependency.warning": "Dependencia '{0}' advertencia: {1}"
+  "gsync.msg.dependency.warning": "Dependencia '{0}' advertencia: {1}",
+  "gsync.msg.supplyChain.generated": "Artefactos de cadena de suministro: SBOM {0}, procedencia {1}",
+  "gsync.msg.supplyChain.policyFailed": "La política SBOM bloqueó {0} componente(s)",
+  "gsync.msg.supplyChain.failed": "Error al generar artefactos de cadena de suministro: {0}"
 }

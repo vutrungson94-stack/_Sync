@@ -142,10 +142,6 @@
   "gsync.msg.event.handlerFailedWithSource": "Bộ xử lý sự kiện đồng bộ thất bại cho '{0}' tại {1}:{2}: {3}",
   "gsync.msg.event.handlerFailed": "Bộ xử lý sự kiện đồng bộ thất bại cho '{0}': {1}",
   "gsync.msg.event.invalidManager": "Add-SyncEventListener: manager không hợp lệ.",
-  "gsync.msg.autocommit.disabled": "AutoCommit: bị tắt trong cấu hình",
-  "gsync.msg.autocommit.smartStaged": "AutoCommit: đã chuẩn bị thông minh {0} tệp",
-  "gsync.msg.autocommit.noFiles": "AutoCommit: không có tệp nào được chuẩn bị",
-  "gsync.msg.autocommit.success": "AutoCommit: thành công - đã commit {0} tệp",
   "gsync.msg.security.patternMatch": "[BẢO MẬT] Phát hiện mẫu bí mật trong: {0}",
   "gsync.msg.security.noStateKey": "GSYNC_STATE_KEY chưa được đặt; không thể bảo vệ giá trị.",
   "gsync.msg.security.noStateKeyUnprotect": "GSYNC_STATE_KEY chưa được đặt; không thể bỏ bảo vệ giá trị.",
@@ -182,7 +178,6 @@
   "gsync.msg.locale.notFound": "Không tìm thấy locale '{0}', giữ nguyên '{1}'.",
   "gsync.msg.logging.invalidWidth": "Chiều rộng không hợp lệ",
   "gsync.msg.logging.endedAt": "=== Log kết thúc lúc {0} ===",
-  "gsync.msg.progress.bar": "[{0}%] {1} > {2}",
   "gsync.msg.metrics.otlpFailed": "[METRICS] Đẩy OTLP thất bại: {0}",
   "gsync.msg.rules.excludedExtension": "Đã loại theo phần mở rộng: {0}",
   "gsync.msg.rules.excludedDirectory": "Đã loại theo thư mục: {0}",
@@ -240,5 +235,8 @@
   "gsync.msg.selftest.otlpInvalid": "nội dung OTLP không phải payload OTLP metrics hợp lệ",
   "gsync.msg.dependency.requiredMissing": "Thiếu các phụ thuộc bắt buộc; hủy trước khi chạm vào repository.",
   "gsync.msg.dependency.failed": "Phụ thuộc '{0}' thất bại: {1}",
-  "gsync.msg.dependency.warning": "Phụ thuộc '{0}' cảnh báo: {1}"
+  "gsync.msg.dependency.warning": "Phụ thuộc '{0}' cảnh báo: {1}",
+  "gsync.msg.supplyChain.generated": "Artifact chuỗi cung ứng: SBOM {0}, provenance {1}",
+  "gsync.msg.supplyChain.policyFailed": "Chính sách SBOM chặn {0} component",
+  "gsync.msg.supplyChain.failed": "Tạo artifact chuỗi cung ứng thất bại: {0}"
 }

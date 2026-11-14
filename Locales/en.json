@@ -142,10 +142,6 @@
   "gsync.msg.event.handlerFailedWithSource": "Sync event handler failed for '{0}' in {1}:{2}: {3}",
   "gsync.msg.event.handlerFailed": "Sync event handler failed for '{0}': {1}",
   "gsync.msg.event.invalidManager": "Add-SyncEventListener: invalid manager.",
-  "gsync.msg.autocommit.disabled": "AutoCommit: Disabled in config",
-  "gsync.msg.autocommit.smartStaged": "AutoCommit: Smart staged {0} files",
-  "gsync.msg.autocommit.noFiles": "AutoCommit: No files staged",
-  "gsync.msg.autocommit.success": "AutoCommit: Success - {0} files committed",
   "gsync.msg.security.patternMatch": "[SECURITY] Secret pattern match in: {0}",
   "gsync.msg.security.noStateKey": "GSYNC_STATE_KEY is not set; cannot protect value.",
   "gsync.msg.security.noStateKeyUnprotect": "GSYNC_STATE_KEY is not set; cannot unprotect value.",
@@ -182,7 +178,6 @@
   "gsync.msg.locale.notFound": "Locale '{0}' not found, keeping '{1}'.",
   "gsync.msg.logging.invalidWidth": "Invalid width",
   "gsync.msg.logging.endedAt": "=== Log ended at {0} ===",
-  "gsync.msg.progress.bar": "[{0}%] {1} > {2}",
   "gsync.msg.metrics.otlpFailed": "[METRICS] OTLP push failed: {0}",
   "gsync.msg.rules.excludedExtension": "Excluded extension: {0}",
   "gsync.msg.rules.excludedDirectory": "Excluded directory: {0}",
@@ -240,5 +235,8 @@
   "gsync.msg.selftest.otlpInvalid": "OTLP body is not a valid OTLP metrics payload",
   "gsync.msg.dependency.requiredMissing": "Required dependencies are missing; aborting before touching the repository.",
   "gsync.msg.dependency.failed": "Dependency '{0}' failed: {1}",
-  "gsync.msg.dependency.warning": "Dependency '{0}' warning: {1}"
+  "gsync.msg.dependency.warning": "Dependency '{0}' warning: {1}",
+  "gsync.msg.supplyChain.generated": "Supply-chain artifacts: SBOM {0}, provenance {1}",
+  "gsync.msg.supplyChain.policyFailed": "SBOM policy blocked {0} component(s)",
+  "gsync.msg.supplyChain.failed": "Supply-chain generation failed: {0}"
 }

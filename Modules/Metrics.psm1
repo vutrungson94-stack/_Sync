@@ -3,11 +3,11 @@
 # Convention: no external runtime deps, PS 5.1 safe.
 #
 # Native to _Sync: the public surface (New-SyncMetricCounter / Add-SyncMetric /
-# Get-Metric / Get-MetricCounterValue / Get-MetricsAsPrometheus /
-# Start-MetricsServer / Stop-MetricsServer / Push-MetricsOtlp) is the contract
-# _Sync's own tests and plugins already rely on. The OTLP exporter emits a real
-# OpenTelemetry metrics JSON payload (not a Prometheus text body POSTed to an
-# OTLP endpoint, which the previous stub did and collectors reject).
+# Add-MetricObservation / Get-MetricCounterValue / Get-MetricsAsPrometheus /
+# Push-MetricsOtlp / Submit-SyncMetric) is the contract. The unused Prometheus
+# HTTP listener was removed instead of pretending the tool runs a server.
+# The OTLP exporter still emits a real OpenTelemetry metrics JSON payload (not
+# a Prometheus text body POSTed to an OTLP endpoint, which collectors reject).
 
 # Make the logger available when this module is imported on its own.
 . (Join-Path $PSScriptRoot 'ModuleBootstrap.ps1') -Dependencies @('Config')
@@ -110,7 +110,7 @@ function Add-SyncMetric {
     }
 }
 
-function Get-Metric {
+function Add-MetricObservation {
     [CmdletBinding()]
     param(
         [string]$Name,
@@ -185,40 +185,6 @@ function Get-MetricsAsPrometheus {
         }
     }
     return ($output -join "`n") + "`n"
-}
-
-# ── Prometheus endpoint ──────────────────────────────────────────────────────
-function Start-MetricsServer {
-    [CmdletBinding()]
-    param([int]$Port = 0, [string]$BindAddress = '', [string]$MetricsPath = '/metrics/')
-    if ($script:MetricsServer) {
-        try { if ($script:MetricsServer.IsListening) { return } } catch { }
-    }
-    if ($Port -le 0) {
-        $cfg = Get-SyncTelemetryConfig
-        $Port = $cfg.prometheus.port
-        if (-not $BindAddress) { $BindAddress = $cfg.prometheus.bindAddress }
-    }
-    if (-not $BindAddress) { $BindAddress = '127.0.0.1' }
-    try {
-        $listener = [System.Net.HttpListener]::new()
-        $listener.Prefixes.Add("http://${BindAddress}:${Port}$($MetricsPath)")
-        $listener.Start()
-        $script:MetricsServer = $listener
-        $script:MetricsServerPort = $Port
-    } catch { }
-}
-
-function Stop-MetricsServer {
-    if ($script:MetricsServer) {
-        try { $script:MetricsServer.Stop() } catch { }
-        $script:MetricsServer = $null
-        $script:MetricsServerPort = 0
-    }
-}
-
-function Get-MetricsServerPort {
-    return $script:MetricsServerPort
 }
 
 # ── OTLP export ──────────────────────────────────────────────────────────────
@@ -342,13 +308,12 @@ function Submit-SyncMetric {
     switch ($Type) {
         'counter'   { Add-SyncMetric -Name $Name -Value $Value -Labels $Labels }
         'gauge'     { Set-MetricGauge -Name $Name -Value $Value -Labels $Labels }
-        'histogram' { Get-Metric -Name $Name -Value $Value -Labels $Labels }
+        'histogram' { if (-not $script:MetricsHistogram.ContainsKey($Name)) { New-SyncMetricHistogram -Name $Name }; Add-MetricObservation -Name $Name -Value $Value -Labels $Labels }
     }
 }
 
 Export-ModuleMember -Function @(
-    'New-SyncMetricCounter', 'New-SyncMetricHistogram', 'Add-SyncMetric', 'Get-Metric',
-    'Set-MetricGauge', 'Get-MetricCounterValue', 'Get-MetricGaugeValue', 'Clear-Metrics',
-    'Get-MetricsAsPrometheus', 'Start-MetricsServer', 'Stop-MetricsServer', 'Get-MetricsServerPort',
+    'New-SyncMetricCounter', 'New-SyncMetricHistogram', 'Add-SyncMetric',     'Set-MetricGauge', 'Get-MetricCounterValue', 'Get-MetricGaugeValue', 'Clear-Metrics',
+    'Get-MetricsAsPrometheus', 'Add-MetricObservation',
     'New-SyncOtlpMetricsBody', 'Push-MetricsOtlp', 'Get-SyncTelemetryConfig', 'Submit-SyncMetric'
 )

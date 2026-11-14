@@ -1,10 +1,8 @@
 {
   "version": "2.1.0",
   "sync": {
-    "defaultStrategy": "full",
     "enableParallelSync": true,
-    "maxParallelRepos": 4,
-    "snapshotBeforePush": true
+    "maxParallelRepos": 4
   },
   "git": {
     "remoteName": "origin",
@@ -59,9 +57,6 @@
       "*.qcow2",
       "*.vmdk"
     ]
-  },
-  "gpg": {
-    "signCommits": false
   },
   "gitignore": {
     "enabled": true,
@@ -128,8 +123,7 @@
       "bin/",
       "obj/",
       "node_modules/"
-    ],
-    "autoLoadFile": true
+    ]
   },
   "sensitive": {
     "allowedPatterns": []
@@ -137,12 +131,10 @@
   "autoCommit": {
     "enabled": true,
     "smartStaging": true,
-    "autoCleanup": true,
     "ai": {
       "enabled": true,
       "locale": "en"
     },
-    "commitMessageTemplate": "chore: auto-sync {0}",
     "excludedExtensions": [
       ".tmp",
       ".log",
@@ -223,7 +215,6 @@
   },
   "tenancy": {
     "tenantId": "${env:GSYNC_TENANT_ID}",
-    "defaultTenant": "default",
     "isolation": "directory"
   },
   "hooks": {
@@ -235,30 +226,25 @@
   "contentGate": {
     "enabled": true,
     "runProjectGates": true,
-    "projectGates": ["workflow"],
+    "projectGates": [
+      "workflow"
+    ],
     "textExtensions": []
   },
   "alerting": {
     "enabled": false,
-    "webhookUrl": "",
-    "minSeverity": "Error",
-    "headers": {}
-  },
-  "metrics": {
-    "enabled": false,
-    "prometheusPort": 9090,
-    "enableOtel": false
+    "webhookUrl": ""
   },
   "telemetry": {
     "enabled": true,
-    "anonymousOnly": true,
-    "collectSyncTimes": true,
-    "collectErrorStats": true,
     "prometheus": {
       "enabled": false,
       "port": 9090,
       "bindAddress": "127.0.0.1",
-      "altPorts": [9091, 9092],
+      "altPorts": [
+        9091,
+        9092
+      ],
       "metricsPath": "/metrics/"
     },
     "otel": {

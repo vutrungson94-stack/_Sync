@@ -411,6 +411,53 @@ function Remove-SyncSnapshot {
     return $true
 }
 
-Export-ModuleMember -Function @('New-SyncSnapshot', 'Restore-SyncSnapshot', 'Get-SyncSnapshots', 'Remove-SyncSnapshot', 'Remove-GSyncPostSnapshotUntracked')
+function Prune-SyncSnapshots {
+    <#
+    .SYNOPSIS
+        Applies the snapshot retention policy: keep the newest MaxSnapshots and
+        never delete anything newer than RetentionDays.
+    .DESCRIPTION
+        Remove-SyncSnapshot existed but was never called, so .sync_snapshots grew
+        without bound (245 snapshots / 5.9 MB at the time of the audit). The
+        policy is intentionally conservative: count is the primary cap, age is
+        only a second reason to delete older snapshots.
+    #>
+    [CmdletBinding()]
+    [OutputType([int])]
+    param(
+        [ValidateRange(1, 1000)][int]$MaxSnapshots = 20,
+        [ValidateRange(1, 3650)][int]$RetentionDays = 14,
+        [string]$SnapshotsDir
+    )
+    if (-not $SnapshotsDir) {
+        $scriptRoot = Split-Path $PSScriptRoot -Parent
+        $SnapshotsDir = Join-Path $scriptRoot $script:SyncConstants.SnapshotsDirName
+    }
+    if (-not (Test-Path -LiteralPath $SnapshotsDir -PathType Container)) { return 0 }
+    $snapshots = @(Get-SyncSnapshots -SnapshotsDir $SnapshotsDir)
+    if ($snapshots.Count -eq 0) { return 0 }
+    $ordered = @($snapshots | Sort-Object -Property Timestamp -Descending)
+    $cutoff = (Get-Date).AddDays(-$RetentionDays)
+    $removed = 0
+    for ($i = 0; $i -lt $ordered.Count; $i++) {
+        $snap = $ordered[$i]
+        $id = [string]$snap.Id
+        if ([string]::IsNullOrWhiteSpace($id)) { continue }
+        $tooMany = ($i -ge $MaxSnapshots)
+        $tooOld = $false
+        if ($snap.Timestamp) {
+            $parsed = [datetime]::MinValue
+            if ([datetime]::TryParseExact([string]$snap.Timestamp, 'yyyyMMdd_HHmmss', [System.Globalization.CultureInfo]::InvariantCulture, [System.Globalization.DateTimeStyles]::None, [ref]$parsed)) {
+                $tooOld = ($parsed -lt $cutoff)
+            }
+        }
+        if ($tooMany -or $tooOld) {
+            try { if (Remove-SyncSnapshot -SnapshotId $id -SnapshotsDir $SnapshotsDir) { $removed++ } } catch { }
+        }
+    }
+    return $removed
+}
+
+Export-ModuleMember -Function @('New-SyncSnapshot', 'Restore-SyncSnapshot', 'Get-SyncSnapshots', 'Remove-SyncSnapshot', 'Prune-SyncSnapshots', 'Remove-GSyncPostSnapshotUntracked')
 
 
