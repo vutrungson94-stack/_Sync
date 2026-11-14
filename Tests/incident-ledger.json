@@ -1,0 +1,5 @@
+{
+  "schema": "gsync.incident-ledger.v1",
+  "description": "Append-only incident feed for gsync. Feed this file before defining escape-rate or MTTR targets: a target without incidents is an aspiration, not an SLO. Fields per incident: id, openedAt (ISO-8601), severity (SEV1-SEV4), status (Open|Resolved), escaped (bool), resolvedAt (required when Resolved), mttrMinutes (required when Resolved), summary.",
+  "incidents": []
+}

@@ -24,17 +24,17 @@
   },
   "coverage": {
     "metric": "Pester per-process COMMAND coverage of Modules/ (measured 2026-11-14T10:48 on this repository, not copied from elsewhere)",
-    "measuredCommandCoverage": 49.92,
+    "measuredCommandCoverage": 49.93,
     "measuredCommandCount": 6629,
     "coveredFiles": 37,
-    "floorsNote": "Floor ratcheted to 49 after the 2026-11-14 full run measured 49.92% Pester coverage (195 tests). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
+    "floorsNote": "Floor ratcheted to 49 after the 2026-11-14 full run measured 49.93% Pester coverage (197 tests). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
     "minCommandCoverage": 49
   },
   "core": {
     "scopes": 1,
     "scopeMap": "flat Pester batch (one call per Tests/*.Tests.ps1); deliberate isolation-free design - see Docs/ADRs/ADR-0001-flat-batch-runner.md",
-    "testsTotal": 195,
-    "passed": 195,
+    "testsTotal": 197,
+    "passed": 197,
     "skipped": 0,
     "skippedMaxAllowed": 0
   }
