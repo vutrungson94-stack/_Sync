@@ -3,7 +3,7 @@ BeforeAll {
     # Dot-sourcing inside BeforeAll puts the functions in the BeforeAll
     # scope, where the It bodies cannot see them. Import-Module -Global
     # publishes them for the whole container.
-    Import-Module (Join-Path $global:ScriptRoot "Modules\gsync-Hooks.ps1") -Force -Global -DisableNameChecking -ErrorAction Stop
+    Import-Module (Join-Path $global:ScriptRoot "Modules/gsync-Hooks.ps1") -Force -Global -DisableNameChecking -ErrorAction Stop
 }
 Describe "gsync-Hooks module" {
     It "Test-GSyncHooks returns array" {
@@ -29,6 +29,15 @@ Describe "gsync-Hooks module" {
         # break the shebang on every platform.
         $hookFile = Join-Path $repo '.git/hooks/pre-commit'
         (Get-Content -LiteralPath $hookFile -Raw) | Should -Match '#!/bin/sh'
+        # The hook must not bake a sibling tool name into the launcher, and must
+        # use a separator that works on POSIX. The installer writes a pointer
+        # file instead.
+        $launcher = Get-Content -LiteralPath $hookFile -Raw
+        $launcher | Should -Not -Match '_Sync'
+        $launcher | Should -Match 'gsync-tool-root'
+        Test-Path -LiteralPath (Join-Path $repo '.git/gsync-tool-root') | Should -BeTrue
+        $body = Get-Content -LiteralPath "$hookFile.gsync.ps1" -Raw
+        $body | Should -Not -Match 'Modules\\'
         $bytes = [System.IO.File]::ReadAllBytes($hookFile)
         ($bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF) | Should -BeFalse
         Test-Path -LiteralPath "$hookFile.gsync.ps1" | Should -BeTrue

@@ -140,7 +140,7 @@
     "autoCleanup": true,
     "ai": {
       "enabled": true,
-      "locale": "vi"
+      "locale": "en"
     },
     "commitMessageTemplate": "chore: auto-sync {0}",
     "excludedExtensions": [
@@ -271,8 +271,6 @@
   },
   "project": {
     "gitignorePatterns": [
-      "_Build/",
-      "_Sync/",
       "node_modules/",
       "bin/",
       "obj/",

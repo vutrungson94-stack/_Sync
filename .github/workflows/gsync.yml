@@ -263,16 +263,17 @@ jobs:
           $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
           Import-Module Pester -Force
           # The floor is MEASURED and versioned in Tests/process-baseline.json
-          # (coverage.minCommandCoverage, ratcheted 2026-11-13 to 36; measured
-          # 37.98% command coverage for Modules/). Do not edit this number to
-          # make a red run green - raise the floor only after a full merge run
-          # measures a sustained improvement.
+          # (coverage.minCommandCoverage). Read it instead of repeating a magic
+          # number here: the old literal drifted from the baseline and could be
+          # edited without the reviewable ratchet change.
+          $baseline = Get-Content -LiteralPath (Join-Path $root 'Tests/process-baseline.json') -Raw | ConvertFrom-Json
+          $floor = [double]$baseline.coverage.minCommandCoverage
           $config = [PesterConfiguration]::Default
           $config.Run.Path = (Join-Path $root 'Tests')
           $config.Run.Exit = $true
           $config.CodeCoverage.Enabled = $true
           $config.CodeCoverage.OutputPath = (Join-Path $root 'coverage.xml')
-          $config.CodeCoverage.CoveragePercentTarget = 36
+          $config.CodeCoverage.CoveragePercentTarget = $floor
           $config.CodeCoverage.Path = @((Join-Path $root 'Modules'), (Join-Path $root 'Core'))
           $config.CodeCoverage.RecursePaths = $true
           Invoke-Pester -Configuration $config

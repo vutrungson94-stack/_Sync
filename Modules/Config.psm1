@@ -100,8 +100,8 @@ function Import-Config {
     # Resolve relative paths against the TOOL root, never the process CWD. This
     # function bootstrap-writes a default config when the path is missing, so a
     # CWD-relative 'gsync.config.json' used to materialise a stray copy in
-    # whatever folder gsync was launched from (typically the workspace root that
-    # holds _Build/_Sync/_Tests). $PSScriptRoot here is <tool>/Modules.
+    # whatever folder gsync was launched from, including a workspace root that
+    # merely holds several repositories. $PSScriptRoot here is <tool>/Modules.
     $toolRoot = Split-Path -Parent $PSScriptRoot
     if ([string]::IsNullOrWhiteSpace($Path)) { $Path = Join-Path $toolRoot 'gsync.config.json' }
     elseif (-not [System.IO.Path]::IsPathRooted($Path)) { $Path = Join-Path $toolRoot $Path }

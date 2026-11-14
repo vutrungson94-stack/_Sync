@@ -240,11 +240,7 @@ function New-SyncSnapshot {
 
 Set-StrictMode -Version 1.0
     if (-not $SnapshotsDir) {
-        $scriptRoot = if ($PSScriptRoot -match '_Sync[\\/]Core') {
-            (Split-Path $PSScriptRoot -Parent)
-        } else {
-            (Split-Path $PSScriptRoot -Parent)
-        }
+        $scriptRoot = Split-Path $PSScriptRoot -Parent
         $SnapshotsDir = Join-Path $scriptRoot $script:SyncConstants.SnapshotsDirName
     }
     if ($PSVersionTable.PSVersion.Major -ge 7) {
@@ -297,11 +293,7 @@ function Restore-SyncSnapshot {
         [object]$Logger = $null
     )
     if (-not $SnapshotsDir) {
-        $scriptRoot = if ($PSScriptRoot -match '_Sync[\\/]Core') {
-            (Split-Path $PSScriptRoot -Parent)
-        } else {
-            (Split-Path $PSScriptRoot -Parent)
-        }
+        $scriptRoot = Split-Path $PSScriptRoot -Parent
         $SnapshotsDir = Join-Path $scriptRoot $script:SyncConstants.SnapshotsDirName
     }
     if ($PSVersionTable.PSVersion.Major -ge 7) {
@@ -380,11 +372,7 @@ function Get-SyncSnapshots {
         [string]$SnapshotsDir
     )
     if (-not $SnapshotsDir) {
-        $scriptRoot = if ($PSScriptRoot -match '_Sync[\\/]Core') {
-            (Split-Path $PSScriptRoot -Parent)
-        } else {
-            (Split-Path $PSScriptRoot -Parent)
-        }
+        $scriptRoot = Split-Path $PSScriptRoot -Parent
         $SnapshotsDir = Join-Path $scriptRoot $script:SyncConstants.SnapshotsDirName
     }
     if ($PSVersionTable.PSVersion.Major -ge 7) {
@@ -410,11 +398,7 @@ function Remove-SyncSnapshot {
         [string]$SnapshotsDir
     )
     if (-not $SnapshotsDir) {
-        $scriptRoot = if ($PSScriptRoot -match '_Sync[\\/]Core') {
-            (Split-Path $PSScriptRoot -Parent)
-        } else {
-            (Split-Path $PSScriptRoot -Parent)
-        }
+        $scriptRoot = Split-Path $PSScriptRoot -Parent
         $SnapshotsDir = Join-Path $scriptRoot $script:SyncConstants.SnapshotsDirName
     }
     if ($PSVersionTable.PSVersion.Major -ge 7) {

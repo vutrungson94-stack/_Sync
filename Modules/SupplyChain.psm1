@@ -208,7 +208,12 @@ function New-SyncProvenance {
         subject        = @(@{ name = $ToolName; version = $ToolVersion; digest = @{ algorithm = 'sha256'; value = (Get-SyncTreeDigest -Root $Root) } })
         predicateType  = 'https://slsa.dev/provenance/v1'
         buildDefinition = @{
-            buildType = 'https://github.com/vutrungson/gsync/actions/runs'
+            # Never bake one maintainer's repository URL into a shipped artifact.
+            # CI supplies the canonical location; a local run is labelled as such.
+            buildType = if ($env:GITHUB_ACTIONS -eq 'true' -and $env:GITHUB_REPOSITORY) {
+                $server = if ($env:GITHUB_SERVER_URL) { $env:GITHUB_SERVER_URL } else { 'https://github.com' }
+                "$server/$env:GITHUB_REPOSITORY/actions/runs"
+            } else { 'urn:gsync:local-run' }
             externalParameters = @{ source = @{ uri = "file://$Root" } }
             internalParameters = @{ branch = $branch; commit = $commit; dirty = $dirty }
         }

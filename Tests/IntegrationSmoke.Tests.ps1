@@ -1,23 +1,29 @@
 ﻿#Requires -Version 5.1
+#Requires -Module Pester
 $ErrorActionPreference = 'Stop'
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
-# Load core cross-cutting modules
-Import-Module (Join-Path $root 'Modules/PluginRegistry.psm1') -Force -DisableNameChecking
-Import-Module (Join-Path $root 'Modules/SmartGitignore.psm1') -Force -DisableNameChecking
-Import-Module (Join-Path $root 'Modules/PathNormalization.psm1') -Force -DisableNameChecking
+BeforeAll {
+    $script:Root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+    $null = Import-Module (Join-Path $script:Root 'Modules/PluginRegistry.psm1') -Force -DisableNameChecking
+    $null = Import-Module (Join-Path $script:Root 'Modules/SmartGitignore.psm1') -Force -DisableNameChecking
+    $null = Import-Module (Join-Path $script:Root 'Modules/PathNormalization.psm1') -Force -DisableNameChecking
+    $null = Register-Plugins -Root (Join-Path $script:Root 'Plugins')
+    $script:Registered = @(Get-RegisteredPlugins)
+}
 
-# Keyboard test: plugin registry
-Register-Plugins -Root (Join-Path $root 'Plugins') | Out-Null
-$plugs = Get-RegisteredPlugins
-Write-Host ("PluginRegistry: {0} plugins loaded" -f $plugs.Count)
-foreach ($p in $plugs) { Write-Host ("  - {0} ({1} funcs)" -f $p.Name, $p.Exported.Count) }
+Describe 'Integration smoke - plugin and path services' {
+    It 'registers every shipped plugin with a callable contract' {
+        $script:Registered.Count | Should -BeGreaterOrEqual 5
+        Get-RegisteredPlugins | Should -Not -BeNullOrEmpty
+    }
 
-# Keyboard test: smart gitignore
-$proj = Get-DetectedProjectType -Root $root
-$rules = Get-SmartGitignoreRules -ProjectType $proj
-Write-Host ("SmartGitignore: projectType={0}, rules={1}" -f $proj, $rules.Count)
+    It 'produces gitignore rules for the detected project type' {
+        $projectType = Get-DetectedProjectType -Root $script:Root
+        $rules = @(Get-SmartGitignoreRules -ProjectType $projectType)
+        $rules.Count | Should -BeGreaterThan 0 -Because 'a project without ignore rules ships junk'
+    }
 
-# Keyboard test: path normalization
-$p = Join-RepoPath -Paths @('src', 'app', 'file.cs')
-Write-Host ("Join-RepoPath: {0}" -f $p)
+    It 'normalizes repository paths' {
+        Join-RepoPath -Paths @('src', 'app', 'file.cs') | Should -Be 'src/app/file.cs'
+    }
+}

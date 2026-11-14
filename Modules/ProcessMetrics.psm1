@@ -1,5 +1,5 @@
 # ============================================================================
-# gbuild - PowerShell Build System
+# gsync - Git Sync System
 # Copyright (c) 2026 Vu Trung Son (vutrungson94@gmail.com)
 # Licensed under the MIT License. See LICENSE file for details.
 # ============================================================================
@@ -297,13 +297,19 @@ function New-ProcessAdoptionClass {
         [string]$Metric = '',
         [string[]]$Offenders = @()
     )
-    $ratio = if ($Total -gt 0) { [math]::Round(($Adopted / [double]$Total), 4) } else { 1.0 }
+    # A class with no sites has NOT been measured. Returning 1.0 for 0/0 was a
+    # rubber stamp: four classes measured capabilities _Sync does not have and
+    # still reported perfect adoption. An empty class is 0.0 and Measured=false;
+    # the summary excludes it from the mean and the parity count.
+    $measured = $Total -gt 0
+    $ratio = if ($measured) { [math]::Round(($Adopted / [double]$Total), 4) } else { 0.0 }
     return [PSCustomObject]@{
         Class       = $Class
         Description = $Description
         Adopted     = $Adopted
         Total       = $Total
         Adoption    = $ratio
+        Measured    = $measured
         Metric      = $Metric
         Remaining   = $Offenders.Count
         Offenders   = @($Offenders)
@@ -340,106 +346,13 @@ function Get-SyncProcessMetrics {
     $all   = (($files | ForEach-Object { [string]$text[$_.FullName] }) -join "`n")
     $classes = [System.Collections.ArrayList]::new()
 
-    # --- 1. file-lock delegation: only SharedUtils may open a lock ----------
-    # The detection pattern is assembled from parts on purpose. Written
-    # literally, the string "FileShare\]::None" appears in this file's own
-    # source, and the hygiene gate that forbids inline lock loops then flags
-    # ProcessMetrics.psm1 as an offender - the metric would trip the gate that
-    # guards it. Same trap the gate files themselves avoid.
-    $lockOpenPattern = 'FileShare\]::' + 'None'
-    $lockOwners = 0; $lockOffenders = 0; $lockList = @()
-    foreach ($f in $prod) {
-        if ($f.Name -ne 'SharedUtils.psm1') { continue }
-        $lockOwners = ([regex]::Matches([string]$text[$f.FullName], $lockOpenPattern)).Count
-    }
-    foreach ($f in $prod) {
-        if ($f.Name -eq 'SharedUtils.psm1') { continue }
-        $n = ([regex]::Matches([string]$text[$f.FullName], $lockOpenPattern)).Count
-        if ($n -gt 0) { $lockOffenders += $n; $lockList += ("{0} x{1}" -f $f.Name, $n) }
-    }
-    [void]$classes.Add((New-ProcessAdoptionClass -Class 'fileLockDelegation' -Adopted $lockOwners -Total ($lockOwners + $lockOffenders) -Description 'Only SharedUtils opens a lock FileStream; every module calls Enter-BuildFileLock. The Semaphore primitive used by DeployTargets.Enter-DeployLock is a separate, machine-wide primitive and is intentionally not counted by this class (a lock here is cross-process, not a FileStream over a path)' -Metric 'lock FileStream sites outside SharedUtils' -Offenders $lockList))
-
-    # --- 2. event-name registry (production publishers only) ----------------
-    $evtVars = ([regex]::Matches($allProd, '\$EVT_[A-Z_]+')).Count
-    $evtLits = ([regex]::Matches($allProd, "(?:-EventName\s+|Add-BuildEvent\s+|Send-BuildEvent\s+)'EVT_[A-Z_]+'")).Count
-    [void]$classes.Add((New-ProcessAdoptionClass -Class 'eventNameRegistry' -Adopted $evtVars -Total ($evtVars + $evtLits) -Description 'Publishers use the EventBus EVT_* constants instead of repeating the string' -Metric 'quoted EVT_* literals at production publish sites'))
-
-    # --- 3. SharedUtils lazy-import owner (production only) -----------------
-    # Logging.psm1 is REGISTERED as exempt, not overlooked. It is the root of
-    # the bootstrap chain: ModuleBootstrap.ps1 dot-sources BuildImport, which
-    # loads Logging, so Logging cannot dot-source ModuleBootstrap without a
-    # cycle. It is the single module for which the shared owner is unreachable,
-    # and saying so in the metric is what keeps the ratio honest instead of
-    # quietly penalising the one file that cannot comply.
-    $sharedUtilsImportExempt = @('Logging.psm1')
-    $inline = 0; $inlineList = @()
-    foreach ($f in $prod) {
-        if ($f.Extension -ne '.psm1') { continue }
-        if ($sharedUtilsImportExempt -contains $f.Name) { continue }
-        $n = ([regex]::Matches([string]$text[$f.FullName], "Join-Path \`$PSScriptRoot 'SharedUtils\.psm1'")).Count
-        if ($n -gt 0) { $inline += $n; $inlineList += ("{0} x{1}" -f $f.Name, $n) }
-    }
-    $ownerCalls = ([regex]::Matches($allProd, 'Initialize-BuildSharedUtils')).Count
-    [void]$classes.Add((New-ProcessAdoptionClass -Class 'sharedUtilsImportOwner' -Adopted $ownerCalls -Total ($ownerCalls + $inline) -Description 'The lazy SharedUtils import has one owner in ModuleBootstrap.ps1 (Logging.psm1 is the bootstrap root and is registered exempt)' -Metric 'inline Join-Path $PSScriptRoot SharedUtils.psm1 sites outside the exempt bootstrap root' -Offenders $inlineList))
-
-    # --- 4. string-hash delegation (production only) -----------------------
-    # Scope, stated precisely because the previous fingerprint was wrong twice:
-    #   * A STRING hash (UTF8 -> SHA256 -> LOWERCASE HEX over a path, key or
-    #     fingerprint) is what the shared owner Get-BuildStringHash provides.
-    #   * A BYTE-STREAM digest (ComputeHash over file content) is a different
-    #     question - the owner takes a string, not bytes.
-    #   * A BASE64 digest with a CONFIGURABLE algorithm (AuditLedger's
-    #     security.ledger.hashAlgorithm, default SHA256) is a third shape: the
-    #     encoding and the algorithm are both caller-chosen, so it cannot be
-    #     routed through a fixed hex/SHA256 helper without changing the ledger
-    #     format that existing entries were signed with.
-    # The earlier 'UTF8.GetBytes AND BitConverter anywhere in the file' test
-    # conflated all three, which made the class permanently unsatisfiable and hid
-    # the real backlog - exactly the failure this module's own header warns
-    # about, since an inaccurate metric is worse than none.
-    $delegated = ([regex]::Matches($allProd, 'Get-BuildStringHash')).Count
-    # AuditLedger's own digest is registered, not overlooked: base64 output and a
-    # configurable algorithm, so it is not a spelling of the hex/SHA256 helper.
-    $byteOrBase64DigestExempt = @('AuditLedger.psm1')
-    $manual = 0; $hashList = @()
-    # The string-hash shape, and only that shape:
-    #     $v = [System.Text.Encoding]::UTF8.GetBytes($someString)
-    #     ... $sha.ComputeHash($v) ... BitConverter::ToString ... (hex)
-    #
-    # The previous fingerprint required `ComputeHash\([^)]*UTF8\.GetBytes` on
-    # ONE line, so it matched nothing in this codebase (every site assigns $bytes
-    # on a separate line, and the hex render often precedes the ComputeHash call
-    # textually). The class reported 21/21 = 100% while PluginHelpers and Locale
-    # both carried an inline copy. A ratchet that cannot fail is worse than none.
-    #
-    # Tracking the VARIABLE is what keeps real file digests out: Cache hashes a
-    # MemoryStream built from file content and encodes a length prefix with
-    # UTF8.GetBytes nearby, so a proximity-only rule flags it; but ComputeHash is
-    # fed $combined, never the $lengthBytes that UTF8.GetBytes produced, so the
-    # data-flow check leaves it alone - as it correctly leaves Standalone's
-    # [byte[]] parameter digest, CacheProvider's FileStream digest and
-    # SupplyChain's ReadAllBytes digest unflagged.
-    $assignRx = [regex]'\$(\w+)\s*=\s*[^=]{0,160}?UTF8\.GetBytes\('
-    $hashRx  = [regex]'ComputeHash\(\$(\w+)\)'
-    $hexRx   = [regex]'BitConverter\]::ToString'
-    foreach ($f in $prod) {
-        if ($f.Name -eq 'SharedUtils.psm1') { continue }
-        if ($byteOrBase64DigestExempt -contains $f.Name) { continue }
-        $c = [regex]::Replace([string]$text[$f.FullName], '\s+', ' ')
-        $isStringHash = $false
-        foreach ($am in $assignRx.Matches($c)) {
-            $v = $am.Groups[1].Value
-            $windowStart = $am.Index
-            $window = $c.Substring($windowStart, [Math]::Min(700, $c.Length - $windowStart))
-            $fed = $false
-            foreach ($hm in $hashRx.Matches($window)) { if ($hm.Groups[1].Value -eq $v) { $fed = $true; break } }
-            if (-not $fed) { continue }
-            if (-not $hexRx.IsMatch($window)) { continue }
-            $isStringHash = $true; break
-        }
-        if ($isStringHash) { $manual++; $hashList += $f.Name }
-    }
-    [void]$classes.Add((New-ProcessAdoptionClass -Class 'stringHashDelegation' -Adopted $delegated -Total ($delegated + $manual) -Description 'UTF8->SHA256->hex over a STRING goes through the shared Get-BuildStringHash; byte-stream file digests are a separate concern and are not counted' -Metric 'production files that build a string hash inline: UTF8.GetBytes -> assigned variable -> ComputeHash(that variable) -> hex' -Offenders $hashList))
+    # The three _Build-only adoption classes (fileLockDelegation,
+    # sharedUtilsImportOwner, stringHashDelegation) and eventNameRegistry were
+    # removed from this tool's metric. _Sync has no SharedUtils, EVT_* registry
+    # or Get-BuildStringHash, so those classes measured 0/0 and the ratio
+    # defaulted to 1.0 - a perfect score for a capability this tool does not
+    # have. A metric that cannot fail is worse than no metric. The classes that
+    # remain below are measured against code that actually ships here.
 
     # --- 5. platform-neutral path literals in tests -------------------------
     # Exemptions are PATTERN-scoped, not file-scoped, and are read from
@@ -726,31 +639,35 @@ function Get-SyncProcessMetrics {
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'i18nProseCoverage' -Adopted $emitProseLocalized -Total $emitProseTotal -Description 'User-facing log PROSE routes through a locale resolver (separators, ASCII art and relayed tool output are excluded from the denominator and counted as summary.EmitSitesNonProse; every emit verb is scanned at every position on the line, including Write-Host, Write-Warning and throw; production entry scripts at the tool root are in scope)' -Metric 'log emit sites whose message argument carries translatable English but no locale resolver' -Offenders $emitList))
 
     # --- summary -------------------------------------------------------------
-    # MeanAdoption is a plain mean, which UNDERSTATES a tree where most classes
-    # are already perfect: one broad coverage class (i18nProseCoverage, 37%)
-    # drags the mean to 43% even though six of seven classes are at 1.0. The
-    # at-parity count and below-parity ratio are reported alongside it so a
-    # number cannot be read as "the process is failing" when the truth is "one
-    # class has a long tail".
-    $atParityCount = @($classes | Where-Object { $_.Adoption -ge 1.0 }).Count
-    $belowParityCount = $classes.Count - $atParityCount
+    # Only MEASURED classes enter the mean. A class whose denominator is zero is
+    # not evidence of good adoption; it is absence of evidence. It is reported
+    # separately (UnmeasuredCount) and blocks AtParity, so a 0/0 class can never
+    # turn the gate green again.
+    $measuredClasses = @($classes | Where-Object { $_.Measured })
+    $unmeasuredClasses = @($classes | Where-Object { -not $_.Measured })
+    $atParityCount = @($measuredClasses | Where-Object { $_.Adoption -ge 1.0 }).Count
+    $belowParityCount = $measuredClasses.Count - $atParityCount
+    $mean = if ($measuredClasses.Count -gt 0) { [math]::Round(((@($measuredClasses | ForEach-Object { $_.Adoption }) | Measure-Object -Average).Average), 4) } else { 0.0 }
     $summary = [PSCustomObject]@{
-        Schema          = 'gsync.process-metrics.v1'
+        Schema          = 'gsync.process-metrics.v2'
         MeasuredAtUtc   = (Get-Date).ToString('o')
         ToolRoot        = $ToolRoot
         FilesScanned    = $files.Count
         ProductionFiles = $prod.Count
         Classes         = @($classes)
         ClassCount      = $classes.Count
+        MeasuredCount   = $measuredClasses.Count
+        UnmeasuredCount = $unmeasuredClasses.Count
+        UnmeasuredClasses = @($unmeasuredClasses | ForEach-Object { $_.Class })
         ClassesAtParity = $atParityCount
         # Reported so the exclusion is auditable: if this number grows, new
         # decorative emit lines are being added instead of prose being migrated.
         EmitSitesNonProse = $emitNonProse
         BelowParityCount = $belowParityCount
-        BelowParityRatio = [math]::Round(($belowParityCount / [math]::Max(1, $classes.Count)), 4)
-        MeanAdoption    = [math]::Round(((@($classes | ForEach-Object { $_.Adoption }) | Measure-Object -Average).Average), 4)
+        BelowParityRatio = [math]::Round(($belowParityCount / [math]::Max(1, $measuredClasses.Count)), 4)
+        MeanAdoption    = $mean
         TotalRemaining  = (@($classes | ForEach-Object { $_.Remaining }) | Measure-Object -Sum).Sum
-        AtParity        = ($atParityCount -eq $classes.Count)
+        AtParity        = ($unmeasuredClasses.Count -eq 0 -and $atParityCount -eq $classes.Count)
     }
     return $summary
 }
@@ -811,12 +728,15 @@ function Write-SyncProcessTrend {
         os             = if (Get-Command Get-OSPlatform -ErrorAction SilentlyContinue) { [string](Get-OSPlatform) } else { 'unknown' }
         filesScanned   = $Metrics.FilesScanned
         classCount     = $Metrics.ClassCount
+        measuredCount  = $Metrics.MeasuredCount
+        unmeasuredCount = $Metrics.UnmeasuredCount
+        unmeasuredClasses = @($Metrics.UnmeasuredClasses)
         classesAtParity = $Metrics.ClassesAtParity
         meanAdoption   = $Metrics.MeanAdoption
         totalRemaining = $Metrics.TotalRemaining
         atParity       = [bool]$Metrics.AtParity
         classes        = @($Metrics.Classes | ForEach-Object {
-            [ordered]@{ class = $_.Class; adopted = $_.Adopted; total = $_.Total; adoption = $_.Adoption; remaining = $_.Remaining }
+            [ordered]@{ class = $_.Class; adopted = $_.Adopted; total = $_.Total; adoption = $_.Adoption; measured = $_.Measured; remaining = $_.Remaining }
         })
     }
     $json = [PSCustomObject]$record | ConvertTo-Json -Depth $(if (Get-Command Get-BuildConstant -ErrorAction SilentlyContinue) { [int](Get-BuildConstant -Key 'JsonShallowDepth' -Fallback 6) } else { 6 }) -Compress

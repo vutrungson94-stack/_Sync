@@ -25,7 +25,7 @@ Describe 'Process baseline (Tests/process-baseline.json)' {
 
         @($b.PSObject.Properties.Name) -contains 'adoptionFloor' |
             Should -BeTrue
-        @($b.adoptionFloor.PSObject.Properties).Count | Should -BeGreaterOrEqual 7
+        @($b.adoptionFloor.PSObject.Properties).Count | Should -BeGreaterOrEqual 3
 
         foreach ($p in $b.adoptionFloor.PSObject.Properties) {
             $p.Value.minAdoption | Should -BeGreaterOrEqual 0

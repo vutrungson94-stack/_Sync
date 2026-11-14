@@ -6,6 +6,15 @@ param($Config)
 Set-StrictMode -Version 1.0
 $script:EmDash = if ($PSVersionTable.PSVersion -ge [Version]'5.1') { [char]0x2014 } else { '-' }
 
+function Send-HookNotification {
+    param([string]$Status, [string]$Message)
+    if (Get-Command Send-SyncNotification -ErrorAction SilentlyContinue) {
+        Send-SyncNotification -Config $Config -Status $Status -Message $Message
+    } elseif (Get-Command Send-WebhookNotification -ErrorAction SilentlyContinue) {
+        Send-WebhookNotification -Config $Config -Status $Status -Message $Message
+    }
+}
+
 # Pre-push hook: branch protection + size check + webhook notification
 Write-Debug (Get-LocaleMessage -Key 'gsync.msg.hook.prePushStarted')
 
@@ -19,9 +28,7 @@ if ($bpCfg) {
         $protected = Test-BranchProtected -BranchName $currentBranch -ProtectionRules $bpCfg
         if ($protected) {
             Write-Warning (Get-LocaleMessage -Key 'gsync.msg.hook.branchProtected' -MessageArgs @($currentBranch))
-            if (Get-Command Send-WebhookNotification -ErrorAction SilentlyContinue) {
-                Send-WebhookNotification -Config $Config -Status "blocked" -Message "Protected branch push"
-            }
+            Send-HookNotification -Status "blocked" -Message "Protected branch push"
             return $false
         }
     }
@@ -41,17 +48,13 @@ if ($Config.largeFiles -and $Config.largeFiles.enabled) {
         }
         if ($largeFiles) {
             Write-Warning (Get-LocaleMessage -Key 'gsync.msg.hook.largeFilesPending' -MessageArgs @($($largeFiles -join ', ')))
-            if (Get-Command Send-WebhookNotification -ErrorAction SilentlyContinue) {
-                Send-WebhookNotification -Config $Config -Status "warning" -Message "Large files detected"
-            }
+            Send-HookNotification -Status "warning" -Message "Large files detected"
         }
     }
 }
 
 # 3. Auto push notification webhook
-if (Get-Command Send-WebhookNotification -ErrorAction SilentlyContinue) {
-    Send-WebhookNotification -Config $Config -Status "success" -Message "Push prepared"
-}
+Send-HookNotification -Status "success" -Message "Push prepared"
 
 # 4. Content gate: a file that cannot parse must not leave this machine.
 #
@@ -102,7 +105,7 @@ if ($gateEnabled) {
 
     foreach ($rel in $candidates) {
         if (-not $rel) { continue }
-        $fullPath = Join-Path $repoRootForGate ($rel -replace '/', '\')
+        $fullPath = Join-Path $repoRootForGate $rel
         if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) { continue }   # deletion or rename source
 
         $fileLeaf = (Split-Path $rel -Leaf)
@@ -165,9 +168,7 @@ if ($gateEnabled) {
             Write-Warning (Get-LocaleMessage -Key 'gsync.msg.hook.contentGateIssue' -MessageArgs @((Split-Path $issue.File -Leaf), $issue.Code, ($(if ($issue.Line) { " line $($issue.Line):" } else { ':' })), $issue.Message))
         }
         Write-Warning (Get-LocaleMessage -Key 'gsync.msg.hook.contentGateTurnOff')
-        if (Get-Command Send-WebhookNotification -ErrorAction SilentlyContinue) {
-            Send-WebhookNotification -Config $Config -Status "blocked" -Message "Content gate blocked push"
-        }
+        Send-HookNotification -Status "blocked" -Message "Content gate blocked push"
         return $false
     }
     $warnIssues | ForEach-Object {

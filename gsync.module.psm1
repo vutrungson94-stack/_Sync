@@ -68,6 +68,22 @@ foreach ($mod in $script:GSyncModules) {
     if (Test-Path -LiteralPath $modPath) { Import-Module $modPath -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue }
 }
 
+# Notification single entry point. Send-SyncNotification owns the precedence
+# (alerting.* first, legacy webhook.* second) and the status normalization.
+# Keeping the fallback here means a partial module load degrades to the old
+# webhook instead of silently dropping every notification.
+function Send-GSyncNotification {
+    [CmdletBinding()]
+    param($Config, [string]$Status, [string]$Message = '', [hashtable]$Data = @{})
+    if (Get-Command Send-SyncNotification -ErrorAction SilentlyContinue) {
+        Send-SyncNotification -Config $Config -Status $Status -Message $Message -Data $Data
+        return
+    }
+    if (Get-Command Send-WebhookNotification -ErrorAction SilentlyContinue) {
+        Send-WebhookNotification -Config $Config -Status $Status -Message $Message
+    }
+}
+
 # Hook management
 $hooksPath = Join-Path $modulesDir "gsync-Hooks.ps1"
 if (Test-Path $hooksPath) { . $hooksPath }
@@ -149,7 +165,7 @@ function Restore-GSyncStash {
 
     $message = Get-LocaleMessage -Key 'gsync.msg.git.stashPopAborted'
     Write-GSyncError $message
-    Send-WebhookNotification -Config $Config -Status 'failure' -Message $message
+    Send-GSyncNotification -Config $Config -Status 'failure' -Message $message
     exit 1
 }
 
@@ -496,7 +512,7 @@ function Start-GSync {
                     if ($DryRun) {
                         # git reset --hard discards the working tree. A dry run
                         # must not destroy local work.
-                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.dryRun.skipReset' -MessageArgs @($remoteName/$upstream)) -Level Info
+                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.dryRun.skipReset' -MessageArgs @("$remoteName/$upstream")) -Level Info
                     } else {
                         $null = & git reset --hard "$remoteName/$upstream" 2>&1
                         if ($LASTEXITCODE -ne 0) { Write-GSyncError "Remote-prefer reset failed."; exit 1 }
@@ -508,7 +524,7 @@ function Start-GSync {
                     $script:GSyncPreferredLocalForcePush = $true
                 } elseif ($decision.Relationship -eq 'Diverged') {
                     Write-GSyncError "Diverged commits with unclear quality winner. Aborting to protect repository."
-                    Send-WebhookNotification -Config $cfg -Status "failure" -Message "Quality tie on diverged sync - manual review"
+                    Send-GSyncNotification -Config $cfg -Status "failure" -Message "Quality tie on diverged sync - manual review"
                     Restore-GSyncStash -Config $cfg
                     exit 1
                 }
@@ -532,7 +548,7 @@ function Start-GSync {
             if ($DryRun) {
                 # Pull rewrites the working tree. A dry run only reports.
                 Write-Progress -Activity "Pulling from remote..." -Completed
-                Write-Log (Get-LocaleMessage -Key 'gsync.msg.dryRun.skipPull' -MessageArgs @($remoteName/$upstream)) -Level Info
+                Write-Log (Get-LocaleMessage -Key 'gsync.msg.dryRun.skipPull' -MessageArgs @("$remoteName/$upstream")) -Level Info
                 $pullSuccess = $true
             } else {
                 $pullSuccess = Invoke-GitPull -RemoteName $remoteName -Branch $upstream -Retry $cfg.git.retryCount
@@ -568,21 +584,21 @@ function Start-GSync {
                     else { Invoke-GitPush -RemoteName $remoteName -Branch $localBranch -Upstream $upstream -RemoteExists $remoteExists -Retry $cfg.git.retryCount }
             if (-not $pushSuccess) {
                 Write-GSyncError "Push failed."
-                Send-WebhookNotification -Config $cfg -Status "failure" -Message "Push failed"
+                Send-GSyncNotification -Config $cfg -Status "failure" -Message "Push failed"
                 Restore-GSyncStash -Config $cfg
                 Invoke-GSyncFailureRecovery -Reason 'push of pending commits failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir
                 exit 1
             }
             Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.push') "Success" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
             $script:GSync.EndTime = Get-Date
-            Send-WebhookNotification -Config $cfg -Status "success" -Message "Deployed pending local commits"
+            Send-GSyncNotification -Config $cfg -Status "success" -Message "Deployed pending local commits"
             Stop-Log
             Clear-GSyncRollbackStack
             exit 0
         }
         Write-StepTitle "COMPLETE"
         Write-Host (Get-LocaleMessage -Key 'gsync.msg.git.alreadySynced') -ForegroundColor (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
-        Send-WebhookNotification -Config $cfg -Status "success" -Message "No local changes"
+        Send-GSyncNotification -Config $cfg -Status "success" -Message "No local changes"
         Stop-Log
         exit 0
     }
@@ -593,7 +609,7 @@ function Start-GSync {
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.blocked' -MessageArgs @($($blocked.Count))) -Level Error
         $blocked | ForEach-Object { Write-Host "   · $_" -ForegroundColor (Resolve-SafeColor -ColorName 'Err' -Fallback 'Red') }
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.unblockHint') -Level Warn
-        Send-WebhookNotification -Config $cfg -Status "failure" -Message "Sensitive files blocked"
+        Send-GSyncNotification -Config $cfg -Status "failure" -Message "Sensitive files blocked"
         exit 1
     }
 
@@ -703,12 +719,12 @@ function Start-GSync {
     Write-Progress -Activity "Pushing to remote..." -Status "Pushing $localBranch → $remoteName"
     if ($DryRun) {
         Write-Progress -Activity "Pushing to remote..." -Completed
-        Write-Log (Get-LocaleMessage -Key 'gsync.msg.dryRun.skipPush' -MessageArgs @($remoteName/$localBranch)) -Level Info
+        Write-Log (Get-LocaleMessage -Key 'gsync.msg.dryRun.skipPush' -MessageArgs @("$remoteName/$localBranch")) -Level Info
     } elseif ($PSCmdlet.ShouldProcess("remote repository", "Push changes")) {
         $pushSuccess = Invoke-GitPush -RemoteName $remoteName -Branch $localBranch -Upstream $upstream -RemoteExists $remoteExists -Retry $cfg.git.retryCount
         if (-not $pushSuccess) {
             Write-GSyncError "Push failed after multiple attempts."
-            Send-WebhookNotification -Config $cfg -Status "failure" -Message "Push failed"
+            Send-GSyncNotification -Config $cfg -Status "failure" -Message "Push failed"
             Invoke-GSyncFailureRecovery -Reason 'push failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir
             exit 1
         }
@@ -723,14 +739,24 @@ function Start-GSync {
     # was empty. Best-effort: a metrics failure must never fail the sync.
     if (Get-Command New-SyncMetricCounter -ErrorAction SilentlyContinue) {
         try {
-            if (-not (Get-Metric -Name 'gsync_sync_total' -ErrorAction SilentlyContinue)) {
-                New-SyncMetricCounter -Name 'gsync_sync_total' -Help 'Total gsync runs' | Out-Null
-            }
+            # New-SyncMetricCounter is idempotent. The old existence check used
+            # Get-Metric, which actually records a histogram observation and
+            # returns nothing, so the branch always re-created the counter.
+            New-SyncMetricCounter -Name 'gsync_sync_total' -Help 'Total gsync runs' | Out-Null
             Add-SyncMetric -Name 'gsync_sync_total' -Value 1 -Labels @{ status = 'success' } | Out-Null
+            Set-MetricGauge -Name 'gsync_sync_duration_seconds' -Value ([math]::Round($duration.TotalSeconds, 3)) | Out-Null
+            # Export only when the operator enabled OTLP. A telemetry outage is
+            # non-fatal, so a failed POST never fails a completed sync.
+            $otel = if ($cfg.telemetry) { $cfg.telemetry.otel } else { $null }
+            if ($cfg.telemetry -and $cfg.telemetry.enabled -and $otel -and $otel.enabled -and $otel.endpoint) {
+                $endpoint = [string]$otel.endpoint
+                if ($endpoint -match '^\$\{env:([^}]+)\}$') { $endpoint = [Environment]::GetEnvironmentVariable($Matches[1]) }
+                if ($endpoint) { Push-MetricsOtlp -Endpoint $endpoint -ServiceName 'gsync' | Out-Null }
+            }
         } catch { }
     }
     Write-StepTitle "COMPLETED IN $($duration.TotalSeconds.ToString('F1')) SECONDS" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
-    Send-WebhookNotification -Config $cfg -Status "success" -Message "Sync completed"
+    Send-GSyncNotification -Config $cfg -Status "success" -Message "Sync completed"
     Stop-Log
 
     # Cleanup environment variables

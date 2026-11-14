@@ -42,7 +42,9 @@ foreach ($repo in $config.repos) {
     if (-not $repoPath) { Write-Warning (Get-LocaleMessage -Key 'gsync.msg.multiRepo.skipNoPath'); continue }
     if (-not (Test-Path $repoPath)) { Write-Warning (Get-LocaleMessage -Key 'gsync.msg.multiRepo.pathNotFound' -MessageArgs @($repoPath)); continue }
     $gsyncScript = $null
-    foreach ($candidate in @((Join-Path $repoPath 'gsync.ps1'), (Join-Path (Join-Path $repoPath '_Sync') 'gsync.ps1'))) {
+    $candidates = @((Join-Path $repoPath 'gsync.ps1'))
+    $candidates += @(Get-ChildItem -LiteralPath $repoPath -Directory -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.FullName 'gsync.ps1' })
+    foreach ($candidate in $candidates) {
         if (Test-Path -LiteralPath $candidate) { $gsyncScript = $candidate; break }
     }
     if (-not $gsyncScript) {

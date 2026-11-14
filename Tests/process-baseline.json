@@ -1,35 +1,11 @@
 {
   "$schema": "./process-baseline.schema.json",
   "description": "Sync process baseline",
-  "generatedAtUtc": "2026-11-13T19:00:00+07:00 (MEASURED 2026-11-13 by full engine re-scan: platformPathLiterals 74/74, localeKeyWiring 242/242, i18nProseCoverage 290/290 - the adoptionFloor floor values were raised to those parity values; coverage section unchanged; raise-only doctrine)",
+  "generatedAtUtc": "2026-11-14T10:20:00+07:00 (MEASURED 2026-11-14 after removing the four _Build-only classes that scored 0/0 as 1.0: platformPathLiterals 79/79, localeKeyWiring 242/242, i18nProseCoverage 292/292; only measured classes enter the mean)",
   "adoptionFloor": {
-    "fileLockDelegation": {
-      "minAdoption": 1.0,
-      "measured": "0/0",
-      "metric": "lock FileStream sites outside SharedUtils",
-      "why": "Only SharedUtils opens a lock FileStream; every module calls Enter-BuildFileLock. The Semaphore primitive used by DeployTargets.Enter-DeployLock is a separate, machine-wide primitive and is intentionally not counted by this class (a lock here is cross-process, not a FileStream over a path)"
-    },
-    "eventNameRegistry": {
-      "minAdoption": 1.0,
-      "measured": "0/0",
-      "metric": "quoted EVT_* literals at production publish sites",
-      "why": "Publishers use the EventBus EVT_* constants instead of repeating the string"
-    },
-    "sharedUtilsImportOwner": {
-      "minAdoption": 1.0,
-      "measured": "0/0",
-      "metric": "inline Join-Path $PSScriptRoot SharedUtils.psm1 sites outside the exempt bootstrap root",
-      "why": "The lazy SharedUtils import has one owner in ModuleBootstrap.ps1 (Logging.psm1 is the bootstrap root and is registered exempt)"
-    },
-    "stringHashDelegation": {
-      "minAdoption": 1.0,
-      "measured": "0/0",
-      "metric": "production files that build a string hash inline: UTF8.GetBytes -> assigned variable -> ComputeHash(that variable) -> hex",
-      "why": "UTF8->SHA256->hex over a STRING goes through the shared Get-BuildStringHash; byte-stream file digests are a separate concern and are not counted"
-    },
     "platformPathLiterals": {
       "minAdoption": 1.0,
-      "measured": "74/74",
+      "measured": "79/79",
       "metric": "files constructing a repository path with a backslash separator (production and test)",
       "why": "No shipped file constructs a repository path with a hardcoded Windows backslash separator, so a path built here resolves on POSIX too (production Modules/Steps/Hooks AND the test suite are both scanned)"
     },
@@ -41,24 +17,24 @@
     },
     "i18nProseCoverage": {
       "minAdoption": 1.0,
-      "measured": "290/290",
+      "measured": "292/292",
       "metric": "log emit sites whose message argument carries translatable English but no locale resolver",
       "why": "User-facing log PROSE routes through a locale resolver (separators, ASCII art and relayed tool output are excluded from the denominator and counted as summary.EmitSitesNonProse; every emit verb is scanned at every position on the line, including Write-Host, Write-Warning and throw; production entry scripts at the tool root are in scope)"
     }
   },
   "coverage": {
-    "metric": "Pester per-process COMMAND coverage of Modules/ (measured 2026-11-13T17:00 on this repository, not copied from elsewhere)",
-    "measuredCommandCoverage": 37.98,
+    "metric": "Pester per-process COMMAND coverage of Modules/ (measured 2026-11-14T10:48 on this repository, not copied from elsewhere)",
+    "measuredCommandCoverage": 44.36,
     "measuredCommandCount": 6629,
     "coveredFiles": 37,
-    "floorsNote": "Floor ratcheted to the MEASURED value (36) after audit found the CI gate compared against an untracked magic number (35). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
-    "minCommandCoverage": 36
+    "floorsNote": "Floor ratcheted to 37 after the 2026-11-14 full run measured 44.36% Pester coverage (191 tests). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
+    "minCommandCoverage": 37
   },
   "core": {
     "scopes": 1,
     "scopeMap": "flat Pester batch (one call per Tests/*.Tests.ps1); deliberate isolation-free design - see Docs/ADRs/ADR-0001-flat-batch-runner.md",
-    "testsTotal": 180,
-    "passed": 180,
+    "testsTotal": 191,
+    "passed": 191,
     "skipped": 0,
     "skippedMaxAllowed": 0
   }

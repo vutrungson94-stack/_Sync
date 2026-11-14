@@ -94,7 +94,7 @@ if ($Project) {
 # default file. A relative value used to resolve against whatever directory the
 # process happened to have as CWD, and Config.Import-Config writes a default
 # config when the path is missing - which is how a stray gsync.config.json
-# appeared in the workspace that merely holds _Build/_Sync/_Tests.
+# appeared in a workspace that merely holds several repositories.
 #   * omitted            -> the tool's own config  (<tool root>/gsync.config.json)
 #   * relative           -> relative to the PROJECT being synced, not the launcher
 #   * absolute           -> used as given
@@ -104,19 +104,29 @@ if ([string]::IsNullOrWhiteSpace($ConfigPath)) {
     $ConfigPath = Join-Path (Get-Location).Path $ConfigPath
 }
 
-# Refuse to run against a folder that merely holds the platform tools. Such a
-# folder is not a project; running here is what created stray .gitignore /
-# gsync.config.json files (and worse, git state) outside any project.
+# Refuse to run against a folder that merely holds several repository roots and
+# has no project marker of its own. This is a generic workspace-root check: the
+# previous version hardcoded the names of sibling tools, which coupled three
+# independent systems and broke as soon as a tool folder was renamed or moved.
+function Test-GSyncWorkspaceRoot {
+    param([string]$Path)
+    foreach ($m in @('package.json','pyproject.toml','Cargo.toml','go.mod','pom.xml','build.gradle','composer.json','Gemfile')) {
+        if (Test-Path -LiteralPath (Join-Path $Path $m) -PathType Leaf) { return $false }
+    }
+    foreach ($m in @('*.sln','*.csproj','*.fsproj','*.vbproj','*.code-workspace')) {
+        if (@(Get-ChildItem -LiteralPath $Path -Filter $m -File -ErrorAction SilentlyContinue).Count -gt 0) { return $false }
+    }
+    if (Test-Path -LiteralPath (Join-Path $Path '.git')) { return $false }
+    $nested = @(Get-ChildItem -LiteralPath $Path -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName '.git') }).Count
+    return ($nested -ge 2)
+}
 $targetDir = (Get-Location).Path
-$toolFolderNames = @('_Build', '_Sync', '_Tests')
-$holdsPlatformFolders = @($toolFolderNames | Where-Object { Test-Path -LiteralPath (Join-Path $targetDir $_) -PathType Container }).Count -gt 0
-$isPlatformFolder = @((($targetDir -replace '\\', '/') -split '/') | Where-Object { $_ -in $toolFolderNames }).Count -gt 0
-if (-not ($Help -or $SelfTest) -and $holdsPlatformFolders -and -not $isPlatformFolder) {
+if (-not ($Help -or $SelfTest) -and (Test-GSyncWorkspaceRoot -Path $targetDir)) {
     Write-Host (Get-LocaleMessage -Key 'gsync.msg.cli.workspaceRoot') -ForegroundColor Red
     exit 1
 }
 
-# Ensure project .gitignore covers gsync/gbuild runtime artifacts. Patterns come
+# Ensure the project .gitignore covers gsync runtime artifacts. Patterns come
 # from config (project.gitignorePatterns), never hardcoded here.
 try {
     $cfgPath = $ConfigPath
@@ -127,26 +137,11 @@ try {
         $cfg = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json
         $patterns = @()
           if ($cfg -and $cfg.project -and $cfg.project.gitignorePatterns) { $patterns = @($cfg.project.gitignorePatterns) }
-          # The project patterns include the platform tool folders (_Build/,
-          # _Sync/, _Tests/). Writing them into a TOOL's own .gitignore makes
-          # the tool ignore its own source, and the repository then commits
-          # none of the code. The auto-add therefore only runs for a real
-          # project directory: never for a platform tool folder, and never for
-          # a workspace root that merely HOLDS those folders (that second
-          # condition was the missing half - the patterns were stripped but the
-          # file was still written into the workspace root).
-          $toolFolderNames = @('_Build', '_Sync', '_Tests')
-          $targetDir = (Get-Location).Path
-          $resolvedTarget = $null
-          try { $resolvedTarget = (Resolve-Path -LiteralPath $targetDir -ErrorAction Stop).Path } catch { }
-          $targetSegments = @()
-          if ($resolvedTarget) { $targetSegments = @(($resolvedTarget -replace '\\', '/') -split '/') }
-          $isPlatformFolder = @($targetSegments | Where-Object { $_ -in $toolFolderNames }).Count -gt 0
-          $holdsPlatformFolders = @($toolFolderNames | Where-Object { Test-Path -LiteralPath (Join-Path $targetDir $_) -PathType Container }).Count -gt 0
-          if ($holdsPlatformFolders -and -not $isPlatformFolder) {
-              $patterns = @($patterns | Where-Object { ([string]$_).Trim().TrimEnd('/') -notin $toolFolderNames })
-          }
-          if ($patterns.Count -gt 0 -and -not $isPlatformFolder -and -not $holdsPlatformFolders) {
+          # Never write the patterns into this tool's own repository, and never
+          # into a workspace root that merely holds several nested repositories.
+          $isToolRoot = ([System.IO.Path]::GetFullPath($targetDir).TrimEnd('/', '\') -eq [System.IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('/', '\'))
+          $isWorkspaceRoot = Test-GSyncWorkspaceRoot -Path $targetDir
+          if ($patterns.Count -gt 0 -and -not $isToolRoot -and -not $isWorkspaceRoot) {
               $gi = Join-Path $targetDir '.gitignore'
               $existingText = ''
               if (Test-Path -LiteralPath $gi -PathType Leaf) { $existingText = [System.IO.File]::ReadAllText($gi) }
@@ -208,7 +203,8 @@ if ($SelfTest.IsPresent) {
         try {
             if (Get-Module -Name 'ProcessMetrics' -ErrorAction SilentlyContinue) { Import-Module $pmFile -Global -DisableNameChecking -ErrorAction Stop } else { Import-Module $pmFile -Force -Global -DisableNameChecking -ErrorAction Stop }
             $pm = Get-SyncProcessMetrics -ToolRoot $PSScriptRoot
-            if (-not $pm -or @($pm.Classes).Count -lt 7) { throw (Get-LocaleMessage -Key 'gsync.msg.selftest.adoptionClasses' -MessageArgs @(7, @($pm.Classes).Count)) }
+            if (-not $pm -or @($pm.Classes).Count -lt 3) { throw (Get-LocaleMessage -Key 'gsync.msg.selftest.adoptionClasses' -MessageArgs @(3, @($pm.Classes).Count)) }
+            if ($pm.UnmeasuredCount -gt 0) { throw (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsClassFailed' -MessageArgs @(($pm.UnmeasuredClasses -join ', '))) }
             $cmp = Compare-SyncProcessTrend -Metrics $pm -ToolRoot $PSScriptRoot
             if (-not $cmp.HasFloor) { throw (Get-LocaleMessage -Key 'gsync.msg.selftest.noAdoptionFloor') }
             if (@($cmp.Regressions).Count -gt 0) {

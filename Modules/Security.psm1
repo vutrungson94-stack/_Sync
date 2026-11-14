@@ -350,13 +350,10 @@ function Update-Gitignore {
     )
     if (-not $Rules -or $Rules.Count -eq 0) { return $false }
     $dir = if ($WorkingDir) { $WorkingDir } else { (Get-Location).Path }
-    # Anti-leak guard: never write a .gitignore into a workspace root that merely
-    # holds the platform tool folders. Such a folder is not a project and writing
-    # there is exactly how a stray .gitignore escapes the _Sync system.
-    $toolFolderNames = @('_Build', '_Sync', '_Tests')
-    $holdsPlatformFolders = @($toolFolderNames | Where-Object { Test-Path -LiteralPath (Join-Path $dir $_) -PathType Container }).Count -gt 0
-    $isPlatformFolder = @((($dir -replace '\\', '/') -split '/') | Where-Object { $_ -in $toolFolderNames }).Count -gt 0
-    if ($holdsPlatformFolders -and -not $isPlatformFolder) { return $false }
+    # The live path refuses a workspace root before this function is reached.
+    # This function deliberately does not know any sibling tool's folder name:
+    # the three tools are independent, and a hardcoded name is exactly the
+    # coupling that breaks when one is moved.
     $gitignore = Join-Path $dir '.gitignore'
     $existing = @()
     if (Test-Path -LiteralPath $gitignore) {

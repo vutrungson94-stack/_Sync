@@ -42,12 +42,10 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
         [System.Collections.ArrayList]$Errors = [System.Collections.ArrayList]::new()
 
         SyncEventManager() {
-            $currentPath = $PSScriptRoot
-            if ($currentPath -match '_Sync[\\\\/]Core') {
-                $scriptRoot = Split-Path $currentPath -Parent
-            } else {
-                $scriptRoot = $currentPath
-            }
+            # This module lives in <tool>/Core. Do not infer the tool root from a
+            # hardcoded folder name; the parent of the module directory is the
+            # tool root in every supported layout.
+            $scriptRoot = Split-Path $PSScriptRoot -Parent
             $logDir = Join-Path $scriptRoot 'logs'
             if (-not (Test-Path $logDir)) {
                 New-Item -ItemType Directory -Path $logDir -Force | Out-Null
