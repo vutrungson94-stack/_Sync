@@ -71,7 +71,7 @@ function Remove-JunkFiles {
     if ($junk.Count -eq 0) { return }
     Write-Log (Get-LocaleMessage -Key 'gsync.msg.cleanup.detected' -MessageArgs @($($junk.Count))) -Level Warn
     if ($Confirm -and (-not $DryRun)) {
-        if (-not (Confirm-YesNo "Delete $($junk.Count) junk files?" -Default "n")) { return }
+        if (-not (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.deleteJunkFiles' -MessageArgs @($junk.Count)) -Default "n")) { return }
     }
     foreach ($f in $junk) {
         if ($DryRun) {

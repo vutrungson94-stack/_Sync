@@ -229,7 +229,7 @@ function Invoke-GSyncHook {
                 . $scriptPath
                 Set-Location $prev
             } catch {
-                Write-GSyncError "Hook '$scriptPath' failed: $_"
+                Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.hookFailed' -MessageArgs @([string]$scriptPath, "$_"))
                 $ok = $false
             }
         }

@@ -188,14 +188,12 @@ Set-StrictMode -Version 1.0
             $result.Add([PSCustomObject]@{ FullName = $f.FullName; Name = $f.Name; Extension = $f.Extension; Kind = $r.Kind; DirectoryName = $f.Directory.Name }) | Out-Null
         }
     }
-    # Entry scripts at the tool root are production too. The process metric used
-    # to scan only Modules/Steps/Hooks/Tests, so `gbuild.ps1 -Help` prose and
-    # installer errors lived outside every adoption ratio while still being the
-    # text a user reads first.
-    foreach ($f in @(Get-ChildItem -LiteralPath $ToolRoot -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in @('.ps1', '.psm1') })) {
-        if ($f.Name -in @('Hygiene.Tests.ps1', 'ModuleHygiene.Tests.ps1', 'Locale.Tests.ps1', 'ProcessMetrics.psm1')) { continue }
-        $result.Add([PSCustomObject]@{ FullName = $f.FullName; Name = $f.Name; Extension = $f.Extension; Kind = 'production'; DirectoryName = $f.Directory.Name }) | Out-Null
-    }
+    # Entry scripts at the tool root were ALREADY added by the loop above, before
+    # the directory roots. A second root loop here duplicated every one of them
+    # (gsync.ps1, gsync.module.psm1, Run-Tests.ps1), so every i18n emit in those
+    # files was counted twice: the offender list had 73 entries for 45 real
+    # sites and the ratio was computed on an inflated denominator. One owner for
+    # the file list; the metric trusts it instead of re-adding the same paths.
     return @($result)
 }
 
@@ -503,7 +501,12 @@ function Get-SyncProcessMetrics {
     # `throw` joins the emit verbs: an exception message is the text a CI log or
     # IDE shows first, so it is subject to the same localization rule as Write-Log.
     $emitRe = '(?<![\w-])(?:Write-Log|Write-LogSafe|Write-ErrorSafe|Write-Info|Write-Warn|Write-Done|Write-Fail|Write-SubLog|Write-StepTitle|Write-GSyncError|Confirm-YesNo|Read-Host|Write-Host|Write-Warning|throw)(?![\w-])'
-    $guardRe = '(?:Get-Command|Get-Module|Remove-Module|Import-Module|Export-ModuleMember)\s+(?:-\w+\s+\S+\s+)*(?:Write-Log|Write-LogSafe|Write-ErrorSafe|Write-Info|Write-Warn|Write-Done|Write-Fail|Write-SubLog|Write-Host|Write-Warning)(?![\w-])'
+    # The guard set must cover EVERY verb in $emitRe. A verb that names a
+    # command but does not emit (Get-Command Write-GSyncError, Get-Command
+    # Confirm-YesNo) was charged as prose when it appeared on its own line,
+    # because the guard pattern did not know it - four false offenders on
+    # four DIFFERENT files, each costing one line of localization work.
+    $guardRe = '(?:Get-Command|Get-Module|Remove-Module|Import-Module|Export-ModuleMember)\s+(?:-\w+\s+\S+\s+)*(?:Write-Log|Write-LogSafe|Write-ErrorSafe|Write-Info|Write-Warn|Write-Done|Write-Fail|Write-SubLog|Write-StepTitle|Write-GSyncError|Confirm-YesNo|Read-Host|Write-Host|Write-Warning|throw)(?![\w-])'
     $locRe = 'Get-LocaleMessage|Get-LogLocalized|Resolve-LogMessage|Get-MenuLabel|Get-MenuTitle|Get-PluginLocaleText'
     foreach ($f in $prod) {
         $c = [string]$text[$f.FullName]
@@ -563,7 +566,17 @@ function Get-SyncProcessMetrics {
                 # and friends). The caller owns the text and has already resolved it.
                 $nonProse = $true
             } elseif ($rest -match '^[''"]') {
-                $lit = [regex]::Match($rest, '^[''"]([^''"]*)[''"]').Groups[1].Value
+                # The two quote characters must be matched as a PAIR. The old
+                # single regex `^['"]([^'"]*)['"]` stopped at the FIRST quote of
+                # either kind, so a double-quoted literal that begins with an
+                # apostrophe - `"'$projectDir' contains other repositories..."` -
+                # was captured as an EMPTY string and scored non-prose. One real
+                # hardcoded English error message therefore escaped the gate.
+                if ($rest.StartsWith('"')) {
+                    $lit = [regex]::Match($rest, '^"([^"]*)"').Groups[1].Value
+                } else {
+                    $lit = [regex]::Match($rest, "^'([^']*)'").Groups[1].Value
+                }
                 # Decide on the WORDS, not on the string. Interpolations first:
                 # `"   $($glyphs.gear)  $msg"` contains the letters "gear" and
                 # "msg" only inside interpolated values, so the literal text is a

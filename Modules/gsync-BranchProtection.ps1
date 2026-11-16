@@ -58,7 +58,7 @@ function Invoke-BranchProtectionCheck {
     if ($null -ne $cfgRules) { $rules = @($cfgRules) }
     if ($rules.Count -eq 0) { $rules = @('no-direct-push','require-pull-request','require-review') }
     Write-Host (Get-LocaleMessage -Key 'gsync.msg.protect.branchProtected' -MessageArgs @($BranchName, $($rules -join ', '))) -ForegroundColor Yellow
-    if ($rules -contains 'no-direct-push' -and -not $AllowForce) { Write-GSyncError "Direct push to '$BranchName' not allowed."; return $false }
+    if ($rules -contains 'no-direct-push' -and -not $AllowForce) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.directPushNotAllowed' -MessageArgs @($BranchName)); return $false }
     return $true
 }
 function Get-BranchProtectionStatus {

@@ -1,25 +1,25 @@
 {
   "$schema": "./process-baseline.schema.json",
   "description": "Sync process baseline",
-  "generatedAtUtc": "2026-11-14T12:00:00+07:00 (MEASURED 2026-11-14: platformPathLiterals 81/81, localeKeyWiring 240/240, i18nProseCoverage 298/371 after the prompt/error verbs were added to the scan; only measured classes enter the mean)",
+  "generatedAtUtc": "2026-11-16T15:00:00+07:00 (MEASURED 2026-11-16: platformPathLiterals 79/79, localeKeyWiring 278/278, i18nProseCoverage 244/244 after the duplicate tool-root scan was removed, the string-literal pair-matching bug in the emit counter was fixed, and every remaining prompt/error/step guard was localized across all 7 locales; only measured classes enter the mean)",
   "adoptionFloor": {
     "platformPathLiterals": {
       "minAdoption": 1.0,
-      "measured": "81/81",
+      "measured": "79/79",
       "metric": "files constructing a repository path with a backslash separator (production and test)",
       "why": "No shipped file constructs a repository path with a hardcoded Windows backslash separator, so a path built here resolves on POSIX too (production Modules/Steps/Hooks AND the test suite are both scanned)"
     },
     "localeKeyWiring": {
       "minAdoption": 1.0,
-      "measured": "240/240",
+      "measured": "278/278",
       "metric": "unreferenced locale keys",
       "why": "Every shipped locale key is reachable from code (no translated strings nobody reads)"
     },
     "i18nProseCoverage": {
-      "minAdoption": 0.80,
-      "measured": "298/371",
+      "minAdoption": 1.0,
+      "measured": "244/244",
       "metric": "user-facing emit sites whose message argument carries translatable English but no locale resolver (Write-GSyncError, Write-StepTitle, Confirm-YesNo and Read-Host are now included)",
-      "why": "The metric used to exclude prompt and error paths, so it reported 100% while dozens of operator-facing strings were hardcoded. The scope was widened on 2026-11-14; 73 guards remain and the floor is the measured value until the backlog is localized."
+      "why": "The metric used to exclude prompt and error paths, so it reported 100% while dozens of operator-facing strings were hardcoded. The scope was widened on 2026-11-14; on 2026-11-16 a duplicate tool-root scan was removed and a string-literal pair-matching bug was fixed, exposing 42 real sites. Every one of them now routes through Get-LocaleMessage in all 7 locales, so the floor is ratcheted to full parity rather than left at a comfortable 0.80."
     }
   },
   "coverage": {

@@ -198,7 +198,7 @@ function Test-Alerting {
     [CmdletBinding()]
     param([PSCustomObject]$Config)
     if (-not $Config -or -not $Config.alerting -or -not $Config.alerting.webhookUrl) {
-        Write-GSyncError "Alerting is not configured in config."
+        Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.alertingNotConfigured')
         return $false
     }
     $script:AlertingEnabled = $true
@@ -206,7 +206,7 @@ function Test-Alerting {
         Send-Alert -Status 'test' -Data @{ message = 'Configuration test from _Sync' }
         return $true
     } catch {
-        Write-GSyncError "Alerting test failed: $_"
+        Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.alertingTestFailed' -MessageArgs @("$_"))
         $script:AlertingEnabled = $false
         return $false
     }

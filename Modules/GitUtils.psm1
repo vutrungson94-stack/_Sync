@@ -78,16 +78,16 @@ function Initialize-GitRepository {
         [switch]$Force
     )
     $target = if ($Path) { (Resolve-Path -LiteralPath $Path -ErrorAction SilentlyContinue).Path } else { (Get-Location).Path }
-    if (-not $target) { Write-GSyncError "Target path does not exist: $Path"; return $false }
+    if (-not $target) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.targetPathMissing' -MessageArgs @($Path)); return $false }
 
     if (-not $Force -and -not (Test-GitProjectRoot -Path $target)) {
-        Write-GSyncError "Refusing to initialise git in '$target': it contains other repositories and is not itself a project. Pass -Force if that is really what you want."
+        Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.refuseInitRepo' -MessageArgs @($target))
         return $false
     }
 
     Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.initializing' -MessageArgs @($target, $RepoUrl)) -Level Info
     & git -C $target init
-    if ($LASTEXITCODE -ne 0) { Write-GSyncError "git init failed"; return $false }
+    if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.gitInitFailed'); return $false }
     $null = & git -C $target remote get-url origin 2>$null
     if ($LASTEXITCODE -eq 0) {
         & git -C $target remote set-url origin $RepoUrl
@@ -95,12 +95,12 @@ function Initialize-GitRepository {
         & git -C $target remote add origin $RepoUrl
     }
     & git -C $target fetch origin --prune
-    if ($LASTEXITCODE -ne 0) { Write-GSyncError "fetch failed - check URL/network"; return $false }
+    if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.fetchCheckNetwork'); return $false }
     $lsRemote = (& git -C $target ls-remote --symref origin HEAD 2>$null) -join "`n"
     $branch = "main"
     if ($lsRemote -match "ref: refs/heads/(?<b>\S+)\s+HEAD") { $branch = $Matches.b }
     & git -C $target checkout -B $branch "origin/$branch" -f
-    if ($LASTEXITCODE -ne 0) { Write-GSyncError "checkout '$branch' failed"; return $false }
+    if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.checkoutBranchFailed' -MessageArgs @($branch)); return $false }
     & git -C $target branch --set-upstream-to="origin/$branch" $branch
     Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.synced') -Level Success
     return $true
@@ -158,7 +158,7 @@ function Invoke-GitConflictHandler {
         Write-Host (Get-LocaleMessage -Key 'gsync.msg.git.conflictEditFiles')
         if ($ConflictType) { Write-Host (Get-LocaleMessage -Key 'gsync.msg.git.conflictContinue' -MessageArgs @($typeLabel)) }
         Write-Host (Get-LocaleMessage -Key 'gsync.msg.git.conflictAbort' -MessageArgs @($typeLabel))
-        if (Confirm-YesNo "Show conflict file list?" -Default "y") {
+        if (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.showConflictFiles') -Default "y") {
             $files = & git diff --name-only --diff-filter=U 2>$null
             if ($files) { $files | ForEach-Object { Write-Host "      $_" -ForegroundColor (Resolve-SafeColor -ColorName 'Warn' -Fallback 'Yellow') } }
         }
@@ -177,7 +177,7 @@ function Get-CurrentBranch {
         try { if ($Config -and $Config.git -and $Config.git.defaultBranchFallback) { $fallback = $Config.git.defaultBranchFallback } } catch { }
         if (-not (Test-InteractiveSession)) { $branch = $fallback }
         else {
-            $inp = Read-Host "Enter branch name (Enter = $fallback)"
+            $inp = Read-Host (Get-LocaleMessage -Key 'gsync.prompt.branchName' -MessageArgs @($fallback))
             $branch = if ([string]::IsNullOrWhiteSpace($inp)) { $fallback } else { $inp }
         }
     }
@@ -210,7 +210,7 @@ function Invoke-GitFetch {
         if ($LASTEXITCODE -eq 0) { return $true }
         if ($i -lt $Retry) { Start-Sleep -Seconds 5 }
     }
-    Write-GSyncError "Fetch failed after $Retry attempts."
+    Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.fetchFailedAfter' -MessageArgs @($Retry))
     return $false
 }
 
@@ -249,7 +249,7 @@ function Invoke-GitPush {
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.pushFailedRebase') -Level Warn
             & git pull --rebase $RemoteName $Upstream
             if ($LASTEXITCODE -ne 0) {
-                Write-GSyncError "Pull --rebase failed, cannot retry push."
+                Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.rebasePullFailedPush')
                 return $false
             }
             Start-Sleep -Seconds 3

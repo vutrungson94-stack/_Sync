@@ -1,7 +1,11 @@
 # CMMI Maturity Assessment — `_Sync`
 
 Assessment date: 2026-11-13 (first pass; self-assessed, no third-party
-appraisal performed)
+appraisal performed). Re-measured 2026-11-16 after the process-metric engine
+was corrected: the tool-root entry scripts were scanned TWICE (every emit in
+`gsync.ps1`, `gsync.module.psm1` and `Run-Tests.ps1` was double-counted),
+and a string-literal pair-matching bug let one hardcoded error message score
+as "non-prose". Both defects are fixed; numbers below are the corrected ones.
 Scope: the `_Sync` codebase itself (flat Pester test suite, Modules/, Steps/,
 Plugins/, localization catalogs, CI workflow, SBOM, this document).
 Evidence is taken from the code and CI, not from README claims. Verdict is
@@ -20,11 +24,11 @@ organizational, not technical.
 | Defect prevention | **L5-local** | pre-commit / pre-push hooks wired (`Install-GSyncHooks`), flake ledger with falsifiable gate, `syntax` CI job |
 | Causal analysis | **L4** | `Run-Tests.ps1` opens a CAR per failing test (fix fired first in the flat batch, before its artifact exists in CI); `Tests/CarGate.Tests.ps1` fails on records open >14 days |
 | Continuous improvement | **L4/L5** | trend file appended by every SelfTest; raise-only floors; `Find-RatchetCandidates` is available in `Modules/ProcessMetrics.psm1` |
-| Verification & validation | **L4** | 179 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
+| Verification & validation | **L4** | 197 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
 | Configuration management | **L4** | `gsync.config.json` + schema, pre-push branch-protection rule, git tags + release provenance |
 | Portability | **L5** | macOS + Linux + Windows CI jobs, native arm64 native self-test job, container build gate |
 | Supply chain | **L5-local** | SBOM policy gate (`sbom` job), CycloneDX 1.5 |
-| Multilingual / i18n | **L5** | 7 locales at key parity, `localeKeyWiring` 242/242, `i18nProseCoverage` 290/290 (floors 1.0, re-measured engine) |
+| Multilingual / i18n | **L5** | 7 locales at key parity, `localeKeyWiring` 278/278, `i18nProseCoverage` 244/244 (floors 1.0, re-measured after the 2026-11-16 metric fixes) |
 | Code reuse / DRY | **L5** | platform-neutral paths, shared functions owned once, governed duplication |
 
 ## What is genuinely L5-shaped
@@ -33,10 +37,13 @@ organizational, not technical.
    (`Tests/flake-ledger.json` + `FlakeLedger.Tests.ps1`) and the corrective-
    action queue (`Tests/CarGate.Tests.ps1`) each have planted-violation
    fixtures — they demonstrably fail when they should.
-2. **The floors are real and ratcheted.** On 2026-11-13 all seven adoption
-   classes were re-measured at full parity (74/74, 242/242, 290/290), and the
-   committed floors were raised to 1.0. A gate that passes by construction is
-   no gate; these now bite.
+2. **The floors are real and ratcheted.** This tool measures three adoption
+   classes: platformPathLiterals **79/79**, localeKeyWiring **278/278** and
+   i18nProseCoverage **244/244**; all floors are at 1.0. A gate that passes by
+   construction is no gate — and on 2026-11-16 these gates caught their own
+   engine inflating its denominator (73 reported sites for 45 real ones) and
+   hiding one hardcoded error message behind a literal-pair bug. The floors
+   are measured, not aspirational.
 3. **CI evidence on every push.** Parse gate, stray type-name artifact guard,
    PSScriptAnalyzer (error-only, repo's own settings), Pester batch
    fail-closed, PS 5.1 smoke, macOS self-test + suite, arm64 native self-test,
@@ -68,6 +75,33 @@ organizational, not technical.
    trends; the point of L5 is orchestration, not individual gates.
 3. Close effectiveness review on CARs (a gate that sampled "after fix, scope X
    is green N times consecutively").
+
+## Metric-integrity pass (2026-11-16)
+
+Three defects were found and fixed in the measurement itself; the point
+is that the gauge was calibrated before the reading:
+
+1. `Get-ProcessCodeFile` added the tool-root entry scripts TWICE, so
+   every emit site in `gsync.ps1`, `gsync.module.psm1` and `Run-Tests.ps1`
+   counted as two. The offender list reported 73 sites where only 45
+   existed. Fixed; the list now has 45 real sites.
+2. The guard pattern did not know the prompt/error verbs added earlier
+   (`Write-GSyncError`, `Write-StepTitle`, `Confirm-YesNo`, `Read-Host`),
+   so four `Get-Command` guard lines in four DIFFERENT files were
+   charged as translatable prose. Fixed; the list now has 41 real sites.
+3. The prose detector matched string literals with a single regex that
+   stopped at the first quote of EITHER kind, so a double-quoted
+   message beginning with an apostrophe (`"'$projectDir' contains other
+   repositories..."`) was captured as an empty literal and scored
+   non-prose — one shipped hardcoded English error message hid from the
+   gate. Fixed by matching each quote style as a pair; the message was
+   localized (`gsync.err.notProjectRoot`).
+
+All 42 real offender sites were localized across **all 7 locales** with 38
+new keys (five reused existing keys) key parity 278/278. The committed
+`i18nProseCoverage` floor was raised from 0.80 to **1.0** and the measured
+value is now **244/244**. Full suite 197 passed; `gsync.ps1 -SelfTest`
+3/3 classes at parity, mean 1.0.
 
 ## Verdict after this pass
 
