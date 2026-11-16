@@ -27,14 +27,14 @@
     "measuredCommandCoverage": 58.11,
     "measuredCommandCount": 6027,
     "coveredFiles": 37,
-    "floorsNote": "Floor raised 49 -> 55 after the 2026-11-16 full run measured 58.11% Pester coverage (225 tests). Raise only, never lower, never edit it to make a red run green. 55 keeps a margin for cross-platform drift between the local pwsh probe and the Ubuntu CI gate.",
+    "floorsNote": "Floor raised 49 -> 55 after the 2026-11-16 full run measured 58.11% Pester coverage (225 tests at measurement time). Raise only, never lower, never edit it to make a red run green. 55 keeps a margin for cross-platform drift between the local pwsh probe and the Ubuntu CI gate.",
     "minCommandCoverage": 55
   },
   "core": {
     "scopes": 1,
     "scopeMap": "flat Pester batch (one call per Tests/*.Tests.ps1); deliberate isolation-free design - see Docs/ADRs/ADR-0001-flat-batch-runner.md",
-    "testsTotal": 225,
-    "passed": 225,
+    "testsTotal": 226,
+    "passed": 226,
     "skipped": 0,
     "skippedMaxAllowed": 0
   }

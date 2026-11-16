@@ -27,6 +27,13 @@ Describe 'Cleanup patterns and protected paths' {
         Test-GSyncProtectedPath -Path 'C:\repo\logs\run.log' | Should -BeTrue
         Test-GSyncProtectedPath -Path 'C:\repo\src\program.ps1' | Should -BeFalse
     }
+
+    It 'resolves protected paths no matter the separator style' {
+        Test-GSyncProtectedPath -Path 'C:/repo/.git/config' | Should -BeTrue
+        Test-GSyncProtectedPath -Path '/repo/.gsync.log' | Should -BeTrue
+        Test-GSyncProtectedPath -Path '/repo/logs/run.log' | Should -BeTrue
+        Test-GSyncProtectedPath -Path '/repo/src/program.ps1' | Should -BeFalse
+    }
 }
 
 Describe 'Remove-JunkFiles' {

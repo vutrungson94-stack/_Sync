@@ -44,13 +44,20 @@ function Test-GSyncProtectedPath {
     $full = $Path
     try { $full = [System.IO.Path]::GetFullPath($Path) } catch { }
 
-    $leaf = [System.IO.Path]::GetFileName($full)
+    # Normalize separators BEFORE extracting the leaf: backslash is not a
+    # path separator on POSIX, so [System.IO.Path]::GetFileName on a
+    # Windows-style path returns the WHOLE string there and every
+    # protected-name check missed - CI was red on both Ubuntu and macOS
+    # for exactly this (caught by the falsifiability gate). Split on '/'
+    # instead of trusting GetFileName.
+    $norm = ($full -replace '\\', '/').TrimEnd('/')
+    $segments = @($norm -split '/')
+    $leaf = @($segments)[-1]
     # The tool's own runtime state.
     if ($leaf -eq '.gsync.log' -or $leaf -eq '.gsync.log.json' -or $leaf -eq '.gsync.state') { return $true }
     if ($leaf -like '.gsync_*.state' -or $leaf -like '.gsync_*.log') { return $true }
 
     # Anything inside these directories is tool state, not junk.
-    $segments = ($full -replace '\\', '/') -split '/'
     foreach ($protected in @('.git', '.sync_snapshots', 'logs', 'TestResults', 'build-reports', '.gbuildcache')) {
         if ($segments -contains $protected) { return $true }
     }

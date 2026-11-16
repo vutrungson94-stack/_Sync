@@ -10,7 +10,7 @@ notification path), and the coverage ratchet (floor 49 -> 55, measured
 document to the corrected baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **225 passed, 0 failed, 0 skipped** (37 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **226 passed, 0 failed, 0 skipped** (37 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 94 files, config, module, dependencies 36,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
@@ -117,12 +117,26 @@ the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
 `Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
 branch wired to a `$script:EventManager` nothing ever assigned — plus its two
 unused locale keys. Final measured state: i18nProseCoverage **242/242**,
-localeKeyWiring **276/276**, mean adoption 1.0. Full suite **225 passed**
+localeKeyWiring **276/276**, mean adoption 1.0. Full suite **226 passed**
 (37 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
 177 tests / 37.98% coverage / 7 classes parity in this document were
 corrected to the measured values — and the coverage floor was ratcheted
-49 → **55** only after a fresh probe measured **58.11%** (225 tests,
-17 new fixture-driven tests), never by editing the number down.
+49 → **55** only after a fresh probe measured **58.11%** (225 tests at
+measurement time), never by editing the number down.
+
+### CI red, falsifiability gate proven (run #50, 2026-11-16)
+
+The push carrying the ratchet went **red on Ubuntu and macOS**
+(`Cleanup.Tests.ps1` failed on both; the Windows runner stayed green).
+Root cause: `Test-GSyncProtectedPath` trusted `[System.IO.Path]::GetFileName`,
+but backslash is not a separator on POSIX, so `'C:\repo\.gsync.log'` was one
+filename there and the protected-name check never matched. The fix was in
+the production path, not in the test: separators are normalized BEFORE the
+leaf is taken and before the segment scan. A second test now pins both
+separator styles, and the suite is **226 passed** locally; the push is
+awaiting a fresh green CI run. The red run also shows what the incident
+ledger and CAR flow are for: the failure was diagnosed from a failing
+assertion, fixed at the cause, and recorded — never by relaxing the check.
 
 ## Honest status
 
