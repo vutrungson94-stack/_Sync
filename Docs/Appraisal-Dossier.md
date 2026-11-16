@@ -37,7 +37,7 @@ not grade them, and no evidence below comes from them.
 | QIA03 — Establishing process performance baselines | `Tests/ProcessMetrics.Tests.ps1`, floors at parity | done |
 | QIA04 — Analyzing process performance | `Docs/CMMI-L5-Assessment.md`, `Docs/Process-Adoption.md`, `Docs/Escape-Rate-SLO.md` | done |
 | QIA05 — Establishing process control | `-SelfTest` gate suite; `Compare-TestProcessTrend`; [SELFTEST] exit codes; CAR-staleness gate | done |
-| QIA06 — Monitoring the process in statistical control | No SLO gate is wired in this repo for production behaviour; within-process is anchored by `slo` in the sibling gate set, not imported here. The CI signal now exists as `Tests/ci-run-history.json` + the recompute gate. | partial |
+| QIA06 — Monitoring the process in statistical control | No SLO gate and no `slo` section exist in this repository (verified: no SLO gate in `gsync.ps1 -SelfTest`, none in `Tests/process-baseline.json`). The CI change-failure signal now exists as `Tests/ci-run-history.json` + the recompute gate (`Tests/CiRunHistory.Tests.ps1`); production behaviour is unmeasured. | partial |
 | CAR03 — Corrective action reports | `Tests/CarGate.Tests.ps1`; `Tests/CarEffectiveness.Tests.ps1` (new); first verified record `Tests/car-ledger.json` (`car-2026-11-16-001`) | done (first record) |
 | SPS — Establishing a supply chain baseline | `Modules/SupplyChain.psm1`, `sbom` CI job | done |
 | IMP — Assessing process improvement | `Docs/CMMI-L5-Assessment.md`, `Docs/ADRs/ADR-0004-fix-closes-on-verified-green.md` | done |
