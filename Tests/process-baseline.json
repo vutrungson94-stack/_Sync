@@ -23,18 +23,18 @@
     }
   },
   "coverage": {
-    "metric": "Pester per-process COMMAND coverage of Modules/ (measured 2026-11-14T10:48 on this repository, not copied from elsewhere)",
-    "measuredCommandCoverage": 49.93,
-    "measuredCommandCount": 6629,
+    "metric": "Pester per-process COMMAND coverage of Modules/ (measured 2026-11-16 on this repository after adding 17 fixture-driven tests for Modules/ModuleDependencies.psm1, Modules/SyncSafety.psm1 and Modules/Cleanup.psm1)",
+    "measuredCommandCoverage": 58.11,
+    "measuredCommandCount": 6027,
     "coveredFiles": 37,
-    "floorsNote": "Floor ratcheted to 49 after the 2026-11-14 full run measured 49.93% Pester coverage (197 tests at measurement time). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
-    "minCommandCoverage": 49
+    "floorsNote": "Floor raised 49 -> 55 after the 2026-11-16 full run measured 58.11% Pester coverage (225 tests). Raise only, never lower, never edit it to make a red run green. 55 keeps a margin for cross-platform drift between the local pwsh probe and the Ubuntu CI gate.",
+    "minCommandCoverage": 55
   },
   "core": {
     "scopes": 1,
     "scopeMap": "flat Pester batch (one call per Tests/*.Tests.ps1); deliberate isolation-free design - see Docs/ADRs/ADR-0001-flat-batch-runner.md",
-    "testsTotal": 208,
-    "passed": 208,
+    "testsTotal": 225,
+    "passed": 225,
     "skipped": 0,
     "skippedMaxAllowed": 0
   }

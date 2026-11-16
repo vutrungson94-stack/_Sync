@@ -3,25 +3,25 @@
 Date: 2026-11-13, revised 2026-11-16. Supersedes the 2026-11-13 audit-era
 version; 2026-11-16 records the metric-integrity pass (duplicate scan removed,
 string-literal pair-matching fixed, the real i18n backlog localized, floors
-ratcheted to 1.0) and the same-day alerting cleanup (the dead event-driven
+ratcheted to 1.0), the same-day alerting cleanup (the dead event-driven
 API was deleted and 9 unit tests were added for the canonical outbound
-notification path), and aligns every number in this document to the corrected
-baseline.
+notification path), and the coverage ratchet (floor 49 -> 55, measured
+58.11% after 17 fixture-driven tests), and aligns every number in this
+document to the corrected baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **208 passed, 0 failed, 0 skipped** (34 test files), artefact `TestResults/gsync_tests_*.json`
-- `gsync.ps1 -SelfTest` → **PASSED**: parse 90 files, config, module, dependencies 36,
+- `Tests/Run-Tests.ps1` → **225 passed, 0 failed, 0 skipped** (37 test files), artefact `TestResults/gsync_tests_*.json`
+- `gsync.ps1 -SelfTest` → **PASSED**: parse 94 files, config, module, dependencies 36,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
   trend sample appended to `Tests/TestResults/process-trend.jsonl`
-- Coverage probe (baseline, measured 2026-11-14 on this repository): **49.93% command coverage**
-  (6,629 commands, 37 files). CI gate enforces committed floor `coverage.minCommandCoverage = 49`
-  (`Tests/process-baseline.json`). Baseline floors for adoption classes were
+- Coverage probe (measured 2026-11-16 on this repository, after 17 fixture-driven
+  tests for ModuleDependencies/SyncSafety/Cleanup): **58.11% command coverage**
+  (6,027 commands, 37 files). CI gate enforces committed floor `coverage.minCommandCoverage = 55`
+  (`Tests/process-baseline.json`, raised 49 -> 55 only after the fresh probe measured
+  58.11%; never lowered). Baseline floors for adoption classes were
   ratcheted to full parity on 2026-11-16 after the corrected engine re-scan:
   platformPathLiterals 79/79, localeKeyWiring 276/276, i18nProseCoverage 242/242.
-  (Coverage was measured at 197 tests; the suite has since grown to 208 tests with
-  9 new alerting tests and 2 docs-drift gate tests. The floor 49 stands unchanged
-  until a fresh coverage run measures otherwise — never lowered.)
 - Independent review 2026-11-13 (fresh context, read-only):
   `_Build/Docs/Process/2026-11-13-independent-audit.md`. Its findings were
   remediated and its verdict is binding here: `_Sync` adoption is PARTIAL and
@@ -40,7 +40,7 @@ Measured evidence on this host (and confirmed by CI):
 | CI verifies the container builds and entry point runs | Container job, native amd64 gate | `gsync.yml` job `container` |
 | CI verifies arm64 natively | arm64 job, self-test gates | `gsync.yml` job `arm64` |
 | CI verifies macOS (Apple Silicon) | macOS job: self-test + full Pester batch (~1m); passed on CI | `gsync.yml` job `macos` |
-| Coverage CI job fails below the committed floor | `coverage.minCommandCoverage = 49` vs measured 49.93% (2026-11-14 baseline); report artifact uploaded always | `gsync.yml` job `coverage` |
+| Coverage CI job fails below the committed floor | `coverage.minCommandCoverage = 55` vs measured 58.11% (2026-11-16 probe); report artifact uploaded always | `gsync.yml` job `coverage` |
 | A fresh checkout cannot go green with zero tests | `Run-Tests.ps1` exits **2** when no `*.Tests.ps1` found (was silent `exit 0` — found by the audit) | `Run-Tests.ps1` |
 | The trend curve is recorded per run | `gsync.ps1 -SelfTest` appends to `Tests/TestResults/process-trend.jsonl` (ci/local channel); CI uploads `gsync-process-trend` | `gsync.ps1`, workflow step |
 | Process ratchet doctrine | Apply raise-only verdicts from engine; floors never lowered to adjuvate a run | this doc + `process-baseline.json` |
@@ -50,7 +50,7 @@ Measured evidence on this host (and confirmed by CI):
 | Architectural decisions recorded in ADRs | `Docs/ADRs/` (0001-0003) + index | committed |
 | Maturity verdict recorded honestly | `Docs/CMMI-L5-Assessment.md` (L4 with L5 mechanisms; not CMMI L5) | committed |
 | Stray type-name artifacts cannot ship | CI guard on workspace root (hashtable-as-path coercion) | `gsync.yml` job `syntax` step "Guard against stray type-name artifacts" |
-| Every shipped PowerShell file parses in CI | CI parse gate over shipped sources; `gsync.ps1 -SelfTest` parses 90 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
+| Every shipped PowerShell file parses in CI | CI parse gate over shipped sources; `gsync.ps1 -SelfTest` parses 94 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
 | Hygiene gates exist here, too | `Modules/` scanned; `Run-Tests.ps1` flat; `PSScriptAnalyzerSettings.psd1` honoured | `PSScriptAnalyzerSettings.psd1`, CI analyzer step |
 | Supply chain is checked, not trusted | SBOM (CycloneDX 1.5) + policy gate | CI job `sbom` |
 | Cross-platform release | Linux (pwsh), Windows (PS 5.1), macOS (Apple Silicon) jobs | `gsync.yml` jobs |
@@ -117,10 +117,12 @@ the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
 `Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
 branch wired to a `$script:EventManager` nothing ever assigned — plus its two
 unused locale keys. Final measured state: i18nProseCoverage **242/242**,
-localeKeyWiring **276/276**, mean adoption 1.0. Full suite **208 passed**
-(34 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
+localeKeyWiring **276/276**, mean adoption 1.0. Full suite **225 passed**
+(37 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
 177 tests / 37.98% coverage / 7 classes parity in this document were
-corrected to the measured values.
+corrected to the measured values — and the coverage floor was ratcheted
+49 → **55** only after a fresh probe measured **58.11%** (225 tests,
+17 new fixture-driven tests), never by editing the number down.
 
 ## Honest status
 

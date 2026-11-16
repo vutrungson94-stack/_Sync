@@ -24,7 +24,9 @@ Set-StrictMode -Version 1.0
         $subject = (& git log -1 --format=%s $hash 2>$null | Out-String).Trim()
         $authorDate = (& git log -1 --format=%ci $hash 2>$null | Out-String).Trim()
 
-        $fileLines = @(& git diff-tree --no-commit-id --name-only -r $hash 2>$null)
+        # --root: the very first commit of a repository has no parent, and
+        # without --root `git diff-tree` prints NOTHING for it (FileCount=0).
+        $fileLines = @(& git diff-tree --root --no-commit-id --name-only -r $hash 2>$null)
         $files = @($fileLines | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.Trim() })
         $numstatLines = @(& git show --format='' --numstat $hash 2>$null)
         $insertions = 0; $deletions = 0
