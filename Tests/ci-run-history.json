@@ -1,0 +1,339 @@
+{
+  "schema": "gsync.ci-run-history.v1",
+  "repo": "_Sync",
+  "workflow": "_Sync CI",
+  "windowDays": 90,
+  "generatedAtUtc": "2026-11-16T09:14:40.9132841Z",
+  "source": "gh run list --repo vutrungson94-stack/<repo> --limit 200 --json number,conclusion,workflowName,createdAt,headBranch (public repository data)",
+  "runsInWindow": 53,
+  "totals": {
+    "success": 29,
+    "failure": 21,
+    "cancelled": 3,
+    "other": 0
+  },
+  "changeFailureRatePct": 42.0,
+  "nNonCancelled": 50,
+  "note": "Change-failure rate of PRIMARY workflow runs on MAIN (the CI signal). This is NOT a production escape rate: it is the fraction of pushes that failed the CI gate. An escape is a defect that reaches production; there is no production deployment feed in this repository, so escapeRate cannot be honestly computed here and is NOT claimed. MTTR and SLO targets are not set from this data. The 42% figure measures code pushed that failed the CI gate, split by push; many runs were red during active remediation windows and cancelled-in-progress runs are counted separately.",
+  "disclaimer": "This file is an INPUT to review, not an SLO. It makes no claim about escape-rate, MTTR, availability, or any production concern.",
+  "runs": [
+    {
+      "n": 1,
+      "conclusion": "failure",
+      "createdAt": "2026-10-25T11:24:24Z",
+      "branch": "main"
+    },
+    {
+      "n": 2,
+      "conclusion": "failure",
+      "createdAt": "2026-10-25T16:40:28Z",
+      "branch": "main"
+    },
+    {
+      "n": 3,
+      "conclusion": "failure",
+      "createdAt": "2026-10-25T16:59:08Z",
+      "branch": "main"
+    },
+    {
+      "n": 4,
+      "conclusion": "failure",
+      "createdAt": "2026-10-25T17:02:15Z",
+      "branch": "main"
+    },
+    {
+      "n": 5,
+      "conclusion": "failure",
+      "createdAt": "2026-10-26T01:40:33Z",
+      "branch": "main"
+    },
+    {
+      "n": 6,
+      "conclusion": "failure",
+      "createdAt": "2026-10-26T02:34:19Z",
+      "branch": "main"
+    },
+    {
+      "n": 7,
+      "conclusion": "failure",
+      "createdAt": "2026-10-26T03:06:21Z",
+      "branch": "main"
+    },
+    {
+      "n": 8,
+      "conclusion": "failure",
+      "createdAt": "2026-10-26T04:16:43Z",
+      "branch": "main"
+    },
+    {
+      "n": 9,
+      "conclusion": "cancelled",
+      "createdAt": "2026-10-26T04:29:21Z",
+      "branch": "main"
+    },
+    {
+      "n": 10,
+      "conclusion": "failure",
+      "createdAt": "2026-10-26T04:41:18Z",
+      "branch": "main"
+    },
+    {
+      "n": 11,
+      "conclusion": "success",
+      "createdAt": "2026-10-26T04:58:04Z",
+      "branch": "main"
+    },
+    {
+      "n": 12,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T01:41:40Z",
+      "branch": "main"
+    },
+    {
+      "n": 13,
+      "conclusion": "success",
+      "createdAt": "2026-10-27T01:52:10Z",
+      "branch": "main"
+    },
+    {
+      "n": 14,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T02:04:15Z",
+      "branch": "main"
+    },
+    {
+      "n": 15,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T02:21:05Z",
+      "branch": "main"
+    },
+    {
+      "n": 16,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T02:29:20Z",
+      "branch": "main"
+    },
+    {
+      "n": 17,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T02:33:22Z",
+      "branch": "main"
+    },
+    {
+      "n": 18,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T03:01:45Z",
+      "branch": "main"
+    },
+    {
+      "n": 19,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T03:06:35Z",
+      "branch": "main"
+    },
+    {
+      "n": 20,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T03:55:55Z",
+      "branch": "main"
+    },
+    {
+      "n": 21,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T04:24:37Z",
+      "branch": "main"
+    },
+    {
+      "n": 22,
+      "conclusion": "success",
+      "createdAt": "2026-10-27T04:27:24Z",
+      "branch": "main"
+    },
+    {
+      "n": 23,
+      "conclusion": "success",
+      "createdAt": "2026-10-27T04:31:29Z",
+      "branch": "main"
+    },
+    {
+      "n": 24,
+      "conclusion": "success",
+      "createdAt": "2026-10-27T04:37:38Z",
+      "branch": "main"
+    },
+    {
+      "n": 25,
+      "conclusion": "success",
+      "createdAt": "2026-10-27T05:35:18Z",
+      "branch": "main"
+    },
+    {
+      "n": 26,
+      "conclusion": "failure",
+      "createdAt": "2026-10-27T07:23:46Z",
+      "branch": "main"
+    },
+    {
+      "n": 27,
+      "conclusion": "success",
+      "createdAt": "2026-10-27T07:30:05Z",
+      "branch": "main"
+    },
+    {
+      "n": 28,
+      "conclusion": "success",
+      "createdAt": "2026-10-28T05:09:07Z",
+      "branch": "main"
+    },
+    {
+      "n": 29,
+      "conclusion": "success",
+      "createdAt": "2026-10-28T14:12:49Z",
+      "branch": "main"
+    },
+    {
+      "n": 30,
+      "conclusion": "success",
+      "createdAt": "2026-10-29T05:15:49Z",
+      "branch": "main"
+    },
+    {
+      "n": 31,
+      "conclusion": "success",
+      "createdAt": "2026-11-02T08:00:41Z",
+      "branch": "main"
+    },
+    {
+      "n": 32,
+      "conclusion": "success",
+      "createdAt": "2026-11-03T06:23:08Z",
+      "branch": "main"
+    },
+    {
+      "n": 33,
+      "conclusion": "cancelled",
+      "createdAt": "2026-11-03T07:01:08Z",
+      "branch": "main"
+    },
+    {
+      "n": 34,
+      "conclusion": "success",
+      "createdAt": "2026-11-03T07:01:59Z",
+      "branch": "main"
+    },
+    {
+      "n": 35,
+      "conclusion": "cancelled",
+      "createdAt": "2026-11-03T07:22:53Z",
+      "branch": "main"
+    },
+    {
+      "n": 36,
+      "conclusion": "success",
+      "createdAt": "2026-11-03T07:23:40Z",
+      "branch": "main"
+    },
+    {
+      "n": 37,
+      "conclusion": "success",
+      "createdAt": "2026-11-03T07:29:44Z",
+      "branch": "main"
+    },
+    {
+      "n": 38,
+      "conclusion": "success",
+      "createdAt": "2026-11-06T05:25:46Z",
+      "branch": "main"
+    },
+    {
+      "n": 39,
+      "conclusion": "success",
+      "createdAt": "2026-11-13T10:14:32Z",
+      "branch": "main"
+    },
+    {
+      "n": 40,
+      "conclusion": "failure",
+      "createdAt": "2026-11-13T11:45:27Z",
+      "branch": "main"
+    },
+    {
+      "n": 41,
+      "conclusion": "success",
+      "createdAt": "2026-11-13T11:48:47Z",
+      "branch": "main"
+    },
+    {
+      "n": 42,
+      "conclusion": "success",
+      "createdAt": "2026-11-13T11:54:44Z",
+      "branch": "main"
+    },
+    {
+      "n": 43,
+      "conclusion": "success",
+      "createdAt": "2026-11-13T11:58:57Z",
+      "branch": "main"
+    },
+    {
+      "n": 44,
+      "conclusion": "success",
+      "createdAt": "2026-11-13T12:16:06Z",
+      "branch": "main"
+    },
+    {
+      "n": 45,
+      "conclusion": "success",
+      "createdAt": "2026-11-13T12:21:27Z",
+      "branch": "main"
+    },
+    {
+      "n": 46,
+      "conclusion": "success",
+      "createdAt": "2026-11-14T04:04:43Z",
+      "branch": "main"
+    },
+    {
+      "n": 47,
+      "conclusion": "success",
+      "createdAt": "2026-11-14T07:18:07Z",
+      "branch": "main"
+    },
+    {
+      "n": 48,
+      "conclusion": "success",
+      "createdAt": "2026-11-14T07:23:36Z",
+      "branch": "main"
+    },
+    {
+      "n": 49,
+      "conclusion": "success",
+      "createdAt": "2026-11-16T05:06:32Z",
+      "branch": "main"
+    },
+    {
+      "n": 50,
+      "conclusion": "failure",
+      "createdAt": "2026-11-16T05:11:23Z",
+      "branch": "main"
+    },
+    {
+      "n": 51,
+      "conclusion": "success",
+      "createdAt": "2026-11-16T05:26:10Z",
+      "branch": "main"
+    },
+    {
+      "n": 52,
+      "conclusion": "success",
+      "createdAt": "2026-11-16T06:10:10Z",
+      "branch": "main"
+    },
+    {
+      "n": 53,
+      "conclusion": "success",
+      "createdAt": "2026-11-16T06:45:12Z",
+      "branch": "main"
+    }
+  ]
+}

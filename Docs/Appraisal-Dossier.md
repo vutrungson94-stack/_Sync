@@ -1,0 +1,52 @@
+# Appraisal dossier — `_Sync`
+
+Assessment date: 2026-11-16 (self-assessed; NOT a SCAMPI appraisal)
+Verdict: **Level 4 (Quantitatively Managed), with Level 5-local mechanisms.**
+This document maps this repository to the practices an appraiser would ask
+about. It is NOT a SCAMPI appraisal, not a certificate, and cannot be cited
+as one by any party. ADR-0003 binds.
+
+**Scope**: `_Sync` only — a standalone portable git-sync harness. Sibling
+tools `_Build` and `_Tests` are independent repositories; this dossier does
+not grade them, and no evidence below comes from them.
+
+## What the reviewer can verify with one command
+
+```powershell
+./gsync.ps1 -SelfTest    # expect: PASSED, exit 0
+```
+
+## Actual numbers (measured 2026-11-16, not copied)
+
+| Capability | Measured |
+|---|---|
+| Pester suite | 236 passed, 0 failed, 0 skipped (38 test files) |
+| SelfTest | 11/11 gates, parse 96 files, 3/3 process-metric classes at parity, mean 1.0 |
+| Quality/coverage floors | floors 1.0 (adoption), floor 55 (coverage); coverage measured 58.11%, ratcheted up only after measured |
+| CI main-workflow, 90d | 29 success / 21 failure / 3 cancelled; change-failure rate 42.00% |
+
+## Practice mapping (MG v2.0, illustrative)
+
+| Practice | Evidence | Status |
+|---|---|---|
+| PAAN02 — Establishing a process | `AGENTS.md`, `README.md`, `gtest`-style gate set in `gsync.ps1 -SelfTest` | done |
+| PAAN03 — Defining process requirements | `gsync.config.json` + schema; `Tests/Documentation.Tests.ps1` | done |
+| PAAN05 — Developing the process plan | `.github/workflows/gsync.yml` (9 jobs, all green); `Docs/Process-Adoption.md` | done |
+| QIA01 — Collecting process data | `Tests/ProcessMetrics.psm1` trend + `Tests/TestResults/process-trend.jsonl` | done |
+| QIA02 — Process performance baseline | `Tests/process-baseline.json`, `Tests/ci-run-history.json` | done |
+| QIA03 — Establishing process performance baselines | `Tests/ProcessMetrics.Tests.ps1`, floors at parity | done |
+| QIA04 — Analyzing process performance | `Docs/CMMI-L5-Assessment.md`, `Docs/Process-Adoption.md`, `Docs/Escape-Rate-SLO.md` | done |
+| QIA05 — Establishing process control | `-SelfTest` gate suite; `Compare-TestProcessTrend`; [SELFTEST] exit codes; CAR-staleness gate | done |
+| QIA06 — Monitoring the process in statistical control | No SLO gate is wired in this repo for production behaviour; within-process is anchored by `slo` in the sibling gate set, not imported here. The CI signal now exists as `Tests/ci-run-history.json` + the recompute gate. | partial |
+| CAR03 — Corrective action reports | `Tests/CarGate.Tests.ps1`; `Tests/CarEffectiveness.Tests.ps1` (new); first verified record `Tests/car-ledger.json` (`car-2026-11-16-001`) | done (first record) |
+| SPS — Establishing a supply chain baseline | `Modules/SupplyChain.psm1`, `sbom` CI job | done |
+| IMP — Assessing process improvement | `Docs/CMMI-L5-Assessment.md`, `Docs/ADRs/ADR-0004-fix-closes-on-verified-green.md` | done |
+| IMP Level 5 — Cross-project evidence | None; each sibling repo is self-assessed only. No project has adopted this repo's process under _Sync's authority; cross-project evidence doesn't exist without an externally accepted adoption. | **missing — stated honestly** |
+
+## Known limitations (the honest gap list)
+
+1. Production escape-rate / MTTR SLO: **none set** — there is no production deployment + incident feed in this repository; any target would be aspiration.
+2. Cross-project adoption evidence: **none recorded** — a second project would need to run the same ratchet and have its numbers logged under its own baseline with its owner's approval, not just `_Sync`'s word.
+3. CAR closure-effectiveness: **one record** (`car-2026-11-16-001`), not a population sample.
+4. SCAMPI appraisal: **none performed** — no lead appraiser, no sponsor, no interviews.
+5. CI failure data exists (`Tests/ci-run-history.json`) but is **not an escape-rate SLO** and is not labeled as one.
