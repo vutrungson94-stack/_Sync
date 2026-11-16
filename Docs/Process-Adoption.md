@@ -149,7 +149,11 @@ fix record (`car-2026-11-16-001`: CI run red #50 → fix → CI run #51 9/9
 green, and CI run #52 after the CAR gate also 9/9), auto-evidence artifact
 uploads. It is NOT CMMI L5
 evidence: single project, self-assessed, no third-party audit authority,
-no audited escape rate or SLO, no cross-project threading of its
+no audited escape rate or SLO; the CI-history-derived change-failure
+rate is recorded in `Tests/ci-run-history.json` and analysed in
+`Docs/Escape-Rate-SLO.md` (not an SLO; not an escape rate); the current
+practice-by-practice mapping for a SCAMPI appraisal is recorded in
+`Docs/Appraisal-Dossier.md`. No cross-project threading of its
 measurements. The ceiling for this pass was reached on 2026-11-16:
 everything reachable by measuring and fixing this repository has been
 measured and fixed; what remains (appraisal, incident data, a second
@@ -165,4 +169,5 @@ certification. That is exactly what it says on the tin.
 - Cross-link: the sibling tool `_Build` enforces the same process against its
   own baselines. Neither weakens the other; neither stands in for the other's
   evidence.
+
 

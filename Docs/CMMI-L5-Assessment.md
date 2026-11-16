@@ -63,10 +63,12 @@ organizational, not technical.
 
 1. **No independent appraisal.** The verdict here was reached by the author,
    not by an authorized SCAMPI appraiser with sponsor + on-site interviews.
-2. **No escape-rate / MTTR SLO.** There is no objective with targets derived
-   from accessibility/availability or correctness objectives, because there is
-   no incident feed into this repository to measure against. Adding one is
-   honest only once incident data exists.
+2. **No escape-rate / MTTR SLO.** There is no production deployment + incident feed in
+   this repository; the only escape-adjacent artefact is `Tests/ci-run-history.json`
+   (change-failure rate over 90 days of `_Sync CI`), summarised in
+   `Docs/Escape-Rate-SLO.md` and explicitly not an escape-rate/SLO/MTTR claim. An
+   SLO can only be set when such a feed exists — and an appraisal candidate package
+   exists today: `Docs/Appraisal-Dossier.md`.
 3. **No cross-project evidence.** `_Sync` adoption is single-project; the
    published process is applied in two tools in this workspace but
    `_Sync` does not run the same module bodies that `_Build` runs.
