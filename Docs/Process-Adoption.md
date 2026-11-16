@@ -9,7 +9,7 @@ notification path), and aligns every number in this document to the corrected
 baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **206 passed, 0 failed, 0 skipped** (33 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **208 passed, 0 failed, 0 skipped** (34 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 90 files, config, module, dependencies 36,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
@@ -19,9 +19,9 @@ Measured evidence on this host (and confirmed by CI):
   (`Tests/process-baseline.json`). Baseline floors for adoption classes were
   ratcheted to full parity on 2026-11-16 after the corrected engine re-scan:
   platformPathLiterals 79/79, localeKeyWiring 276/276, i18nProseCoverage 242/242.
-  (Coverage was measured at 197 tests; the suite has since grown to 206 tests with
-  9 new alerting tests. The floor 49 stands unchanged until a fresh coverage run
-  measures otherwise — never lowered.)
+  (Coverage was measured at 197 tests; the suite has since grown to 208 tests with
+  9 new alerting tests and 2 docs-drift gate tests. The floor 49 stands unchanged
+  until a fresh coverage run measures otherwise — never lowered.)
 - Independent review 2026-11-13 (fresh context, read-only):
   `_Build/Docs/Process/2026-11-13-independent-audit.md`. Its findings were
   remediated and its verdict is binding here: `_Sync` adoption is PARTIAL and
@@ -34,6 +34,7 @@ Measured evidence on this host (and confirmed by CI):
 | Gates fail closed; verdict read from exit code | Pester batch reads exit code; Task YAML will not `exit 0` silently | `gsync.yml` job `test` step "Run Pester batch" |
 | A fresh checkout has a working baseline | `Tests/process-baseline.json` (own measurements) | committed |
 | The measurement is itself measured | `Modules/ProcessMetrics.psm1` + `gsync.ps1 -SelfTest` checks 3/3 measured classes at parity | self-test output |
+| The published story cannot drift from the artifacts | `Tests/DocsDrift.Tests.ps1` fails when the live docs lose the baseline fingerprints (baseline-derived; planted-violation fixture) | committed |
 | Floors at full parity for all measured classes | 2026-11-16 re-scan after engine fixes: 79/79, 276/276, 242/242; floors at 1.0 (never lowered) | `Tests/process-baseline.json` `adoptionFloor` |
 | Toolchain gate before any work | `gsync.ps1 -SelfTest` | CI job `syntax` is the entry gate for every other job; `test`, `ps51-smoke`, `sbom`, `otel`, `arm64`, `container`, `macos` all `needs: syntax` |
 | CI verifies the container builds and entry point runs | Container job, native amd64 gate | `gsync.yml` job `container` |
@@ -116,8 +117,8 @@ the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
 `Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
 branch wired to a `$script:EventManager` nothing ever assigned — plus its two
 unused locale keys. Final measured state: i18nProseCoverage **242/242**,
-localeKeyWiring **276/276**, mean adoption 1.0. Full suite **206 passed**
-(33 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
+localeKeyWiring **276/276**, mean adoption 1.0. Full suite **208 passed**
+(34 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
 177 tests / 37.98% coverage / 7 classes parity in this document were
 corrected to the measured values.
 
