@@ -257,8 +257,6 @@
   "gsync.step.complete": "HOÀN TẤT",
   "gsync.step.localChanges": "THAY ĐỔI CỤC BỘ",
   "gsync.step.completedSeconds": "HOÀN TẤT TRONG {0} GIÂY",
-  "gsync.err.alertingNotConfigured": "Alerting chưa được cấu hình trong config.",
-  "gsync.err.alertingTestFailed": "Kiểm tra alerting thất bại: {0}",
   "gsync.err.targetPathMissing": "Đường dẫn đích không tồn tại: {0}",
   "gsync.err.refuseInitRepo": "Từ chối khởi tạo git trong '{0}': thư mục chứa các kho lưu trữ khác và không phải là một dự án. Truyền -Force nếu đó thực sự là điều bạn muốn.",
   "gsync.err.gitInitFailed": "git init thất bại",

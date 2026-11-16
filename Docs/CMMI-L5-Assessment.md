@@ -24,11 +24,11 @@ organizational, not technical.
 | Defect prevention | **L5-local** | pre-commit / pre-push hooks wired (`Install-GSyncHooks`), flake ledger with falsifiable gate, `syntax` CI job |
 | Causal analysis | **L4** | `Run-Tests.ps1` opens a CAR per failing test (fix fired first in the flat batch, before its artifact exists in CI); `Tests/CarGate.Tests.ps1` fails on records open >14 days |
 | Continuous improvement | **L4/L5** | trend file appended by every SelfTest; raise-only floors; `Find-RatchetCandidates` is available in `Modules/ProcessMetrics.psm1` |
-| Verification & validation | **L4** | 197 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
+| Verification & validation | **L4** | 206 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
 | Configuration management | **L4** | `gsync.config.json` + schema, pre-push branch-protection rule, git tags + release provenance |
 | Portability | **L5** | macOS + Linux + Windows CI jobs, native arm64 native self-test job, container build gate |
 | Supply chain | **L5-local** | SBOM policy gate (`sbom` job), CycloneDX 1.5 |
-| Multilingual / i18n | **L5** | 7 locales at key parity, `localeKeyWiring` 278/278, `i18nProseCoverage` 244/244 (floors 1.0, re-measured after the 2026-11-16 metric fixes) |
+| Multilingual / i18n | **L5** | 7 locales at key parity, `localeKeyWiring` 276/276, `i18nProseCoverage` 242/242 (floors 1.0, re-measured after the 2026-11-16 metric fixes) |
 | Code reuse / DRY | **L5** | platform-neutral paths, shared functions owned once, governed duplication |
 
 ## What is genuinely L5-shaped
@@ -38,8 +38,8 @@ organizational, not technical.
    action queue (`Tests/CarGate.Tests.ps1`) each have planted-violation
    fixtures — they demonstrably fail when they should.
 2. **The floors are real and ratcheted.** This tool measures three adoption
-   classes: platformPathLiterals **79/79**, localeKeyWiring **278/278** and
-   i18nProseCoverage **244/244**; all floors are at 1.0. A gate that passes by
+   classes: platformPathLiterals **79/79**, localeKeyWiring **276/276** and
+   i18nProseCoverage **242/242**; all floors are at 1.0. A gate that passes by
    construction is no gate — and on 2026-11-16 these gates caught their own
    engine inflating its denominator (73 reported sites for 45 real ones) and
    hiding one hardcoded error message behind a literal-pair bug. The floors
@@ -98,10 +98,18 @@ is that the gauge was calibrated before the reading:
    localized (`gsync.err.notProjectRoot`).
 
 All 42 real offender sites were localized across **all 7 locales** with 38
-new keys (five reused existing keys) key parity 278/278. The committed
+new keys (five reused existing keys) key parity 276/276. The committed
 `i18nProseCoverage` floor was raised from 0.80 to **1.0** and the measured
-value is now **244/244**. Full suite 197 passed; `gsync.ps1 -SelfTest`
-3/3 classes at parity, mean 1.0.
+value is now **242/242**. Full suite 206 passed (33 test files, 9 of them new Alerting tests);
+`gsync.ps1 -SelfTest` 3/3 classes at parity, mean 1.0.
+
+The same pass deleted the dead alerting event API (`Initialize-Alerting`,
+`Send-Alert`, `Test-Alerting`, `Clear-Alerting`) — zero callers anywhere in
+the live path, and its `Add-SyncEventListener` branch was wired to a
+`$script:EventManager` that nothing ever assigned. The canonical outbound
+notification path (`Send-SyncNotification` with `alerting.*` > `webhook.*`
+precedence, status normalization, on* gates) is now unit-tested, and the
+two locale keys only the dead code used were removed (key parity 276/276).
 
 ## Verdict after this pass
 

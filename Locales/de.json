@@ -257,8 +257,6 @@
   "gsync.step.complete": "ABGESCHLOSSEN",
   "gsync.step.localChanges": "LOKALE ÄNDERUNGEN",
   "gsync.step.completedSeconds": "IN {0} SEKUNDEN ABGESCHLOSSEN",
-  "gsync.err.alertingNotConfigured": "Alerting ist in der Konfiguration nicht eingerichtet.",
-  "gsync.err.alertingTestFailed": "Alerting-Test fehlgeschlagen: {0}",
   "gsync.err.targetPathMissing": "Zielpfad existiert nicht: {0}",
   "gsync.err.refuseInitRepo": "Initialisierung von Git in '{0}' wird verweigert: Der Ordner enthält andere Repositories und ist selbst kein Projekt. Übergeben Sie -Force, wenn das wirklich gewünscht ist.",
   "gsync.err.gitInitFailed": "git init fehlgeschlagen",

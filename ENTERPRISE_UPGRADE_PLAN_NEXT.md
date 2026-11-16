@@ -1,5 +1,19 @@
 # _Sync Next Upgrade Plan — Phase 7 to 10
 
+> **Status note (2026-11-16).** This is a historical planning document, not the
+> current process record. The binding record is `Docs/Process-Adoption.md` and
+> `Docs/CMMI-L5-Assessment.md`. Since this plan was written: CI (Linux/Windows
+> PS 5.1/macOS/arm64/container), the coverage gate, the container build, and the
+> SBOM policy gate are all live. The "Alerting webhook" line is **done in
+> canonical form**: `Modules/Alerting.psm1` ships the outbound notification
+> path (`Send-SyncNotification` with `alerting.*` > `webhook.*` precedence,
+> status normalization, on* gates, best-effort HTTP) with 9 unit tests; the
+> never-called event-driven API (`Initialize-Alerting` / `Send-Alert` /
+> `Test-Alerting` / `Clear-Alerting`) was deleted on 2026-11-16. Any future
+> "wire EVT_* to alerting" work should be a new design decision recorded in an
+> ADR — do not resurrect the dead API.
+
+
 ## Realistic Assessment (verified against source, 2026-07-23)
 
 | Dimension | Doc Claim | Verified | Gap |

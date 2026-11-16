@@ -257,8 +257,6 @@
   "gsync.step.complete": "完了",
   "gsync.step.localChanges": "ローカル変更",
   "gsync.step.completedSeconds": "{0} 秒で完了",
-  "gsync.err.alertingNotConfigured": "アラートは設定ファイルで構成されていません。",
-  "gsync.err.alertingTestFailed": "アラートテストが失敗しました: {0}",
   "gsync.err.targetPathMissing": "ターゲットパスが存在しません: {0}",
   "gsync.err.refuseInitRepo": "'{0}' での git 初期化を拒否しました。他のリポジトリを含み、それ自体はプロジェクトではありません。本当にそうしたい場合は -Force を指定してください。",
   "gsync.err.gitInitFailed": "git init に失敗しました",

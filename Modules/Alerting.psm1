@@ -1,132 +1,24 @@
 ﻿#Requires -Version 5.1
-# Alerting.psm1 - Config-driven alerting for _Sync platform
-# Requires -Version 5.1
-
-
-# Make the logger available when this module is imported on its own.
-. (Join-Path $PSScriptRoot 'ModuleBootstrap.ps1') -Dependencies @('EventBus')
-
-$script:AlertingEnabled = $false
-$script:AlertingInitialized = $false
-
-function Initialize-Alerting {
-    [CmdletBinding()]
-    param([PSCustomObject]$Config)
-
-Set-StrictMode -Version 1.0
-    if (-not $Config -or -not $Config.alerting -or -not $Config.alerting.enabled) {
-        $script:AlertingEnabled = $false
-        return
-    }
-    $script:AlertingEnabled = $true
-    $script:AlertingInitialized = $true
-    $script:CurrentConfig = $Config
-    $cfg = $Config.alerting
-    # Default: alert on error unless explicitly disabled
-    if ($cfg -is [PSCustomObject] -and $null -eq $cfg.PSObject.Properties['onError']) {
-        $cfg | Add-Member -NotePropertyName onError -NotePropertyValue $true
-    } elseif ($cfg -is [hashtable] -and -not $cfg.ContainsKey('onError')) {
-        $cfg.onError = $true
-    }
-    if ($cfg.onError -or $cfg.onRollback) {
-        if (Get-Command Add-BuildEvent -ErrorAction SilentlyContinue) {
-            Add-BuildEvent -Name 'gsync.sync.failed' -Handler {
-                param($Data)
-                if ($script:AlertingEnabled) { Send-Alert -Status 'error' -Data $Data }
-            } | Out-Null
-            Add-BuildEvent -Name 'gsync.rollback.started' -Handler {
-                param($Data)
-                if ($script:AlertingEnabled) { Send-Alert -Status 'rollback' -Data $Data }
-            } | Out-Null
-            Add-BuildEvent -Name 'gsync.commit.failed' -Handler {
-                param($Data)
-                if ($script:AlertingEnabled) { Send-Alert -Status 'error' -Data $Data }
-            } | Out-Null
-            Add-BuildEvent -Name 'gsync.push.failed' -Handler {
-                param($Data)
-                if ($script:AlertingEnabled) { Send-Alert -Status 'error' -Data $Data }
-            } | Out-Null
-        }
-        if (Get-Command Add-SyncEventListener -ErrorAction SilentlyContinue -ErrorAction SilentlyContinue) {
-            $mgr = $script:EventManager
-            if ($mgr) {
-                Add-SyncEventListener -Manager $mgr -EventName 'gsync.sync.failed' -Handler {
-                    param($src, $data)
-                    if ($script:AlertingEnabled) { Send-Alert -Status 'error' -Data $data }
-                }
-                Add-SyncEventListener -Manager $mgr -EventName 'gsync.rollback.started' -Handler {
-                    param($src, $data)
-                    if ($script:AlertingEnabled) { Send-Alert -Status 'rollback' -Data $data }
-                }
-            }
-        }
-    }
-    if ($cfg.onSuccess) {
-        if (Get-Command Add-BuildEvent -ErrorAction SilentlyContinue) {
-            Add-BuildEvent -Name 'gsync.sync.complete' -Handler {
-                param($Data)
-                if ($script:AlertingEnabled) { Send-Alert -Status 'success' -Data $Data }
-            } | Out-Null
-            Add-BuildEvent -Name 'gsync.push.success' -Handler {
-                param($Data)
-                if ($script:AlertingEnabled) { Send-Alert -Status 'success' -Data $Data }
-            } | Out-Null
-        }
-        if (Get-Command Add-SyncEventListener -ErrorAction SilentlyContinue) {
-            $mgr = $script:EventManager
-            if ($mgr) {
-                Add-SyncEventListener -Manager $mgr -EventName 'gsync.sync.complete' -Handler {
-                    param($src, $data)
-                    if ($script:AlertingEnabled) { Send-Alert -Status 'success' -Data $data }
-                }
-            }
-        }
-    }
-}
-
-function Send-Alert {
-    [CmdletBinding()]
-      param(
-          # Optional on purpose: the other tool calls this command with
-          # -Message and -Severity, and the two tools export the same
-          # command name into one namespace. A call written for either tool
-          # must bind against either implementation.
-            [Alias('Message')][Alias('Severity')][string]$Status = '',
-            [hashtable]$Data = @{}
-        )
-        if ([string]::IsNullOrWhiteSpace($Status)) {
-            $fallbackStatus = 'info'
-            if ($Data -and $Data.ContainsKey('status')) { $fallbackStatus = [string]$Data['status'] }
-            $Status = $fallbackStatus
-        }
-    if (-not $script:AlertingEnabled) { return }
-    $cfg = if ($script:CurrentConfig -and $script:CurrentConfig.alerting) { $script:CurrentConfig.alerting } else { return }
-    if (-not $cfg.webhookUrl) { return }
-    if ($Status -eq 'error' -and -not $cfg.onError) { return }
-    if ($Status -eq 'rollback' -and -not $cfg.onRollback) { return }
-    if ($Status -eq 'success' -and -not $cfg.onSuccess) { return }
-    $payload = @{
-        status     = $Status
-        repo       = (Get-Location).Path
-        timestamp  = (Get-Date).ToString('o')
-        correlationId = if ($script:CorrelationId) { $script:CorrelationId } else { '' }
-    }
-    if ($Data) {
-        foreach ($k in $Data.Keys) { $payload[$k] = $Data[$k] }
-    }
-    $headers = @{ 'Content-Type' = 'application/json' }
-    if ($cfg.token) {
-        $headers['Authorization'] = "Bearer $($cfg.token)"
-    }
-    Invoke-SyncHttpPost -Uri $cfg.webhookUrl -Body ($payload | ConvertTo-Json -Compress -Depth 3) -Headers $headers -OkLog "Alert sent ($Status)"
-}
+# Alerting.psm1 - Outbound notifications for `_Sync`.
+#
+# WHY THIS MODULE EXISTS (and what it deliberately no longer contains)
+# It used to carry an event-driven API (`Initialize-Alerting`, `Send-Alert`,
+# `Test-Alerting`, `Clear-Alerting`) that nothing in the live path ever
+# called: no publisher for the `gsync.sync.*` events existed, and the
+# `Add-SyncEventListener` branch needed a `$script:EventManager` that was
+# never assigned. Dead code with a confident name is worse than no code.
+# Those functions were removed on 2026-11-16.
+#
+# What remains is the canonical outbound path used by the sync flow:
+#   * `Send-SyncNotification` — config precedence `alerting.*` (canonical)
+#     first, legacy `webhook.*` second; status normalization
+#     success->success, failure/blocked->error, rollback->rollback;
+#   * `Invoke-SyncHttpPost` — shared, best-effort HTTP transport that logs
+#     failures instead of throwing.
+# Metrics.Push-MetricsOtlp stays separate: it exports Prometheus payloads
+# (metrics transport, not alerting).
 
 # Canonical outbound-notification sender (single source for all alert-style posts).
-# Unifies: GitUtils.Send-WebhookNotification (webhook.*) · Alerting.Send-Alert
-# (alerting.*) · gsync-post-commit inline post. Metrics.Push-MetricsOtlp stays
-# separate: it exports Prometheus payloads (metrics transport, not alerting).
-# Config precedence: alerting.* (canonical) first, webhook.* (legacy) as fallback.
-# Status normalization: success->success, failure/blocked->error, else passthrough.
 function Send-SyncNotification {
     [CmdletBinding()]
     param(
@@ -173,7 +65,7 @@ function Send-SyncNotification {
 function Invoke-SyncHttpPost {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string]$Uri,
+        [string]$Uri = '',
         [Parameter(Mandatory)][string]$Body,
         [hashtable]$Headers = @{'Content-Type' = 'application/json' },
         [string]$OkLog = '',
@@ -194,27 +86,4 @@ function Invoke-SyncHttpPost {
     }
 }
 
-function Test-Alerting {
-    [CmdletBinding()]
-    param([PSCustomObject]$Config)
-    if (-not $Config -or -not $Config.alerting -or -not $Config.alerting.webhookUrl) {
-        Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.alertingNotConfigured')
-        return $false
-    }
-    $script:AlertingEnabled = $true
-    try {
-        Send-Alert -Status 'test' -Data @{ message = 'Configuration test from _Sync' }
-        return $true
-    } catch {
-        Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.alertingTestFailed' -MessageArgs @("$_"))
-        $script:AlertingEnabled = $false
-        return $false
-    }
-}
-
-function Clear-Alerting {
-    $script:AlertingEnabled = $false
-    $script:AlertingInitialized = $false
-}
-
-    Export-ModuleMember -Function @('Initialize-Alerting', 'Send-Alert', 'Test-Alerting', 'Clear-Alerting', 'Send-SyncNotification', 'Invoke-SyncHttpPost')
+Export-ModuleMember -Function @('Send-SyncNotification', 'Invoke-SyncHttpPost')

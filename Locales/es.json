@@ -257,8 +257,6 @@
   "gsync.step.complete": "COMPLETADO",
   "gsync.step.localChanges": "CAMBIOS LOCALES",
   "gsync.step.completedSeconds": "COMPLETADO EN {0} SEGUNDOS",
-  "gsync.err.alertingNotConfigured": "Las alertas no están configuradas en la configuración.",
-  "gsync.err.alertingTestFailed": "La prueba de alertas falló: {0}",
   "gsync.err.targetPathMissing": "La ruta de destino no existe: {0}",
   "gsync.err.refuseInitRepo": "Se rechaza inicializar git en '{0}': contiene otros repositorios y no es un proyecto en sí mismo. Pase -Force si eso es lo que realmente desea.",
   "gsync.err.gitInitFailed": "git init falló",

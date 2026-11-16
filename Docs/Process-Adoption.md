@@ -3,12 +3,14 @@
 Date: 2026-11-13, revised 2026-11-16. Supersedes the 2026-11-13 audit-era
 version; 2026-11-16 records the metric-integrity pass (duplicate scan removed,
 string-literal pair-matching fixed, the real i18n backlog localized, floors
-ratcheted to 1.0) and aligns every number in this document to the corrected
+ratcheted to 1.0) and the same-day alerting cleanup (the dead event-driven
+API was deleted and 9 unit tests were added for the canonical outbound
+notification path), and aligns every number in this document to the corrected
 baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **197 passed, 0 failed, 0 skipped**, artefact `TestResults/gsync_tests_*.json`
-- `gsync.ps1 -SelfTest` → **PASSED**: parse 89 files, config, module, dependencies 36,
+- `Tests/Run-Tests.ps1` → **206 passed, 0 failed, 0 skipped** (33 test files), artefact `TestResults/gsync_tests_*.json`
+- `gsync.ps1 -SelfTest` → **PASSED**: parse 90 files, config, module, dependencies 36,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
   trend sample appended to `Tests/TestResults/process-trend.jsonl`
@@ -16,7 +18,10 @@ Measured evidence on this host (and confirmed by CI):
   (6,629 commands, 37 files). CI gate enforces committed floor `coverage.minCommandCoverage = 49`
   (`Tests/process-baseline.json`). Baseline floors for adoption classes were
   ratcheted to full parity on 2026-11-16 after the corrected engine re-scan:
-  platformPathLiterals 79/79, localeKeyWiring 278/278, i18nProseCoverage 244/244.
+  platformPathLiterals 79/79, localeKeyWiring 276/276, i18nProseCoverage 242/242.
+  (Coverage was measured at 197 tests; the suite has since grown to 206 tests with
+  9 new alerting tests. The floor 49 stands unchanged until a fresh coverage run
+  measures otherwise — never lowered.)
 - Independent review 2026-11-13 (fresh context, read-only):
   `_Build/Docs/Process/2026-11-13-independent-audit.md`. Its findings were
   remediated and its verdict is binding here: `_Sync` adoption is PARTIAL and
@@ -29,7 +34,7 @@ Measured evidence on this host (and confirmed by CI):
 | Gates fail closed; verdict read from exit code | Pester batch reads exit code; Task YAML will not `exit 0` silently | `gsync.yml` job `test` step "Run Pester batch" |
 | A fresh checkout has a working baseline | `Tests/process-baseline.json` (own measurements) | committed |
 | The measurement is itself measured | `Modules/ProcessMetrics.psm1` + `gsync.ps1 -SelfTest` checks 3/3 measured classes at parity | self-test output |
-| Floors at full parity for all measured classes | 2026-11-16 re-scan after engine fixes: 79/79, 278/278, 244/244; floors at 1.0 (never lowered) | `Tests/process-baseline.json` `adoptionFloor` |
+| Floors at full parity for all measured classes | 2026-11-16 re-scan after engine fixes: 79/79, 276/276, 242/242; floors at 1.0 (never lowered) | `Tests/process-baseline.json` `adoptionFloor` |
 | Toolchain gate before any work | `gsync.ps1 -SelfTest` | CI job `syntax` is the entry gate for every other job; `test`, `ps51-smoke`, `sbom`, `otel`, `arm64`, `container`, `macos` all `needs: syntax` |
 | CI verifies the container builds and entry point runs | Container job, native amd64 gate | `gsync.yml` job `container` |
 | CI verifies arm64 natively | arm64 job, self-test gates | `gsync.yml` job `arm64` |
@@ -44,7 +49,7 @@ Measured evidence on this host (and confirmed by CI):
 | Architectural decisions recorded in ADRs | `Docs/ADRs/` (0001-0003) + index | committed |
 | Maturity verdict recorded honestly | `Docs/CMMI-L5-Assessment.md` (L4 with L5 mechanisms; not CMMI L5) | committed |
 | Stray type-name artifacts cannot ship | CI guard on workspace root (hashtable-as-path coercion) | `gsync.yml` job `syntax` step "Guard against stray type-name artifacts" |
-| Every shipped PowerShell file parses in CI | CI parse gate over shipped sources; `gsync.ps1 -SelfTest` parses 89 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
+| Every shipped PowerShell file parses in CI | CI parse gate over shipped sources; `gsync.ps1 -SelfTest` parses 90 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
 | Hygiene gates exist here, too | `Modules/` scanned; `Run-Tests.ps1` flat; `PSScriptAnalyzerSettings.psd1` honoured | `PSScriptAnalyzerSettings.psd1`, CI analyzer step |
 | Supply chain is checked, not trusted | SBOM (CycloneDX 1.5) + policy gate | CI job `sbom` |
 | Cross-platform release | Linux (pwsh), Windows (PS 5.1), macOS (Apple Silicon) jobs | `gsync.yml` jobs |
@@ -62,8 +67,10 @@ Measured evidence on this host (and confirmed by CI):
   measured with a duplicated file list (298/371), the corrected figure was
   202/247, and after removing the duplicate scan and a string-literal
   pair-matching bug the real backlog was **42 sites**, each routed through
-  Get-LocaleMessage in all 7 locales (278/278 key parity). No coverage figure
-  was moved without measure, and no floor was raised before the backlog hit 0.
+  Get-LocaleMessage in all 7 locales (276/276 current key parity after two
+  keys and their sites were removed with the dead alerting API). No coverage
+  figure was moved without measure, and no floor was raised before the
+  backlog hit 0.
 - **Costs/artifact retention 30 days** etc. — no CI dependencies beyond this.
 
 ## Independent review (2026-11-13)
@@ -74,7 +81,7 @@ Remediation from that review (the adoption audit), same day:
 |---|---|
 | Coverage job could not fail; magic 35 untracked | **Fixed**: floor 36 committed, gate live, report always uploaded |
 | Zero-test-file checkout exit 0 | **Fixed**: exit 2 |
-| "7/7 classes parity, mean 1" claim unverifiable | **Measured**: mean 1.0 (platformPathLiterals 79/79, localeKeyWiring 278/278, i18nProseCoverage 244/244), confirmed by engine re-scan after two metric bugs were found and fixed on 2026-11-16; the claim is now backed by an artifact |
+| "7/7 classes parity, mean 1" claim unverifiable | **Measured**: mean 1.0 (platformPathLiterals 79/79, localeKeyWiring 276/276, i18nProseCoverage 242/242), confirmed by engine re-scan after two metric bugs were found and fixed on 2026-11-16; the claim is now backed by an artifact |
 | Adoption doc cited nonexistent `ci.yml` | **Fixed** in this revision |
 | `Write-SyncProcessTrend` never called | **Wired**: `gsync.ps1 -SelfTest` appends a sample (ci/local channel); CI uploads `gsync-process-trend` |
 | No trend artifact | **Added**: `gsync.yml` job `test` step "Upload process-trend sample" |
@@ -104,10 +111,15 @@ found and fixed:
    (`gsync.err.notProjectRoot`).
 
 All 42 real sites were localized across all 7 locales (38 new keys, five
-reused; key parity 278/278). `i18nProseCoverage` floor raised 0.80 → 1.0;
-measured 244/244. Full suite 197 passed; SelfTest 3/3 classes at parity,
-mean 1.0. The stale claims 179 tests / 177 tests / 37.98% coverage / 7
-classes parity in this document were corrected to the measured values.
+reused). `i18nProseCoverage` floor raised 0.80 → 1.0. The same pass removed
+the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
+`Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
+branch wired to a `$script:EventManager` nothing ever assigned — plus its two
+unused locale keys. Final measured state: i18nProseCoverage **242/242**,
+localeKeyWiring **276/276**, mean adoption 1.0. Full suite **206 passed**
+(33 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
+177 tests / 37.98% coverage / 7 classes parity in this document were
+corrected to the measured values.
 
 ## Honest status
 

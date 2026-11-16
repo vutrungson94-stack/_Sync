@@ -257,8 +257,6 @@
   "gsync.step.complete": "TERMINÉ",
   "gsync.step.localChanges": "MODIFICATIONS LOCALES",
   "gsync.step.completedSeconds": "TERMINÉ EN {0} SECONDES",
-  "gsync.err.alertingNotConfigured": "L'alerte n'est pas configurée dans la configuration.",
-  "gsync.err.alertingTestFailed": "Le test d'alerte a échoué : {0}",
   "gsync.err.targetPathMissing": "Le chemin cible n'existe pas : {0}",
   "gsync.err.refuseInitRepo": "Initialisation de git dans '{0}' refusée : il contient d'autres dépôts et n'est pas lui-même un projet. Passez -Force si c'est vraiment ce que vous voulez.",
   "gsync.err.gitInitFailed": "git init a échoué",

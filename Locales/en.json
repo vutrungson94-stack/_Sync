@@ -257,8 +257,6 @@
   "gsync.step.complete": "COMPLETE",
   "gsync.step.localChanges": "LOCAL CHANGES",
   "gsync.step.completedSeconds": "COMPLETED IN {0} SECONDS",
-  "gsync.err.alertingNotConfigured": "Alerting is not configured in config.",
-  "gsync.err.alertingTestFailed": "Alerting test failed: {0}",
   "gsync.err.targetPathMissing": "Target path does not exist: {0}",
   "gsync.err.refuseInitRepo": "Refusing to initialise git in '{0}': it contains other repositories and is not itself a project. Pass -Force if that is really what you want.",
   "gsync.err.gitInitFailed": "git init failed",

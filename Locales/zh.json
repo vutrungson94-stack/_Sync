@@ -257,8 +257,6 @@
   "gsync.step.complete": "完成",
   "gsync.step.localChanges": "本地更改",
   "gsync.step.completedSeconds": "在 {0} 秒内完成",
-  "gsync.err.alertingNotConfigured": "配置文件中未配置告警。",
-  "gsync.err.alertingTestFailed": "告警测试失败：{0}",
   "gsync.err.targetPathMissing": "目标路径不存在：{0}",
   "gsync.err.refuseInitRepo": "拒绝在 '{0}' 中初始化 git：其中包含其他仓库，且其本身不是项目。如果确实需要，请传入 -Force。",
   "gsync.err.gitInitFailed": "git init 失败",

@@ -1,7 +1,7 @@
 {
   "$schema": "./process-baseline.schema.json",
   "description": "Sync process baseline",
-  "generatedAtUtc": "2026-11-16T15:00:00+07:00 (MEASURED 2026-11-16: platformPathLiterals 79/79, localeKeyWiring 278/278, i18nProseCoverage 244/244 after the duplicate tool-root scan was removed, the string-literal pair-matching bug in the emit counter was fixed, and every remaining prompt/error/step guard was localized across all 7 locales; only measured classes enter the mean)",
+  "generatedAtUtc": "2026-11-16T16:00:00+07:00 (MEASURED 2026-11-16: platformPathLiterals 79/79, localeKeyWiring 276/276, i18nProseCoverage 242/242 after the duplicate tool-root scan was removed, the string-literal pair-matching bug in the emit counter was fixed, every remaining prompt/error/step guard was localized across all 7 locales, and the dead alerting event API was deleted; only measured classes enter the mean)",
   "adoptionFloor": {
     "platformPathLiterals": {
       "minAdoption": 1.0,
@@ -11,15 +11,15 @@
     },
     "localeKeyWiring": {
       "minAdoption": 1.0,
-      "measured": "278/278",
+      "measured": "276/276",
       "metric": "unreferenced locale keys",
       "why": "Every shipped locale key is reachable from code (no translated strings nobody reads)"
     },
     "i18nProseCoverage": {
       "minAdoption": 1.0,
-      "measured": "244/244",
+      "measured": "242/242",
       "metric": "user-facing emit sites whose message argument carries translatable English but no locale resolver (Write-GSyncError, Write-StepTitle, Confirm-YesNo and Read-Host are now included)",
-      "why": "The metric used to exclude prompt and error paths, so it reported 100% while dozens of operator-facing strings were hardcoded. The scope was widened on 2026-11-14; on 2026-11-16 a duplicate tool-root scan was removed and a string-literal pair-matching bug was fixed, exposing 42 real sites. Every one of them now routes through Get-LocaleMessage in all 7 locales, so the floor is ratcheted to full parity rather than left at a comfortable 0.80."
+      "why": "The metric used to exclude prompt and error paths, so it reported 100% while dozens of operator-facing strings were hardcoded. The scope was widened on 2026-11-14; on 2026-11-16 a duplicate tool-root scan was removed and a string-literal pair-matching bug was fixed, exposing 42 real sites. Every one of them was localized in all 7 locales, then the dead alerting event API (and its two error keys) was deleted; the floor is ratcheted to full parity measured at 242/242 rather than left at a comfortable 0.80."
     }
   },
   "coverage": {
@@ -27,14 +27,14 @@
     "measuredCommandCoverage": 49.93,
     "measuredCommandCount": 6629,
     "coveredFiles": 37,
-    "floorsNote": "Floor ratcheted to 49 after the 2026-11-14 full run measured 49.93% Pester coverage (197 tests). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
+    "floorsNote": "Floor ratcheted to 49 after the 2026-11-14 full run measured 49.93% Pester coverage (197 tests at measurement time). This is a ratchet: raise it as coverage grows, never lower it, never edit it to make a red run green.",
     "minCommandCoverage": 49
   },
   "core": {
     "scopes": 1,
     "scopeMap": "flat Pester batch (one call per Tests/*.Tests.ps1); deliberate isolation-free design - see Docs/ADRs/ADR-0001-flat-batch-runner.md",
-    "testsTotal": 197,
-    "passed": 197,
+    "testsTotal": 206,
+    "passed": 206,
     "skipped": 0,
     "skippedMaxAllowed": 0
   }

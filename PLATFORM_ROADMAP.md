@@ -1,5 +1,12 @@
 ﻿# _Sync Platform Roadmap — Enterprise Evolution
 
+> **Status note (2026-11-16).** Historical planning document; the binding,
+> measured record is `Docs/Process-Adoption.md` and `Docs/CMMI-L5-Assessment.md`.
+> Phase 3 (Alerting) **shipped**: `Modules/Alerting.psm1` implements the
+> canonical outbound-notification path with unit tests; the event-driven
+> API it originally implied was never wired and was removed in 2026-11-16.
+
+
 ## Platform Status: 88/100 — Enterprise Ready (verified)
 
 ---
