@@ -143,5 +143,43 @@ two locale keys only the dead code used were removed (key parity 276/276).
 
 ## Verdict after this pass
 
-**UNCHANGED - L4 with several L5 mechanisms operating.** This document is not
-a SCAMPI result, is not certification, and must never be cited as one.
+**UNCHANGED - L4 with several L5 mechanisms operating; no further L5 step is
+achievable in-repo without independent data or authority.** This document is
+not a SCAMPI result, is not certification, and must never be cited as one.
+
+What the code in this repository proves, with artifacts (not adjectives):
+
+* Metric engine falsifiable and self-correcting: two counter bugs were found
+  and fixed by re-measuring, then floors were ratcheted — `i18nProseCoverage`
+  0.80 → 1.0 (measured 242/242), coverage floor 49 → 55 (measured 58.11%).
+* All 7 locales at parity with every key reachable; all hardcoded user-facing
+  prose localized (42 real sites, two real counter bugs hiding 1 site).
+* CI goes red loudly and is diagnosed from assertions: run #50 red on
+  POSIX → production-path fix → run #51 9/9 jobs green.
+* Fix closure is proven, not promised: `Tests/CarEffectiveness.Tests.ps1` +
+  `Tests/car-ledger.json` (`car-2026-11-16-001`, ≥2 verified green runs
+  post-fix; mttrMinutes reconciles closedAt − openedAt).
+* Docs drift is gated against `Tests/process-baseline.json`, with a
+  planted-violation falsifiability fixture (`Tests/DocsDrift.Tests.ps1`).
+* Full suite 232/232; `gsync.ps1 -SelfTest` 3/3 classes at parity mean 1.0;
+  CI run #52 9/9 jobs green across Linux / PS 5.1 / macOS / arm64 / container.
+
+What is deliberately NOT claimed, because more code cannot close these gaps
+(ADR-0003):
+
+* No SCAMPI appraisal (requires an authorized Lead Appraiser + sponsor +
+  on-site interviews; self-certification is forbidden here).
+* No escape-rate / MTTR SLO (production incident feed `Tests/incident-ledger.json`
+  is still empty — no data, no honest target).
+* No cross-project evidence (`_Sync` adoption is single-project; sibling tools
+  are independent by design).
+* No audited CAR-population effectiveness (mechanism exists, one record exists —
+  population evidence needs time and failures).
+* The flake ledger is green by absence (0 entries ≠ proof).
+
+**Limit statement (2026-11-16).** The remaining work is organizational, not
+technical: (a) independent appraisal, (b) a routed incident feed long enough
+to baseline, (c) a second project measured the same way, (d) a CAR/flake
+evidence population, (e) sponsor + appraiser authority. Claiming anything
+further would be self-certification. The honest ceiling without those inputs
+is **L4 with several L5 mechanisms, fully measured** — reached on this date.

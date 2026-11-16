@@ -12,7 +12,7 @@ numbers), and aligns every number in this document to the corrected baseline.
 
 Measured evidence on this host (and confirmed by CI):
 - `Tests/Run-Tests.ps1` → **232 passed, 0 failed, 0 skipped** (38 test files), artefact `TestResults/gsync_tests_*.json`
-- `gsync.ps1 -SelfTest` → **PASSED**: parse 94 files, config, module, dependencies 36,
+- `gsync.ps1 -SelfTest` → **PASSED**: parse 95 files, config, module, dependencies 36,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
   trend sample appended to `Tests/TestResults/process-trend.jsonl`
@@ -52,7 +52,7 @@ Measured evidence on this host (and confirmed by CI):
 | Architectural decisions recorded in ADRs | `Docs/ADRs/` (0001-0004) + index | committed |
 | Maturity verdict recorded honestly | `Docs/CMMI-L5-Assessment.md` (L4 with L5 mechanisms; not CMMI L5) | committed |
 | Stray type-name artifacts cannot ship | CI guard on workspace root (hashtable-as-path coercion) | `gsync.yml` job `syntax` step "Guard against stray type-name artifacts" |
-| Every shipped PowerShell file parses in CI | CI parse gate over shipped sources; `gsync.ps1 -SelfTest` parses 94 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
+| Every shipped PowerShell file parses in CI | CI parse gate over shipped sources; `gsync.ps1 -SelfTest` parses 95 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
 | Hygiene gates exist here, too | `Modules/` scanned; `Run-Tests.ps1` flat; `PSScriptAnalyzerSettings.psd1` honoured | `PSScriptAnalyzerSettings.psd1`, CI analyzer step |
 | Supply chain is checked, not trusted | SBOM (CycloneDX 1.5) + policy gate | CI job `sbom` |
 | Cross-platform release | Linux (pwsh), Windows (PS 5.1), macOS (Apple Silicon) jobs | `gsync.yml` jobs |
@@ -146,10 +146,15 @@ baselines, fail-closed batches, real coverage gate, full parity adoption floors,
 trend hooked, macOS + arm64 + PS 5.1 + Linux + container jobs green, flake
 ledger with fixtures, a CAR closure-effectiveness gate with one verified
 fix record (`car-2026-11-16-001`: CI run red #50 → fix → CI run #51 9/9
-green), auto-evidence artifact uploads. It is NOT CMMI L5
+green, and CI run #52 after the CAR gate also 9/9), auto-evidence artifact
+uploads. It is NOT CMMI L5
 evidence: single project, self-assessed, no third-party audit authority,
 no audited escape rate or SLO, no cross-project threading of its
-measurements. That is exactly what it says on the tin.
+measurements. The ceiling for this pass was reached on 2026-11-16:
+everything reachable by measuring and fixing this repository has been
+measured and fixed; what remains (appraisal, incident data, a second
+project) is organizational, and claiming otherwise would be self-
+certification. That is exactly what it says on the tin.
 
 ## Ratchet doctrine (binding from this date)
 
