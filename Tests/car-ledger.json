@@ -1,0 +1,21 @@
+{
+  "schema": "gsync.car-ledger.v1",
+  "description": "Closure-effectiveness ledger for corrective-action records. Run-Tests.ps1 opens a CAR per failing test into TestResults/car (ephemeral, gitignored); this file records the subset that was closed with EVIDENCE that the fix worked, never the promise that it did. Required fields per record: id, openedAt, closedAt, status (Resolved|Open), severity (SEV1-SEV4), scope, escaped (bool), rootCause, fixCommit, verifiedRunIds (reference to executions that were green after the fix; CI run IDs and/or local suite hashes), verifiedConsecutiveGreen (int), mttrMinutes (== closedAt - openedAt), summary. A Resolved record closes only when at least 2 consecutive executions of the affected scope stayed green after the fix. This ledger is NOT an escape-rate or availability SLO; no SLO target is set here (no production incident data exists yet).",
+  "records": [
+    {
+      "id": "car-2026-11-16-001",
+      "openedAt": "2026-11-16T05:11:23Z",
+      "closedAt": "2026-11-16T05:26:10Z",
+      "status": "Resolved",
+      "severity": "SEV3",
+      "scope": "CI pre-release gate (Tests/Cleanup.Tests.ps1, Modules/Cleanup.psm1)",
+      "escaped": false,
+      "rootCause": "Test-GSyncProtectedPath trusted [System.IO.Path]::GetFileName with Windows separators on POSIX; 'C:\\repo\\.gsync.log' is one filename there, so the protected-name check never matched and the CI suite went red on Ubuntu and macOS while Windows stayed green. CI run #50 (43808596729).",
+      "fixCommit": "a16e10b",
+      "verifiedRunIds": ["local:gsync_tests_20261116_122511", 43810209669],
+      "verifiedConsecutiveGreen": 2,
+      "mttrMinutes": 15,
+      "summary": "Windows-style-separator assumptions broke POSIX CI; fixed in the production path (normalize separators before taking the leaf and before the segment scan), falsifiability assertion re-pinned in Cleanup.Tests.ps1. Local suite 226/226 green, CI run 43810209669 all 9 jobs green."
+    }
+  ]
+}

@@ -5,12 +5,13 @@ version; 2026-11-16 records the metric-integrity pass (duplicate scan removed,
 string-literal pair-matching fixed, the real i18n backlog localized, floors
 ratcheted to 1.0), the same-day alerting cleanup (the dead event-driven
 API was deleted and 9 unit tests were added for the canonical outbound
-notification path), and the coverage ratchet (floor 49 -> 55, measured
-58.11% after 17 fixture-driven tests), and aligns every number in this
-document to the corrected baseline.
+notification path), the coverage ratchet (floor 49 -> 55, measured
+58.11% after 17 fixture-driven tests), and the CAR closure-effectiveness
+gate (fixture-proven; first record `car-2026-11-16-001` closed with CI run
+numbers), and aligns every number in this document to the corrected baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **226 passed, 0 failed, 0 skipped** (37 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **232 passed, 0 failed, 0 skipped** (38 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 94 files, config, module, dependencies 36,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
@@ -47,7 +48,8 @@ Measured evidence on this host (and confirmed by CI):
 | Flake escapes are tracked | `Tests/flake-ledger.json` + `Tests/FlakeLedger.Tests.ps1` (falsifiability fixtures); committed zero entries; 4/30-day budget | committed |
 | Verifying failing tests open corrective-action records automatically | `Run-Tests.ps1` writes a CAR per failing test on failure; CI uploads `TestResults/car/` | `Run-Tests.ps1`, workflow step |
 | No CAR accumulates stale open records | `Tests/CarGate.Tests.ps1` fails on Open >14 days, falsifiability fixture required | committed |
-| Architectural decisions recorded in ADRs | `Docs/ADRs/` (0001-0003) + index | committed |
+| A fix is proven, not promised | `Tests/CarEffectiveness.Tests.ps1` + `Tests/car-ledger.json`: a Resolved CAR carries ≥ 2 verified consecutive green executions post-fix plus mttrMinutes that reconciles openedAt..closedAt; broken records fail the gate | committed |
+| Architectural decisions recorded in ADRs | `Docs/ADRs/` (0001-0004) + index | committed |
 | Maturity verdict recorded honestly | `Docs/CMMI-L5-Assessment.md` (L4 with L5 mechanisms; not CMMI L5) | committed |
 | Stray type-name artifacts cannot ship | CI guard on workspace root (hashtable-as-path coercion) | `gsync.yml` job `syntax` step "Guard against stray type-name artifacts" |
 | Every shipped PowerShell file parses in CI | CI parse gate over shipped sources; `gsync.ps1 -SelfTest` parses 94 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
@@ -117,8 +119,8 @@ the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
 `Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
 branch wired to a `$script:EventManager` nothing ever assigned — plus its two
 unused locale keys. Final measured state: i18nProseCoverage **242/242**,
-localeKeyWiring **276/276**, mean adoption 1.0. Full suite **226 passed**
-(37 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
+localeKeyWiring **276/276**, mean adoption 1.0. Full suite **232 passed**
+(38 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
 177 tests / 37.98% coverage / 7 classes parity in this document were
 corrected to the measured values — and the coverage floor was ratcheted
 49 → **55** only after a fresh probe measured **58.11%** (225 tests at
@@ -133,20 +135,21 @@ but backslash is not a separator on POSIX, so `'C:\repo\.gsync.log'` was one
 filename there and the protected-name check never matched. The fix was in
 the production path, not in the test: separators are normalized BEFORE the
 leaf is taken and before the segment scan. A second test now pins both
-separator styles, and the suite is **226 passed** locally; the push is
-awaiting a fresh green CI run. The red run also shows what the incident
+separator styles. The red run also shows what the incident
 ledger and CAR flow are for: the failure was diagnosed from a failing
-assertion, fixed at the cause, and recorded — never by relaxing the check.
+assertion, fixed at the cause, and recorded — never by relaxing the check. It is closed as `car-2026-11-16-001` in `Tests/car-ledger.json` with CI run numbers as the evidence.
 
 ## Honest status
 
 `_Sync` runs the process mechanically in its own tree: committed measured
 baselines, fail-closed batches, real coverage gate, full parity adoption floors,
 trend hooked, macOS + arm64 + PS 5.1 + Linux + container jobs green, flake
-ledger with fixtures, auto-evidence artifact uploads. It is NOT CMMI L5
-evidence: single project, self-assessed, no third-party audit authority, no
-CAR closure mechanism, no cross-project threading of its measurements.
-That is exactly what it says on the tin.
+ledger with fixtures, a CAR closure-effectiveness gate with one verified
+fix record (`car-2026-11-16-001`: CI run red #50 → fix → CI run #51 9/9
+green), auto-evidence artifact uploads. It is NOT CMMI L5
+evidence: single project, self-assessed, no third-party audit authority,
+no audited escape rate or SLO, no cross-project threading of its
+measurements. That is exactly what it says on the tin.
 
 ## Ratchet doctrine (binding from this date)
 

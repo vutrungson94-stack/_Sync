@@ -14,6 +14,7 @@ and not in the README. An ADR is
 | [ADR-0001](ADR-0001-flat-batch-runner.md) | Flat Pester, not scope isolation, is the right runner for this tool | 2026-11-13 |
 | [ADR-0002](ADR-0002-sbom-policy-gate.md) | Supply-chain is verified by the CI pipeline, not promised by the README | 2026-11-13 |
 | [ADR-0003](ADR-0003-no-self-certification.md) | This tool does not certify itself CMMI L5; it runs the process and shows the work | 2026-11-13 |
+| [ADR-0004](ADR-0004-fix-closes-on-verified-green.md) | A fix closes on verified green, not on a promise | 2026-11-16 |
 
 ## How an ADR enters this index
 

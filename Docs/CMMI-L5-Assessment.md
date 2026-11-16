@@ -19,12 +19,12 @@ organizational, not technical.
 
 | CMMI area | Level | Evidence |
 |---|---|---|
-| Process definition & standards | **L3** | `Docs/ADRs/` (0001–0003), `Docs/Process-Adoption.md` |
+| Process definition & standards | **L3** | `Docs/ADRs/` (0001–0004), `Docs/Process-Adoption.md` |
 | Quantitative management | **L4** | `Tests/process-baseline.json` (adoptionFloor incl. coverage, full-parity floors), trend file uploaded by CI |
 | Defect prevention | **L5-local** | pre-commit / pre-push hooks wired (`Install-GSyncHooks`), flake ledger with falsifiable gate, `syntax` CI job |
-| Causal analysis | **L4** | `Run-Tests.ps1` opens a CAR per failing test (fix fired first in the flat batch, before its artifact exists in CI); `Tests/CarGate.Tests.ps1` fails on records open >14 days |
+| Causal analysis | **L4** | `Run-Tests.ps1` opens a CAR per failing test (it fired on CI run #50); `Tests/CarGate.Tests.ps1` fails Open >14 days; `Tests/CarEffectiveness.Tests.ps1` demands ≥ 2 verified consecutive green executions post-fix plus mttrMinutes evidence — first record `car-2026-11-16-001` |
 | Continuous improvement | **L4/L5** | trend file appended by every SelfTest; raise-only floors; `Find-RatchetCandidates` is available in `Modules/ProcessMetrics.psm1` |
-| Verification & validation | **L4** | 226 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
+| Verification & validation | **L4** | 232 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
 | Configuration management | **L4** | `gsync.config.json` + schema, pre-push branch-protection rule, git tags + release provenance |
 | Portability | **L5** | macOS + Linux + Windows CI jobs, native arm64 native self-test job, container build gate |
 | Supply chain | **L5-local** | SBOM policy gate (`sbom` job), CycloneDX 1.5 |
@@ -47,8 +47,17 @@ organizational, not technical.
 3. **CI evidence on every push.** Parse gate, stray type-name artifact guard,
    PSScriptAnalyzer (error-only, repo's own settings), Pester batch
    fail-closed, PS 5.1 smoke, macOS self-test + suite, arm64 native self-test,
-   container build, SBOM policy gate, over-(or-above)-budget coverage gate,
-   trend artefact.
+   container build, SBOM policy gate, coverage gate, trend artefact. And the
+   gates catch real defects: run #50 went red on POSIX (Windows-style
+   separators in a path check), the failure was diagnosed from a planted-style
+   assertion, fixed at the cause in the production path, and CI run #51 went
+   green across all 9 jobs.
+4. **A fix is proven, not promised.** `Tests/CarEffectiveness.Tests.ps1`
+   requires a `Resolved` CAR to carry ≥ 2 consecutive verified green
+   executions of the affected scope after the fix sha, plus `mttrMinutes`
+   that reconciles `closedAt - openedAt`; fixtures fail loudly when either
+   rule is broken. The effectiveness is recorded in `Tests/car-ledger.json`,
+   not in a promise.
 
 ## What is missing for a full L5 rating
 
@@ -61,8 +70,15 @@ organizational, not technical.
 3. **No cross-project evidence.** `_Sync` adoption is single-project; the
    published process is applied in two tools in this workspace but
    `_Sync` does not run the same module bodies that `_Build` runs.
-4. **No CAR closure-effectiveness audit.** The gate fails stale `Open` records
-   (14-day budget); it does not currently sample whether the fix worked.
+4. **CAR closure-effectiveness audit — partially closed.** Until 2026-11-16
+   the CAR gate failed stale `Open` records (14-day budget) but never sampled
+   whether the fix worked. `Tests/CarEffectiveness.Tests.ps1` + committed
+   `Tests/car-ledger.json` now require every `Resolved` record to carry at
+   least 2 verified consecutive green executions of the affected scope AFTER
+   the fix sha, plus `mttrMinutes == closedAt - openedAt`. The first record
+   (`car-2026-11-16-001`) documents the Ubuntu/macOS CI failure and its fix
+   with CI run numbers. This proves closure-by-record; it does not yet prove
+   an audited escape rate or SLO.
 5. **The flake ledger is green by absence.** It has zero entries; the budget
    (4/30 days) exists and is falsifiable, but a clean ledger is not proof that
    no intermittent test exists today.
@@ -73,8 +89,9 @@ organizational, not technical.
    and an audited escape rate.
 2. Import a second project into this process, re-measure there, compare
    trends; the point of L5 is orchestration, not individual gates.
-3. Close effectiveness review on CARs (a gate that sampled "after fix, scope X
-   is green N times consecutively").
+3. Close effectiveness review on CARs — mechanism shipped (gate + ledger +
+   first verified record). Still open: auditing closure across a
+   population of CARs, which needs more than one record.
 
 ## Metric-integrity pass (2026-11-16)
 
@@ -100,8 +117,9 @@ is that the gauge was calibrated before the reading:
 All 42 real offender sites were localized across **all 7 locales** with 38
 new keys (five reused existing keys) key parity 276/276. The committed
 `i18nProseCoverage` floor was raised from 0.80 to **1.0** and the measured
-value is now **242/242**. Full suite 226 passed (37 test files, including
-17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup);
+value is now **242/242**. Full suite 232 passed (38 test files, including
+17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup and the
+6-test CAR closure-effectiveness gate);
 `gsync.ps1 -SelfTest` 3/3 classes at parity, mean 1.0. The coverage floor
 was ratcheted 49 -> **55** only after a fresh probe measured **58.11%**
 (6,027 commands, 37 files). The first push of the ratchet went red on
