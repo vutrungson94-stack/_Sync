@@ -119,7 +119,7 @@ is that the gauge was calibrated before the reading:
 All 42 real offender sites were localized across **all 7 locales** with 38
 new keys (five reused existing keys) key parity 276/276. The committed
 `i18nProseCoverage` floor was raised from 0.80 to **1.0** and the measured
-value is now **242/242**. Full suite 236 passed (38 test files, including
+value is now **242/242**. Full suite 236 passed (39 test files, including
 17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup and the
 6-test CAR closure-effectiveness gate);
 `gsync.ps1 -SelfTest` 3/3 classes at parity, mean 1.0. The coverage floor
@@ -185,4 +185,5 @@ to baseline, (c) a second project measured the same way, (d) a CAR/flake
 evidence population, (e) sponsor + appraiser authority. Claiming anything
 further would be self-certification. The honest ceiling without those inputs
 is **L4 with several L5 mechanisms, fully measured** — reached on this date.
+
 

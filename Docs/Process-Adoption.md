@@ -11,7 +11,7 @@ gate (fixture-proven; first record `car-2026-11-16-001` closed with CI run
 numbers), and aligns every number in this document to the corrected baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **236 passed, 0 failed, 0 skipped** (38 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **236 passed, 0 failed, 0 skipped** (39 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 95 files, config, module, dependencies 36,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
@@ -169,5 +169,6 @@ certification. That is exactly what it says on the tin.
 - Cross-link: the sibling tool `_Build` enforces the same process against its
   own baselines. Neither weakens the other; neither stands in for the other's
   evidence.
+
 
 
