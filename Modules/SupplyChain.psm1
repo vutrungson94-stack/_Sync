@@ -28,7 +28,7 @@ Set-StrictMode -Version 1.0
         format     = 'cyclonedx'
         outputDir  = 'build-reports'
         sbomName   = 'gsync-sbom.json'
-        policy     = @{ enabled = $true; allowList = @(); denyList = @(); enforcement = 'block' }
+        policy     = @{ enabled = $true; allowList = @(); denyList = @('pkg:maven/org.apache.ant:ant', 'pkg:pypi/nose', 'pkg:nuget/FluentValidation'); enforcement = 'block' }
         provenance = @{ enabled = $true }
     }
     $sc = $null

@@ -312,8 +312,171 @@ function Submit-SyncMetric {
     }
 }
 
+# ── OTLP traces (uses config telemetry.otel.tracesPath) ───────────────────────
+$script:SpanStack = @()
+$script:Spans = @{}
+
+function New-SyncSpanId {
+    $bytes = New-Object byte[] 8
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    return ($bytes | ForEach-Object { $_.ToString('x2') }) -join ''
+}
+
+function Start-SyncSpan {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [string]$ParentSpanId = '',
+        [ValidateSet('internal','server','client','producer','consumer')][string]$Kind = 'internal',
+        [hashtable]$Attributes = $null
+    )
+    Set-StrictMode -Version 1.0
+    $spanId = New-SyncSpanId
+    $traceId = if ($ParentSpanId -and $script:Spans.ContainsKey($ParentSpanId)) {
+        $script:Spans[$ParentSpanId].traceId
+    } else {
+        New-SyncSpanId
+    }
+    $span = @{
+        traceId            = $traceId
+        spanId             = $spanId
+        parentSpanId       = $ParentSpanId
+        name               = $Name
+        kind               = $Kind
+        startTimeUnixNano  = [string]((Get-Date).ToUniversalTime().Ticks * 100)
+        endTimeUnixNano    = ''
+        status             = @{ code = 2; message = '' }
+        attributes         = if ($Attributes) { $Attributes } else { @{} }
+        events             = @()
+        links              = @()
+    }
+    $script:Spans[$spanId] = $span
+    if ($script:SpanStack.Count -eq 0) { $script:SpanStack = @($spanId) }
+    else { $script:SpanStack += $spanId }
+    return $span
+}
+
+function End-SyncSpan {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$SpanId,
+        [int]$StatusCode = 2,
+        [string]$StatusMessage = ''
+    )
+    Set-StrictMode -Version 1.0
+    if (-not $script:Spans.ContainsKey($SpanId)) { return $false }
+    $span = $script:Spans[$SpanId]
+    $span.endTimeUnixNano = [string]((Get-Date).ToUniversalTime().Ticks * 100)
+    $span.status = @{ code = $StatusCode; message = $StatusMessage }
+    if ($script:SpanStack -and $script:SpanStack.Count -gt 0 -and $script:SpanStack[-1] -eq $SpanId) {
+        $script:SpanStack = @($script:SpanStack | Where-Object { $_ -ne $SpanId })
+    }
+    return $true
+}
+
+function Set-SyncSpanAttribute {
+    param(
+        [Parameter(Mandatory)][string]$SpanId,
+        [Parameter(Mandatory)][string]$Key,
+        [object]$Value
+    )
+    if (-not $script:Spans.ContainsKey($SpanId)) { return $false }
+    $script:Spans[$SpanId].attributes[$Key] = $Value
+    return $true
+}
+
+function Get-SyncCurrentSpan {
+    if ($script:SpanStack -and $script:SpanStack.Count -gt 0) {
+        return $script:Spans[$script:SpanStack[-1]]
+    }
+    return $null
+}
+
+function New-SyncOtlpTracesBody {
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param([string]$ServiceName = 'gsync', [string]$ServiceVersion = '')
+    Set-StrictMode -Version 1.0
+    $spans = @()
+    foreach ($s in $script:Spans.Values) {
+        if (-not $s.endTimeUnixNano) { continue }
+        $spanOtlp = @{
+            traceId            = $s.traceId
+            spanId             = $s.spanId
+            parentSpanId       = if ($s.parentSpanId) { $s.parentSpanId } else { '' }
+            name               = $s.name
+            startTimeUnixNano  = $s.startTimeUnixNano
+            endTimeUnixNano    = $s.endTimeUnixNano
+            status             = $s.status
+            kind               = switch ($s.kind) {
+                'internal'   { 0 }
+                'server'     { 1 }
+                'client'     { 2 }
+                'producer'   { 3 }
+                'consumer'   { 4 }
+                default      { 0 }
+            }
+            attributes         = @($s.attributes.GetEnumerator() | ForEach-Object {
+                @{ key = $_.Key; value = @{ stringValue = [string]$_.Value } }
+            })
+            events             = @()
+            links              = @()
+        }
+        $spans += $spanOtlp
+    }
+    $resource = @{ attributes = @(@{ key = 'service.name'; value = @{ stringValue = $ServiceName } }) }
+    if ($ServiceVersion) { $resource.attributes += @(@{ key = 'service.version'; value = @{ stringValue = $ServiceVersion } }) }
+    return @{
+        resourceSpans = @(@{
+            resource = $resource
+            scopeSpans = @(@{
+                scope = @{ name = 'gsync.telemetry' }
+                spans = $spans
+            })
+        })
+    }
+}
+
+function Clear-SyncSpanState {
+    $script:SpanStack = @()
+    $script:Spans = @{}
+}
+
+function Push-SyncTraces {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [string]$Endpoint = '',
+        [string]$ServiceName = 'gsync',
+        [int]$TimeoutSec = 10
+    )
+    if (-not $Endpoint) {
+        $cfg = Get-SyncTelemetryConfig
+        $Endpoint = $cfg.otel.endpoint
+        if ($Endpoint -and -not $Endpoint.EndsWith('/')) {
+            $Endpoint = "$Endpoint$($cfg.otel.tracesPath)"
+        }
+    }
+    if (-not $Endpoint) { return $false }
+    $body = New-SyncOtlpTracesBody -ServiceName $ServiceName
+    $json = $body | ConvertTo-Json -Depth 12 -Compress
+    try {
+        Invoke-RestMethod -Uri $Endpoint -Method Post -Body $json -ContentType 'application/json' -TimeoutSec $TimeoutSec -ErrorAction Stop | Out-Null
+        return $true
+    } catch {
+        if (Get-Command Write-Log -ErrorAction SilentlyContinue) {
+            Write-Log (Get-LocaleMessage -Key 'gsync.msg.metrics.otlpFailed' -MessageArgs @($($_.Exception.Message))) -Level Warn
+        }
+        return $false
+    }
+}
+
 Export-ModuleMember -Function @(
     'New-SyncMetricCounter', 'New-SyncMetricHistogram', 'Add-SyncMetric',     'Set-MetricGauge', 'Get-MetricCounterValue', 'Get-MetricGaugeValue', 'Clear-Metrics',
     'Get-MetricsAsPrometheus', 'Add-MetricObservation',
-    'New-SyncOtlpMetricsBody', 'Push-MetricsOtlp', 'Get-SyncTelemetryConfig', 'Submit-SyncMetric'
+    'New-SyncOtlpMetricsBody', 'Push-MetricsOtlp', 'Get-SyncTelemetryConfig', 'Submit-SyncMetric',
+    'New-SyncSpanId', 'Start-SyncSpan', 'End-SyncSpan', 'Set-SyncSpanAttribute',
+    'Get-SyncCurrentSpan', 'New-SyncOtlpTracesBody', 'Push-SyncTraces',
+    'Clear-SyncSpanState'
 )

@@ -175,9 +175,10 @@ function Invoke-EnabledSyncPlugins {
     .SYNOPSIS
         Runs the sync plugins the operator enabled.
     .DESCRIPTION
-        _Sync ships five plugins (Git, GPG, LFS, Node, Python). The plugin
-        gate validated their contract, but the live path never registered or
-        executed them, so they were shipped capability that never ran.
+        _Sync ships seven plugins (Git, GPG, LFS, Node, Python, Dotnet, Go).
+        The plugin gate validated their contract, but the live path never
+        registered or executed them, so they were shipped capability that
+        never ran.
         A plugin failure is reported and the sync continues - a plugin is
         auxiliary, it must not abort the run.
     #>
@@ -210,8 +211,8 @@ function Invoke-EnabledSyncPlugins {
         $command = 'InvokePluginSync'
         if (-not (Get-Command Invoke-PluginCommand -ErrorAction SilentlyContinue)) { break }
         # Only transport plugins implement the sync contract. Language plugins
-        # (Node, Python) satisfy the Flat contract and have no sync action, so
-        # calling InvokePluginSync on them only produces noise.
+        # (Node, Python, Dotnet, Go) satisfy the Flat contract and have no sync
+        # action, so calling InvokePluginSync on them only produces noise.
         if (Get-Command Resolve-PluginCommand -ErrorAction SilentlyContinue) {
             $resolved = Resolve-PluginCommand -PluginName $p.Name -CommandName $command
             if (-not $resolved) { continue }
@@ -642,8 +643,8 @@ function Start-GSync {
         } catch { Write-Log (Get-LocaleMessage -Key 'gsync.msg.snapshot.failed' -MessageArgs @($_)) -Level Warn }
     }
 
-    # The shipped plugins (Git, GPG, LFS, Node, Python) run here, between
-    # the pull and the commit.
+    # The shipped plugins (Git, GPG, LFS, Node, Python, Dotnet, Go) run here,
+    # between the pull and the commit.
     Invoke-EnabledSyncPlugins -Config $cfg -WorkingDir (Get-Location).Path
 
     if (-not (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.commitChanges') -Default "y")) {
@@ -776,6 +777,12 @@ function Start-GSync {
     # had no caller. Keep the newest 20 and drop anything older than 14 days.
     if (Get-Command Prune-SyncSnapshots -ErrorAction SilentlyContinue) {
         try { $null = Prune-SyncSnapshots -MaxSnapshots 20 -RetentionDays 14 -SnapshotsDir $script:GSyncSnapshotDir } catch { }
+    }
+    # Deploy targets: run configured post-sync targets (best-effort, errors do not fail sync)
+    if (Invoke-SyncDeployTargets -Config $cfg) {
+        Write-SubLog "Deploy targets completed" -Level Info
+    } else {
+        Write-SubLog "Deploy targets step skipped or completed with warnings" -Level Warn
     }
     Write-StepTitle (Get-LocaleMessage -Key 'gsync.step.completedSeconds' -MessageArgs @($duration.TotalSeconds.ToString('F1'))) (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     Send-GSyncNotification -Config $cfg -Status "success" -Message "Sync completed"

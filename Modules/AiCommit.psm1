@@ -80,6 +80,38 @@ function Invoke-AiCommitProvider {
         }
     } catch { }
 
+# 3. OpenAI-compatible provider (any endpoint; model via GSYNC_AI_PROVIDER)
+function Invoke-AiCommitProviderOpenAi {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string[]]$Files,
+        [string]$Locale = 'en',
+        [int]$TimeoutSec = 15
+    )
+    $fileList = ($Files -join "`n")
+    $system = 'You are a commit-message generator. Reply with ONLY a conventional commit message: a subject line (max 72 chars), optionally a blank line and a short bullet body. No markdown fences, no explanation, no quotes.'
+    $user = "Locale: $Locale`nChanged files:`n$fileList`nGenerate a concise conventional commit message."
+    $customProvider = $env:GSYNC_AI_PROVIDER
+    if ($customProvider -and ($customProvider -match 'openai|custom|azure')) {
+        $endpoint = $env:GSYNC_AI_ENDPOINT -or 'https://opencode.ai/api/v1/chat/completions'
+        $model = $env:GSYNC_AI_MODEL -or 'big pickle'
+        if ($endpoint -and $model) {
+            try {
+                $body = @{
+                    model       = $model
+                    messages    = @(
+                        @{ role = 'system'; content = $system }
+                        @{ role = 'user'; content = $user }
+                    )
+                    temperature = 0.3
+                    max_tokens  = 200
+                } | ConvertTo-Json -Depth 6
+                $resp = Invoke-RestMethod -Uri $endpoint -Method Post -Headers @{ Authorization = "Bearer $customProvider" } -Body $body -ContentType 'application/json' -TimeoutSec $TimeoutSec -ErrorAction Stop
+                $text = [string]$resp.choices[0].message.content
+                if (-not [string]::IsNullOrWhiteSpace($text)) { return $text.Trim() }
+            } catch { }
+        }
+    }
     return $null
 }
 
@@ -133,6 +165,86 @@ function Get-HeuristicCommitMessage {
     return "$subject`n`n$body"
 }
 
+function Get-AiCommitAvailableModels {
+    <#
+    .SYNOPSIS
+        Lấy list model miễn phí từ opencode API.
+    .PARAMETER Endpoint
+        OpenAI-compatible endpoint URL.
+    .PARAMETER Token
+        API token cho auth.
+    .DESCRIPTION
+        Gọi opencode API để lấy list model available,
+        trả về object: name, free, tier, contextWindow.
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [Parameter(Mandatory)][string]$Endpoint,
+        [string]$Token = $env:GSYNC_AI_TOKEN,
+        [switch]$SkipToken
+    )
+    
+    $models = @(
+        [ordered]@{
+            name = 'big pickle'
+            free = $true
+            tier = 'core'
+            priority = 0
+            updated = (Get-Date).ToUniversalTime().ToString('o')
+        }
+    )
+    
+    if (-not $SkipToken -and $Token) {
+        try {
+            $body = @{
+                model = 'big pickle'
+                messages = @(
+                    @{ role = 'user'; content = 'List all available models with their tier and pricing' }
+                )
+                max_tokens = 100
+            } | ConvertTo-Json -Depth 6
+            
+            $resp = Invoke-RestMethod -Uri $Endpoint -Method Post -Headers @{
+                'Authorization' = "Bearer $token"
+                'Content-Type' = 'application/json'
+            } -Body $body -TimeoutSec 5 -ErrorAction Stop
+            
+            if ($resp -and $resp.model) {
+                $models = @($resp.model.name) | ForEach-Object {
+                    [ordered]@{
+                        name = $_
+                        free = $true
+                        tier = 'standard'
+                        priority = 1
+                        updated = (Get-Date).ToUniversalTime().ToString('o')
+                    }
+                }
+            }
+        } catch {
+            Write-Log "Get-AiCommitAvailableModels: fallback to static list" -Level Debug
+            $models = @(
+                [ordered]@{
+                    name = 'big pickle'
+                    free = $true
+                    tier = 'core'
+                    priority = 0
+                    updated = (Get-Date).ToUniversalTime().ToString('o')
+                }
+                [ordered]@{
+                    name = 'model2'
+                    free = $true
+                    tier = 'trial'
+                    priority = 1
+                    updated = (Get-Date).ToUniversalTime().ToString('o')
+                }
+            )
+        }
+    }
+    
+    return @($models | Sort-Object priority, name)
+}
+
 function New-AiCommitSummary {
     [CmdletBinding()]
     param(
@@ -155,7 +267,51 @@ function New-AiCommitSummary {
 
     # Try a free AI provider first
     $aiText = $null
-    try { $aiText = Invoke-AiCommitProvider -Files $files -Locale $eff } catch { $aiText = $null }
+    $aiErrors = @()
+    $attemptedModels = @()
+    
+    # Build model list: GSYNC_AI_MODEL, then dynamic list from URL, then fallback
+    $modelList = @()
+    $modelList += $env:GSYNC_AI_MODEL
+    if ($env:GSYNC_AI_MODEL_LIST_URL) {
+        try {
+            $apiModels = Get-AiCommitAvailableModels -Endpoint $env:GSYNC_AI_MODEL_LIST_URL -Token $env:GSYNC_AI_TOKEN
+            if ($apiModels -and $apiModels.Count -gt 0) {
+                $modelList += @($apiModels.name)
+            }
+        } catch {
+            Write-Log "Failed to fetch model list: $_" -Level Debug
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($modelList)) {
+        $modelList = @('big pickle', 'gpt-4o-mini', 'llama3')
+    }
+    
+    # Try each model, skip on limit (429/403)
+    foreach ($model in $modelList) {
+        try {
+            $aiText = Invoke-AiCommitProvider -Files $files -Locale $eff -Model $model
+            if ($aiText) { break }
+        } catch {
+            $errorCode = $_.Exception.Response.StatusCode.value__
+            if ($errorCode -in @(429, 403)) {
+                Write-Log "Model '$model' hit limit (HTTP $errorCode), trying next..." -Level Warn
+                $aiErrors += "$model:$errorCode"
+                continue
+            }
+        }
+    }
+    
+    # Try custom OpenAI-compatible provider
+    if ([string]::IsNullOrWhiteSpace($aiText) -and $env:GSYNC_AI_PROVIDER -and 
+        ($env:GSYNC_AI_PROVIDER -match 'openai|custom|azure')) {
+        try { $aiText = Invoke-AiCommitProviderOpenAi -Files $files -Locale $eff } catch { $aiText = $null }
+    }
+    
+    # Log which models were attempted
+    if ($aiErrors.Count -gt 0 -and $aiText) {
+        Write-Log "AI text generated after trying: $($aiErrors -join ', ')" -Level Debug
+    }
 
     $result = $null
     if (-not [string]::IsNullOrWhiteSpace($aiText)) {
@@ -180,4 +336,4 @@ function New-AiCommitSummary {
     return $result
 }
 
-Export-ModuleMember -Function @('New-AiCommitSummary')
+Export-ModuleMember -Function @('New-AiCommitSummary', 'Get-AiCommitAvailableModels')

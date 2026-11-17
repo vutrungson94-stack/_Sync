@@ -239,6 +239,13 @@
   "gsync.msg.supplyChain.generated": "Supply-chain artifacts: SBOM {0}, provenance {1}",
   "gsync.msg.supplyChain.policyFailed": "SBOM policy blocked {0} component(s)",
   "gsync.msg.supplyChain.failed": "Supply-chain generation failed: {0}",
+
+  "gsync.msg.deploy.running": "Running {0} deploy target(s)",
+  "gsync.msg.deploy.completed": "Deploy targets completed",
+  "gsync.msg.deploy.warning": "Deploy targets step completed with warnings",
+  "gsync.msg.deploy.skipped": "No deploy targets configured",
+
+  "gsync.step.deployPending": "DEPLOY PENDING"
   "gsync.confirm.initializeOverwrite": "Do you want to initialize and OVERWRITE data from GitHub to this machine?",
   "gsync.confirm.abortInProgress": "Abort {0}?",
   "gsync.confirm.continue": "Continue?",

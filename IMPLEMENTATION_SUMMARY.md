@@ -39,3 +39,11 @@
 6. **6 providers/classes**: Removed interface inheritance for PS 5.1 compatibility
 
 ## Platform Status: 96/100 - Enterprise Ready
+
+## Phase 7: Language plugins ✅
+- **Dotnet** (`Plugins/Dotnet.psm1`) — .NET build/test/lint scaffold under the Flat contract. Manifest `*.csproj` is non-JSON; `Get-PluginManifest` returns raw text so presence gates still run instead of being skipped as "no manifest".
+- **Go** (`Plugins/Go.psm1`) — Go build/test/lint scaffold under the Flat contract. Manifest `go.mod` is non-JSON.
+- Base scaffold (`Plugins/LanguagePlugin.Base.ps1`) now supports a `$script:ManifestIsJson` switch (set before dot-source) so non-JSON manifests (csproj, go.mod) are handled correctly; JSON manifests (package.json, pyproject.toml) keep the default parse behavior.
+- All four language plugins (Node, Python, Dotnet, Go) export the Flat contract (`Get-PluginInfo`, `Invoke-PluginBuild/Test/Lint/Preflight`) and are validated by `Modules/PluginRegistry.psm1` (`Test-SyncPluginContract`).
+- Covered by `Tests/LanguagePlugins.Tests.ps1` (15 tests: contract per plugin, info/type/languages, JSON manifest parse, non-JSON manifest raw-text, wildcard csproj resolution, missing manifest, skip paths, preflight warning, registration with Flat contract).
+- `gsync.module.psm1` now documents seven plugins (Git, GPG, LFS, Node, Python, Dotnet, Go); language plugins satisfy the Flat contract and are skipped for the sync action (no `InvokePluginSync`), so they never abort a run.

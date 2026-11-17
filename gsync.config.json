@@ -235,6 +235,20 @@
     "enabled": false,
     "webhookUrl": ""
   },
+  "aiCommit": {
+    "provider": "openai",
+    "endpoint": "https://opencode.ai/api/v1/chat/completions",
+    "model": "big pickle",
+    "availableModels": [
+      {
+        "name": "big pickle",
+        "free": true,
+        "tier": "core",
+        "priority": 0
+      }
+    ],
+    "modelListUrl": ""
+  },
   "telemetry": {
     "enabled": true,
     "prometheus": {

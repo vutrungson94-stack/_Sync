@@ -12,6 +12,22 @@ if (-not $script:BuildCommand) { $script:BuildCommand = '' }
 if (-not $script:TestCommand) { $script:TestCommand = '' }
 if (-not $script:LintCommand) { $script:LintCommand = '' }
 
+# Manifest format switch. JSON is the default: Node/Python parse package.json /
+# pyproject.toml with ConvertFrom-Json. A plugin whose manifest is not JSON
+# (dotnet csproj, go.mod) sets $script:ManifestIsJson to $false and gets back a
+# {Path, Name, Raw} object instead of a parsed one, so the build/test/lint gates
+# still run instead of being skipped as "no manifest".
+# StrictMode 1.0 throws on an undeclared script variable, so the flag is probed
+# with Get-Variable before it is normalized into the script scope. The plugin's
+# own value (set before dot-sourcing this file) wins; we only default to JSON
+# when the plugin left the flag unset.
+$manifestFlag = Get-Variable -Name 'ManifestIsJson' -Scope Script -ErrorAction SilentlyContinue
+if ($manifestFlag -and $null -ne $manifestFlag.Value -and $manifestFlag.Value -is [bool]) {
+    $script:ManifestIsJson = [bool]$manifestFlag.Value
+} else {
+    $script:ManifestIsJson = $true
+}
+
 function Get-PluginInfo {
     return @{
         Name               = $script:PluginName
@@ -24,9 +40,20 @@ function Get-PluginInfo {
 function Get-PluginManifest {
     param([object]$ProjectPath)
     if ([string]::IsNullOrWhiteSpace($script:ManifestFile)) { return $null }
-    $m = Join-Path $ProjectPath $script:ManifestFile
-    if (Test-Path $m) { return (Get-Content $m -Raw | ConvertFrom-Json -ErrorAction SilentlyContinue) }
-    return $null
+    if (-not $ProjectPath) { return $null }
+    # The manifest name may be a wildcard ('*.csproj'). Take the first match so a
+    # tree holding several projects still builds; Get-Item is used with -Path
+    # (not -LiteralPath) because only -Path expands wildcards.
+    $pattern = Join-Path $ProjectPath $script:ManifestFile
+    $match = @(Get-Item -Path $pattern -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($match.Count -eq 0) { return $null }
+    $path = [string]$match[0].FullName
+    $raw = Get-Content -LiteralPath $path -Raw -ErrorAction SilentlyContinue
+    if (-not $script:ManifestIsJson) {
+        return [PSCustomObject]@{ Path = $path; Name = [string]$match[0].Name; Raw = $raw }
+    }
+    if ([string]::IsNullOrEmpty($raw)) { return $null }
+    return ($raw | ConvertFrom-Json -ErrorAction SilentlyContinue)
 }
 
 function Invoke-PluginBuild {

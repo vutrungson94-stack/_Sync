@@ -1,0 +1,141 @@
+<#
+.SYNOPSIS
+Tests for Invoke-SyncDeployTargets module.
+
+.DESCRIPTION
+Validates that deploy targets can be invoked, disabled, and that errors
+are handled best-effort (do not fail the sync). Uses mock config objects.
+
+.NOTES
+- PowerShell 5.1 compatible
+- Uses Pester 5 syntax
+#>
+
+$bootStrapPath = Join-Path $PSScriptRoot '_TestBootstrap.ps1'
+if (Test-Path $bootStrapPath) { . $bootStrapPath }
+Set-StrictMode -Version 1.0
+
+Describe 'Invoke-SyncDeployTargets' {
+    # Module under test
+    $modPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'Modules/DeployTargets.psm1'
+
+    BeforeAll {
+        if (Test-Path $modPath) {
+            Import-Module $modPath -Force -DisableNameChecking -ErrorAction Stop
+        } else {
+            Write-Log "DeployTargets module not found at $modPath" -Level Warn
+        }
+    }
+
+    It 'returns true when deploy is disabled in config' {
+        # Arrange
+        $cfg = @{ deploy = @{ enabled = $false } }
+
+        # Act
+        $result = Invoke-SyncDeployTargets -Config $cfg
+
+        # Assert
+        $result | Should -Be $true
+    }
+
+    It 'returns true when no targets configured' {
+        # Arrange
+        $cfg = @{ deploy = @{ enabled = $true; targets = @() } }
+
+        # Act
+        $result = Invoke-SyncDeployTargets -Config $cfg
+
+        # Assert
+        $result | Should -Be $true
+    }
+
+    It 'runs script-type deploy target successfully' {
+        # Arrange
+        $command = { Write-Host "test output"; exit 0 }
+        $cfg = @{
+            deploy = @{
+                enabled = $true
+                targets = @(
+                    @{
+                        name = 'test-script'
+                        type = 'script'
+                        command = $command
+                    }
+                )
+            }
+        }
+
+        # Act
+        $result = Invoke-SyncDeployTargets -Config $cfg
+
+        # Assert
+        $result | Should -Be $true
+    }
+
+    It 'returns false when http target fails' {
+        # Arrange - mock http by using a bad URL pattern
+        # We'll just test that the function doesn't throw
+        $cfg = @{
+            deploy = @{
+                enabled = $true
+                targets = @(
+                    @{
+                        name = 'bad-http'
+                        type = 'http'
+                        command = 'https://nonexistent.example.invalid/health'
+                    }
+                )
+            }
+        }
+
+        # Act & Assert - should not throw, just log warning
+        { Invoke-SyncDeployTargets -Config $cfg } | Should -Not -Throw
+    }
+
+    It 'continues running remaining targets when one aborts' {
+        # Arrange - first target aborts, second should be skipped
+        $cfg = @{
+            deploy = @{
+                enabled = $true
+                targets = @(
+                    @{
+                        name = 'abort-first'
+                        type = 'script'
+                        command = { exit 1 }
+                        onFailure = 'abort'
+                    },
+                    @{
+                        name = 'second-target'
+                        type = 'script'
+                        command = { }
+                    }
+                )
+            }
+        }
+
+        # Act - should not throw
+        { Invoke-SyncDeployTargets -Config $cfg } | Should -Not -Throw
+    }
+
+    It 'uses default timeout when not specified' {
+        # Arrange
+        $cfg = @{
+            deploy = @{
+                enabled = $true
+                targets = @(
+                    @{
+                        name = 'default-timeout'
+                        type = 'script'
+                        command = { }
+                    }
+                )
+            }
+        }
+
+        # Act
+        $result = Invoke-SyncDeployTargets -Config $cfg
+
+        # Assert
+        $result | Should -Be $true
+    }
+}

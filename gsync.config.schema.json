@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "gsync.config.json",
   "type": "object",
@@ -161,9 +161,80 @@
       "type": "object",
       "properties": {
         "enabled": {"type": "boolean"},
-        "webhookUrl": {"type": "string"},
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name","type","config"],
+            "properties": {
+              "name": {"type": "string"},
+              "type": {"type": "string", "enum": ["webhook","slack","teams","email"]},
+              "config": {"type": "object"},
+              "severity": {"type": "string", "enum": ["Info","Warn","Error"]},
+              "enabled": {"type": "boolean"}
+            }
+          }
+        },
         "minSeverity": {"type": "string", "enum": ["Info","Warn","Error"]},
-        "headers": {"type": "object"}
+        "webhookUrl": {"type": "string"}
+      }
+    },
+    "aiCommit": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["openai", "azure", "custom"],
+          "description": "AI provider type. 'openai' uses OpenAI-compatible endpoint; 'azure' uses Azure OpenAI; 'custom' uses custom endpoint."
+        },
+        "endpoint": {
+          "type": "string",
+          "description": "OpenAI-compatible endpoint URL (defaults to opencode.ai if not set)."
+        },
+        "model": {
+          "type": "string",
+          "description": "AI model name. Default: 'big pickle' (stable, free). Use 'big pickle' as baseline."
+        },
+        "availableModels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "free": {"type": "boolean"},
+              "tier": {"type": "string"},
+              "priority": {"type": "integer", "minimum": 0}
+            }
+          },
+          "description": "List of available models from opencode API (dynamic fetch)."
+        },
+        "modelListUrl": {
+          "type": "string",
+          "description": "URL to fetch dynamic model list. If set, fetches from this URL instead of using static list."
+        }
+      }
+    },
+    "deploy": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name","type","command"],
+            "properties": {
+              "name": {"type": "string"},
+              "type": {"type": "string", "enum": ["script","http","ssh"]},
+              "command": {"type": "string"},
+              "workingDir": {"type": "string"},
+              "env": {"type": "object"},
+              "timeoutSec": {"type": "integer", "minimum": 1, "maximum": 3600},
+              "onFailure": {"type": "string", "enum": ["continue","abort","warn"]},
+              "description": {"type": "string"}
+            }
+          }
+        }
       }
     },
     "metrics": {

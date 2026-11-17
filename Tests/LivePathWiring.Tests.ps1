@@ -7,8 +7,8 @@
 #     Invoke-GSyncRollback was never called, so a failed sync left the
 #     working tree mutated
 #   - a working-tree snapshot was taken and never restored
-#   - five plugins (Git, GPG, LFS, Node, Python) were shipped and their
-#     contract validated, but the live path never registered or ran them
+#   - seven plugins (Git, GPG, LFS, Node, Python, Dotnet, Go) were shipped and
+#     their contract validated, but the live path never registered or ran them
 #
 # These tests pin the wiring so it cannot silently regress.
 Set-StrictMode -Version 1.0

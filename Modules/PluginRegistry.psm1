@@ -8,7 +8,7 @@
 #     -InvokePluginSync            (GitPlugin, GPGPlugin, LFSPlugin)
 #   - Flat (language plugins):      Get-PluginInfo / Invoke-PluginBuild /
 #     Invoke-PluginTest / Invoke-PluginLint / Invoke-PluginPreflight
-#                                    (Node, Python)
+#                                    (Node, Python, Dotnet, Go)
 # A plugin is valid when it exports the commands of at least one contract and
 # declares its info object. The registry is the single owner of that decision.
 

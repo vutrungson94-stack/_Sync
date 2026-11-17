@@ -28,6 +28,8 @@ function Send-SyncNotification {
         [hashtable]$Data = @{}
     )
     if (-not $Config) { return }
+
+    # Determine severity level for filtering
     $norm = switch ($Status.ToLowerInvariant()) {
         'success'  { 'success' }
         'failure'  { 'error' }
@@ -35,6 +37,17 @@ function Send-SyncNotification {
         'rollback' { 'rollback' }
         default    { $Status }
     }
+
+    # Severity threshold from config
+    $cfg = $Config.alerting
+    $minSeverity = if ($cfg -and $cfg.minSeverity) { $cfg.minSeverity } else { 'Info' }
+    # Simple severity order: Info < Warn < Error
+    $severityOrder = @{'Info'=1;'Warn'=2;'Error'=3}
+    if ($severityOrder[$minSeverity] -lt $severityOrder[$norm]) {
+        # Below threshold, skip
+        return
+    }
+
     $payload = @{
         status    = $norm
         message   = $Message
@@ -42,6 +55,93 @@ function Send-SyncNotification {
         timestamp = (Get-Date).ToString('o')
     }
     if ($Data) { foreach ($k in $Data.Keys) { $payload[$k] = $Data[$k] } }
+
+    # 1. Send to configured channels (new style)
+    if ($cfg -and $cfg.channels) {
+        foreach ($channel in $cfg.channels) {
+            if (-not $channel.enabled) { continue }
+            $type = $channel.type -lower
+            $chConfig = $channel.config
+
+            switch ($type) {
+                "webhook" {
+                    $url = $chConfig.url -or ($cfg.webhookUrl)
+                    if ($url) {
+                        $headers = @{ 'Content-Type' = 'application/json' }
+                        if ($chConfig.token) { $headers['Authorization'] = "Bearer $($chConfig.token)" }
+                        $body = ($payload | ConvertTo-Json -Compress -Depth 3)
+                        Invoke-SyncHttpPost -Uri $url -Body $body -Headers $headers -OkLog "Alert sent to webhook channel '$($channel.name)' ($norm)"
+                    }
+                }
+                "slack" {
+                    # Slack incoming webhook
+                    $url = $chConfig.webhookUrl -or $cfg.webhookUrl
+                    if ($url) {
+                        $slackBody = @{
+                            text = "$($norm): $Message"
+                            attachments = @(@{
+                                color = switch ($norm) {
+                                    'success' { 'good' }
+                                    'error' { 'danger' }
+                                    'rollback' { 'warning' }
+                                    default { 'info' }
+                                }
+                                text = $Message
+                            })
+                        } | ConvertTo-Json -Compress -Depth 3
+                        Invoke-SyncHttpPost -Uri $url -Body $slackBody -Headers @{'Content-Type' = 'application/json'} -OkLog "Alert sent to Slack channel '$($channel.name)' ($norm)"
+                    }
+                }
+                "teams" {
+                    # Teams webhook
+                    $url = $chConfig.webhookUrl -or $cfg.webhookUrl
+                    if ($url) {
+                        $teamsBody = @{
+                            "@type" = "MessageCard"
+                            "@context" = "http://schema.org/extensions"
+                            summary = "$($norm): $Message"
+                            themeColor = switch ($norm) {
+                                'success' { '0076D7' }
+                                'error' { 'FF0000' }
+                                'rollback' { 'FFA500' }
+                                default { '0076D7' }
+                            }
+                            sections = @(@{
+                                activityTitle = "$($norm): $Message"
+                                activitySubtitle = $repo
+                                facts = @(@{
+                                    title = "Status"
+                                    value = $norm
+                                })
+                            })
+                        } | ConvertTo-Json -Compress -Depth 3
+                        Invoke-SyncHttpPost -Uri $url -Body $teamsBody -Headers @{'Content-Type' = 'application/json'} -OkLog "Alert sent to Teams channel '$($channel.name)' ($norm)"
+                    }
+                }
+                "email" {
+                    # Email - best-effort, just log (actual email sending would require SMTP setup)
+                    $recipient = $chConfig.recipient -or $cfg.emailRecipient
+                    if ($recipient) {
+                        Write-Log "Alert email to '$recipient' for $norm: $Message" -Level Info
+                    }
+                }
+            }
+        }
+    }
+
+    # 2. Legacy fallback: single webhookUrl (backward compatibility)
+    if ($cfg -and $cfg.webhookUrl -and -not ($cfg.channels)) {
+        $headers = @{ 'Content-Type' = 'application/json' }
+        if ($cfg.token) { $headers['Authorization'] = "Bearer $($cfg.token)" }
+        $body = ($payload | ConvertTo-Json -Compress -Depth 3)
+        Invoke-SyncHttpPost -Uri $cfg.webhookUrl -Body $body -Headers $headers -OkLog "Notification sent via legacy webhook ($norm)"
+    } elseif ($Config.webhook -and $Config.webhook.enabled -and $Config.webhook.url) {
+        # Even older legacy fallback
+        $headers = @{ 'Content-Type' = 'application/json' }
+        $body = ($payload | ConvertTo-Json -Compress -Depth 3)
+        Invoke-SyncHttpPost -Uri $Config.webhook.url -Body $body -Headers $headers -OkLog "Notification sent via legacy webhook config ($Status)"
+    }
+}
 
     $alerting = $Config.alerting
     if ($alerting -and $alerting.webhookUrl) {
