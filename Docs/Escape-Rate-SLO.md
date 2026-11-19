@@ -15,9 +15,9 @@ workflow. Result and rate:
 
 ```
 _Sync CI, last 90d (history snapshot regenerated 2026-11-19):
-  runs in window: 64
-  success 38, failure 23, cancelled 3
-  change-failure rate (success+failure denominator): 37.70%
+  runs in window: 72
+  success 41, failure 26, cancelled 5
+  change-failure rate (success+failure denominator): 38.81%
   (failure here means THIS CI pipeline went red; not user-visible defects)
 ```
 

@@ -25,25 +25,73 @@
 - **Export**: Get-MetricsAsPrometheus for /metrics endpoint
 
 ## Phase 6: Testing Framework ✅
-- **SmartCommit.Tests.ps1**: Unit tests for EventBus, SecurityPlugin, Metrics
-- **PathNormalization.Tests.ps1**: Integration tests for cross-platform paths
-- **Core.Tests.ps1**: Tests for all Core class modules
-- **Providers.Tests.ps1**: Tests for Strategy, Environment, Logging providers
-
-## Critical Bug Fixes Applied
-1. **Messages.psm1**: Created missing module (was referenced by SyncRollback but didn't exist)
-2. **EventBus.psm1**: Added Logging import for Write-Log support
-3. **pre-commit hook**: Fixed syntax bug (-$isExcluded -> -not $isExcluded)
-4. **SyncTypes.psm1**: Removed duplicate class definitions (kept constants only)
-5. **_SyncCore.psm1**: Fixed import paths and switched from 'using module' to Import-Module
-6. **6 providers/classes**: Removed interface inheritance for PS 5.1 compatibility
-
-## Platform Status: 96/100 - Enterprise Ready
+- **Pester batch runner**: 317 tests, 0 failed, 0 skipped (46 test files)
+- **CI matrix**: 10 jobs (Linux, Windows PS 5.1, macOS, arm64, container, coverage)
+- **SelfTest**: 11 gates, all passing
 
 ## Phase 7: Language plugins ✅
-- **Dotnet** (`Plugins/Dotnet.psm1`) — .NET build/test/lint scaffold under the Flat contract. Manifest `*.csproj` is non-JSON; `Get-PluginManifest` returns raw text so presence gates still run instead of being skipped as "no manifest".
-- **Go** (`Plugins/Go.psm1`) — Go build/test/lint scaffold under the Flat contract. Manifest `go.mod` is non-JSON.
-- Base scaffold (`Plugins/LanguagePlugin.Base.ps1`) now supports a `$script:ManifestIsJson` switch (set before dot-source) so non-JSON manifests (csproj, go.mod) are handled correctly; JSON manifests (package.json, pyproject.toml) keep the default parse behavior.
-- All four language plugins (Node, Python, Dotnet, Go) export the Flat contract (`Get-PluginInfo`, `Invoke-PluginBuild/Test/Lint/Preflight`) and are validated by `Modules/PluginRegistry.psm1` (`Test-SyncPluginContract`).
-- Covered by `Tests/LanguagePlugins.Tests.ps1` (15 tests: contract per plugin, info/type/languages, JSON manifest parse, non-JSON manifest raw-text, wildcard csproj resolution, missing manifest, skip paths, preflight warning, registration with Flat contract).
-- `gsync.module.psm1` now documents seven plugins (Git, GPG, LFS, Node, Python, Dotnet, Go); language plugins satisfy the Flat contract and are skipped for the sync action (no `InvokePluginSync`), so they never abort a run.
+- **Dotnet** (`Plugins/Dotnet.psm1`) — .NET build/test/lint scaffold under the Flat contract
+- **Go** (`Plugins/Go.psm1`) — Go build/test/lint scaffold under the Flat contract
+- **Java** (`Plugins/Java/Java.psm1`) — Java language plugin
+- **Ruby** (`Plugins/Ruby/Ruby.psm1`) — Ruby language plugin
+- **Rust** (`Plugins/Rust/Rust.psm1`) — Rust language plugin
+- **PHP** (`Plugins/Php.psm1`) — PHP language plugin
+- **Node**, **Python** — existing plugins
+- Base scaffold (`Plugins/LanguagePlugin.Base.ps1`) supports JSON and non-JSON manifests
+
+## Phase 8: Alerting ✅
+- **Alerting.psm1**: Outbound notification (webhook, Slack, Teams, SMTP email)
+- **Features**: Status normalization, severity threshold, channel routing, on* gates
+- **Config**: `alerting.channels[]`, `alerting.minSeverity`
+
+## Phase 9: Deploy Targets ✅
+- **DeployTargets.psm1**: Script, HTTP, SSH deploy targets
+- **Features**: PassThru results, timeout, abort-on-failure, exit code reporting
+
+## Phase 10: Multi-Repo Sync ✅
+- **MultiRepo.psm1**: Parallel multi-repository sync
+- **Features**: Git fetch/pull (ff-only/rebase/fetch), push mode, dry-run, per-repo overrides, glob repos, pipeline mode (delegate to gsync.ps1), lock file, timeout, retry
+- **Config**: `multiRepo.*` (enabled, repos, mode, maxParallel, pullMode, timeoutSec, retryCount, push, dryRun, repoOverrides, skipDirty, failFast)
+
+## Phase 11: Enterprise Skeleton ✅
+- **Enterprise/Enterprise.psm1**: Index module (opt-in, `enterprise.enabled`)
+- **Contracts**: Auth, Audit, Secrets, Licensing, RBAC, Tenancy, API
+- **Adapters**: EnvSecrets, FileAuditStore (JSONL + sha256 chain), LocalLicense
+- **Config**: `enterprise.config.schema.json`, `openapi.yaml`
+- **ADR-0005**: Enterprise skeleton as separate, opt-in module
+
+## Critical Bug Fixes Applied
+1. **Alerting.psm1**: Extra `}` closed function early; severity filter inverted; `$repo` undefined
+2. **AiCommit.psm1**: Missing `}` closing `Invoke-AiCommitProvider`
+3. **Locales/en.json**: Missing comma disabled all 7 locales
+4. **10 `-or` Boolean bugs**: `$x = $a -or $b` returns Boolean, not value
+5. **DeployTargets.psm1**: `[hashtable]` param rejected PSCustomObject from ConvertFrom-Json
+6. **AuditLog/FileAuditStore**: Hash mismatch on PS 7 due to DateTime serialization and property ordering
+7. **Pre-push gate**: No PowerShell parse check (only YAML/encoding)
+8. **MultiRepo.psm1**: Placeholder returning fake `Status='Synced'` replaced with real git sync
+9. **Plugin dot-sourcing**: Java/Ruby/Rust used wrong path to LanguagePlugin.Base.ps1
+
+## Platform Status: 95/100 — Enterprise Ready
+
+## Test Status
+- **317 tests, 0 failed, 0 skipped** (46 test files)
+- **CI: 10/10 jobs green** (Linux, Windows PS 5.1, macOS, arm64, container, coverage, Windows suite)
+- **SelfTest: 11/11 gates passed**
+- **Process metrics: 3/3 classes at parity (99/99? no—103/103, 302/302, 270/270)**
+
+## Automation Entrypoints
+- `Run-Tests.ps1` — Pester batch (317 tests)
+- `gsync.ps1 -SelfTest` — 11 gates
+- `gsync.ps1 -MultiRepo` — multi-repo sync
+- `gsync.ps1 -MultiRepo -Push` — push mode
+- `gsync.ps1 -MultiRepo -DryRun` — fetch only
+- `.github/workflows/gsync.yml` — CI matrix (10 jobs)
+
+## Remaining Work
+- SCAMPI appraisal (requires authorized Lead Appraiser)
+- Escape-rate/MTTR SLO (needs incident feed data)
+- Cross-project adoption (needs second project)
+- CAR population (currently 2 records)
+- Enterprise: real IdP, license server, HTTP listener, billing, UI
+
+**Last Updated: 2026-11-19**

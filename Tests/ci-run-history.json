@@ -3,17 +3,17 @@
   "repo": "_Sync",
   "workflow": "_Sync CI",
   "windowDays": 90,
-  "generatedAtUtc": "2026-11-19T06:51:54.992Z",
+  "generatedAtUtc": "2026-11-19T11:23:35.438Z",
   "source": "gh run list --repo vutrungson94-stack/<repo> --limit 200 --json number,conclusion,workflowName,createdAt,headBranch (public repository data)",
-  "runsInWindow": 64,
+  "runsInWindow": 72,
   "totals": {
-    "success": 38,
-    "failure": 23,
-    "cancelled": 3,
+    "success": 41,
+    "failure": 26,
+    "cancelled": 5,
     "other": 0
   },
-  "changeFailureRatePct": 37.7,
-  "nNonCancelled": 61,
+  "changeFailureRatePct": 38.81,
+  "nNonCancelled": 67,
   "note": "Change-failure rate of PRIMARY workflow runs on MAIN (the CI signal). This is NOT a production escape rate: it is the fraction of pushes that failed the CI gate. An escape is a defect that reaches production; there is no production deployment feed in this repository, so escapeRate cannot be honestly computed here and is NOT claimed. MTTR and SLO targets are not set from this data. The 42% figure measures code pushed that failed the CI gate, split by push; many runs were red during active remediation windows and cancelled-in-progress runs are counted separately.",
   "disclaimer": "This file is an INPUT to review, not an SLO. It makes no claim about escape-rate, MTTR, availability, or any production concern.",
   "runs": [
@@ -399,6 +399,54 @@
       "n": 64,
       "conclusion": "success",
       "createdAt": "2026-11-19T06:02:05Z",
+      "branch": "main"
+    },
+    {
+      "n": 65,
+      "conclusion": "cancelled",
+      "createdAt": "2026-11-19T06:52:31Z",
+      "branch": "main"
+    },
+    {
+      "n": 66,
+      "conclusion": "success",
+      "createdAt": "2026-11-19T06:59:03Z",
+      "branch": "main"
+    },
+    {
+      "n": 67,
+      "conclusion": "cancelled",
+      "createdAt": "2026-11-19T07:16:22Z",
+      "branch": "main"
+    },
+    {
+      "n": 68,
+      "conclusion": "success",
+      "createdAt": "2026-11-19T08:08:12Z",
+      "branch": "main"
+    },
+    {
+      "n": 69,
+      "conclusion": "failure",
+      "createdAt": "2026-11-19T10:01:55Z",
+      "branch": "main"
+    },
+    {
+      "n": 70,
+      "conclusion": "failure",
+      "createdAt": "2026-11-19T10:38:52Z",
+      "branch": "main"
+    },
+    {
+      "n": 71,
+      "conclusion": "failure",
+      "createdAt": "2026-11-19T10:48:57Z",
+      "branch": "main"
+    },
+    {
+      "n": 72,
+      "conclusion": "success",
+      "createdAt": "2026-11-19T11:15:19Z",
       "branch": "main"
     }
   ]
