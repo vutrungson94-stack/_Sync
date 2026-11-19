@@ -1,23 +1,23 @@
 {
   "$schema": "./process-baseline.schema.json",
   "description": "Sync process baseline",
-  "generatedAtUtc": "2026-11-16T16:00:00+07:00 (MEASURED 2026-11-16: platformPathLiterals 79/79, localeKeyWiring 276/276, i18nProseCoverage 242/242 after the duplicate tool-root scan was removed, the string-literal pair-matching bug in the emit counter was fixed, every remaining prompt/error/step guard was localized across all 7 locales, and the dead alerting event API was deleted; only measured classes enter the mean)",
+  "generatedAtUtc": "2026-11-19T11:55:00+07:00 (MEASURED 2026-11-19: platformPathLiterals 99/99, localeKeyWiring 299/299, i18nProseCoverage 267/267 after the deploy-target and alerting-channel localization, the -or Boolean bugs and the DeployTargets/Alerting/MultiRepo repairs; only measured classes enter the mean)",
   "adoptionFloor": {
     "platformPathLiterals": {
       "minAdoption": 1.0,
-      "measured": "79/79",
+      "measured": "99/99",
       "metric": "files constructing a repository path with a backslash separator (production and test)",
       "why": "No shipped file constructs a repository path with a hardcoded Windows backslash separator, so a path built here resolves on POSIX too (production Modules/Steps/Hooks AND the test suite are both scanned)"
     },
     "localeKeyWiring": {
       "minAdoption": 1.0,
-      "measured": "276/276",
+      "measured": "299/299",
       "metric": "unreferenced locale keys",
       "why": "Every shipped locale key is reachable from code (no translated strings nobody reads)"
     },
     "i18nProseCoverage": {
       "minAdoption": 1.0,
-      "measured": "242/242",
+      "measured": "267/267",
       "metric": "user-facing emit sites whose message argument carries translatable English but no locale resolver (Write-GSyncError, Write-StepTitle, Confirm-YesNo and Read-Host are now included)",
       "why": "The metric used to exclude prompt and error paths, so it reported 100% while dozens of operator-facing strings were hardcoded. The scope was widened on 2026-11-14; on 2026-11-16 a duplicate tool-root scan was removed and a string-literal pair-matching bug was fixed, exposing 42 real sites. Every one of them was localized in all 7 locales, then the dead alerting event API (and its two error keys) was deleted; the floor is ratcheted to full parity measured at 242/242 rather than left at a comfortable 0.80."
     }
