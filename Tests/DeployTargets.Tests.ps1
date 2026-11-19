@@ -40,6 +40,23 @@ Describe 'Invoke-SyncDeployTargets' {
         $result | Should -Be $true
     }
 
+    It 'accepts the real config object produced by ConvertFrom-Json' {
+        # The production caller passes a PSCustomObject, not a hashtable. A
+        # [hashtable] parameter rejected it at binding time, so deploy targets
+        # never ran in production while these tests stayed green. This is the
+        # shape gsync.config.json actually has.
+        $cfg = [pscustomobject]@{
+            deploy = [pscustomobject]@{
+                enabled = $true
+                targets = @(
+                    [pscustomobject]@{ name = 'json-target'; type = 'ssh' }
+                )
+            }
+        }
+        $result = Invoke-SyncDeployTargets -Config $cfg
+        $result | Should -Be $true
+    }
+
     It 'returns true when no targets configured' {
         # Arrange
         $cfg = @{ deploy = @{ enabled = $true; targets = @() } }

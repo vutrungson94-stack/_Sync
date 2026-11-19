@@ -20,8 +20,8 @@ not grade them, and no evidence below comes from them.
 
 | Capability | Measured |
 |---|---|
-| Pester suite | 236 passed, 0 failed, 0 skipped (39 test files) |
-| SelfTest | 11/11 gates, parse 96 files, 3/3 process-metric classes at parity, mean 1.0 |
+| Pester suite | 286 passed, 0 failed, 0 skipped (43 test files) |
+| SelfTest | 11/11 gates, parse 103 files, 3/3 process-metric classes at parity, mean 1.0 |
 | Quality/coverage floors | floors 1.0 (adoption), floor 55 (coverage); coverage measured 58.11%, ratcheted up only after measured |
 | CI main-workflow, 90d | 29 success / 21 failure / 3 cancelled; change-failure rate 42.00% |
 

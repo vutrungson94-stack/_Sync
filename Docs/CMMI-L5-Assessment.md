@@ -24,7 +24,7 @@ organizational, not technical.
 | Defect prevention | **L5-local** | pre-commit / pre-push hooks wired (`Install-GSyncHooks`), flake ledger with falsifiable gate, `syntax` CI job |
 | Causal analysis | **L4** | `Run-Tests.ps1` opens a CAR per failing test (it fired on CI run #50); `Tests/CarGate.Tests.ps1` fails Open >14 days; `Tests/CarEffectiveness.Tests.ps1` demands ≥ 2 verified consecutive green executions post-fix plus mttrMinutes evidence — first record `car-2026-11-16-001` |
 | Continuous improvement | **L4/L5** | trend file appended by every SelfTest; raise-only floors; `Find-RatchetCandidates` is available in `Modules/ProcessMetrics.psm1` |
-| Verification & validation | **L4** | 236 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
+| Verification & validation | **L4** | 286 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
 | Configuration management | **L4** | `gsync.config.json` + schema, pre-push branch-protection rule, git tags + release provenance |
 | Portability | **L5** | macOS + Linux + Windows CI jobs, native arm64 native self-test job, container build gate |
 | Supply chain | **L5-local** | SBOM policy gate (`sbom` job), CycloneDX 1.5 |
@@ -117,9 +117,9 @@ is that the gauge was calibrated before the reading:
    localized (`gsync.err.notProjectRoot`).
 
 All 42 real offender sites were localized across **all 7 locales** with 38
-new keys (five reused existing keys) key parity 276/276. The committed
+new keys (five reused existing keys) key parity 299/299. The committed
 `i18nProseCoverage` floor was raised from 0.80 to **1.0** and the measured
-value is now **242/242**. Full suite 236 passed (39 test files, including
+value is now **267/267**. Full suite 286 passed (43 test files, including
 17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup and the
 6-test CAR closure-effectiveness gate);
 `gsync.ps1 -SelfTest` 3/3 classes at parity, mean 1.0. The coverage floor

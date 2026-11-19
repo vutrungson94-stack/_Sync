@@ -14,16 +14,22 @@ Supported target types: script, http, ssh. Errors are logged but do not fail syn
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][hashtable]$Config
+    # [object], not [hashtable]: the real caller passes the object produced by
+    # ConvertFrom-Json (a PSCustomObject), which PowerShell 5.1 will not convert
+    # to Hashtable. The binding error meant deploy targets never ran in
+    # production while every hashtable-based test stayed green.
+    [Parameter(Mandatory)][object]$Config
 )
 
-if (-not $Config.deploy -or -not $Config.deploy.enabled) {
+if (-not $Config) { return $true }
+$deploy = $Config.deploy
+if (-not $deploy -or -not $deploy.enabled) {
     if (Get-Command Write-Log -ErrorAction SilentlyContinue) {
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.skipped') -Level Debug
     }
     return $true
 }
-$targets = $Config.deploy.targets
+$targets = $deploy.targets
 if (-not $targets -or $targets.Count -eq 0) { return $true }
 
 Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.running' -MessageArgs @($targets.Count)) -Level Info
