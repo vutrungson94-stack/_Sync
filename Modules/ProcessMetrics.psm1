@@ -69,7 +69,7 @@ if ((Test-Path -LiteralPath $lp -PathType Leaf) -and (Test-Path -LiteralPath $mb
 $script:ProcessMetricsExcludedDirNames = @(
     '.tools', '.gbuild', '.gbuildcache', 'logs', 'TestResults',
     'build-reports', 'distributed-report', 'reports', 'node_modules',
-    'obj', 'bin'
+    'obj', 'bin', 'Enterprise'
 )
 $script:ProcessMetricsExcludedDirs = @()
 if (-not (Get-Command Get-ExcludeDirPattern -ErrorAction SilentlyContinue)) {

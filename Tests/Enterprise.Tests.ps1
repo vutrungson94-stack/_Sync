@@ -135,8 +135,8 @@ Describe 'Enterprise skeleton' {
     It 'adapters: FileAuditStore round-trips and verifies chain' {
         $tmp = Join-Path $TestDrive 'store.jsonl'
         Set-AuditFile -Path $tmp
-        Append-AuditEntry -Actor 'u' -Action 'a' -Resource 'r'
-        Append-AuditEntry -Actor 'u' -Action 'b' -Resource 'r2'
+        Add-AuditEntry -Actor 'u' -Action 'a' -Resource 'r'
+        Add-AuditEntry -Actor 'u' -Action 'b' -Resource 'r2'
         (Read-AuditEntries).Count | Should -Be 2
         Test-AuditChain | Should -BeTrue
     }

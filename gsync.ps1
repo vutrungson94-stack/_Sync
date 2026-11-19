@@ -117,7 +117,6 @@ if ($enterpriseCfg -and $enterpriseCfg.enterprise -and $enterpriseCfg.enterprise
     $entModule = Join-Path $PSScriptRoot 'Enterprise/Enterprise.psm1'
     if (Test-Path -LiteralPath $entModule -PathType Leaf) {
         Import-Module $entModule -Force -DisableNameChecking -ErrorAction SilentlyContinue
-        Write-Host "Enterprise skeleton loaded (provider: $($enterpriseCfg.enterprise.auth.provider))"
     }
 }
 

@@ -51,6 +51,6 @@ Export-ModuleMember -Function @(
     'Get-TenantContext', 'Set-TenantContext', 'New-Tenant', 'Get-TenantList', 'Reset-Tenancy',
     'Register-ApiRoute', 'Get-ApiRoutes', 'Clear-ApiRoutes', 'Start-ApiServer', 'Get-OpenApiSpec',
     'Get-EnvSecret', 'Set-EnvSecret', 'Test-EnvSecret',
-    'Append-AuditEntry', 'Read-AuditEntries', 'Test-AuditChain', 'Get-AuditFile', 'Set-AuditFile',
+    'Add-AuditEntry', 'Read-AuditEntries', 'Test-AuditChain', 'Get-AuditFile', 'Set-AuditFile',
     'Get-LocalLicense', 'Test-LocalLicenseValid'
 )

@@ -17,7 +17,7 @@ function Set-AuditFile {
     $script:AuditFile = $Path
 }
 
-function Append-AuditEntry {
+function Add-AuditEntry {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Actor,
@@ -78,4 +78,4 @@ function Test-AuditChain {
     return $true
 }
 
-Export-ModuleMember -Function @('Get-AuditFile', 'Set-AuditFile', 'Append-AuditEntry', 'Read-AuditEntries', 'Test-AuditChain')
+Export-ModuleMember -Function @('Get-AuditFile', 'Set-AuditFile', 'Add-AuditEntry', 'Read-AuditEntries', 'Test-AuditChain')
