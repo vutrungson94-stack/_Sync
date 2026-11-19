@@ -41,10 +41,12 @@ function Add-AuditEntry {
         metadata = $Metadata
         prev     = $prev
     }
-    $json = $entry | ConvertTo-Json -Compress -Depth 5
+    # Store the exact JSON that was hashed so verification does not depend on
+    # ConvertTo-Json property ordering (which differs between PS 5.1 and 7).
+    $hashJson = $entry | ConvertTo-Json -Compress -Depth 5
     $hash = [System.BitConverter]::ToString(
         [System.Security.Cryptography.SHA256]::Create().ComputeHash(
-            [System.Text.Encoding]::UTF8.GetBytes("$prev|$json"))).Replace('-', '').ToLower()
+            [System.Text.Encoding]::UTF8.GetBytes("$prev|$hashJson"))).Replace('-', '').ToLower()
     $entry['hash'] = $hash
     Add-Content -LiteralPath $path -Value ($entry | ConvertTo-Json -Compress -Depth 5) -Encoding utf8
     return $entry['hash']
@@ -67,10 +69,19 @@ function Test-AuditChain {
     foreach ($line in Get-Content -LiteralPath $path) {
         if (-not $line) { continue }
         try { $e = $line | ConvertFrom-Json } catch { return $false }
-        $json = ($e | Select-Object -Property ts, actor, action, resource, outcome, metadata, prev | ConvertTo-Json -Compress -Depth 5)
+        $rebuild = [ordered]@{
+            ts       = $e.ts.ToString('o')
+            actor    = $e.actor
+            action   = $e.action
+            resource = $e.resource
+            outcome  = $e.outcome
+            metadata = $e.metadata
+            prev     = $e.prev
+        }
+        $hashJson = $rebuild | ConvertTo-Json -Compress -Depth 5
         $calc = [System.BitConverter]::ToString(
             [System.Security.Cryptography.SHA256]::Create().ComputeHash(
-                [System.Text.Encoding]::UTF8.GetBytes("$($e.prev)|$json"))).Replace('-', '').ToLower()
+                [System.Text.Encoding]::UTF8.GetBytes("$($e.prev)|$hashJson"))).Replace('-', '').ToLower()
         if ($calc -ne $e.hash) { return $false }
         if ($e.prev -ne $prev) { return $false }
         $prev = $e.hash
