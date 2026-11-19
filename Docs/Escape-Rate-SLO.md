@@ -14,10 +14,10 @@ cannot produce.
 workflow. Result and rate:
 
 ```
-_Sync CI, last 90d (history snapshot generated 2026-11-16):
-  runs in window: 53
-  success 29, failure 21, cancelled 3
-  change-failure rate (success+failure denominator): 42.00%
+_Sync CI, last 90d (history snapshot regenerated 2026-11-19):
+  runs in window: 62
+  success 36, failure 23, cancelled 3
+  change-failure rate (success+failure denominator): 38.98%
   (failure here means THIS CI pipeline went red; not user-visible defects)
 ```
 

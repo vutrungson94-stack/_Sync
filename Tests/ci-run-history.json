@@ -3,17 +3,17 @@
   "repo": "_Sync",
   "workflow": "_Sync CI",
   "windowDays": 90,
-  "generatedAtUtc": "2026-11-16T09:14:40.9132841Z",
+  "generatedAtUtc": "2026-11-19T05:46:48.543Z",
   "source": "gh run list --repo vutrungson94-stack/<repo> --limit 200 --json number,conclusion,workflowName,createdAt,headBranch (public repository data)",
-  "runsInWindow": 53,
+  "runsInWindow": 62,
   "totals": {
-    "success": 29,
-    "failure": 21,
+    "success": 36,
+    "failure": 23,
     "cancelled": 3,
     "other": 0
   },
-  "changeFailureRatePct": 42.0,
-  "nNonCancelled": 50,
+  "changeFailureRatePct": 38.98,
+  "nNonCancelled": 59,
   "note": "Change-failure rate of PRIMARY workflow runs on MAIN (the CI signal). This is NOT a production escape rate: it is the fraction of pushes that failed the CI gate. An escape is a defect that reaches production; there is no production deployment feed in this repository, so escapeRate cannot be honestly computed here and is NOT claimed. MTTR and SLO targets are not set from this data. The 42% figure measures code pushed that failed the CI gate, split by push; many runs were red during active remediation windows and cancelled-in-progress runs are counted separately.",
   "disclaimer": "This file is an INPUT to review, not an SLO. It makes no claim about escape-rate, MTTR, availability, or any production concern.",
   "runs": [
@@ -333,6 +333,60 @@
       "n": 53,
       "conclusion": "success",
       "createdAt": "2026-11-16T06:45:12Z",
+      "branch": "main"
+    },
+    {
+      "n": 54,
+      "conclusion": "success",
+      "createdAt": "2026-11-16T09:18:58Z",
+      "branch": "main"
+    },
+    {
+      "n": 55,
+      "conclusion": "success",
+      "createdAt": "2026-11-16T09:29:33Z",
+      "branch": "main"
+    },
+    {
+      "n": 56,
+      "conclusion": "success",
+      "createdAt": "2026-11-16T09:50:03Z",
+      "branch": "main"
+    },
+    {
+      "n": 57,
+      "conclusion": "success",
+      "createdAt": "2026-11-16T11:37:52Z",
+      "branch": "main"
+    },
+    {
+      "n": 58,
+      "conclusion": "failure",
+      "createdAt": "2026-11-17T12:25:24Z",
+      "branch": "main"
+    },
+    {
+      "n": 59,
+      "conclusion": "failure",
+      "createdAt": "2026-11-19T04:46:24Z",
+      "branch": "main"
+    },
+    {
+      "n": 60,
+      "conclusion": "success",
+      "createdAt": "2026-11-19T04:51:48Z",
+      "branch": "main"
+    },
+    {
+      "n": 61,
+      "conclusion": "success",
+      "createdAt": "2026-11-19T04:55:39Z",
+      "branch": "main"
+    },
+    {
+      "n": 62,
+      "conclusion": "success",
+      "createdAt": "2026-11-19T05:35:45Z",
       "branch": "main"
     }
   ]

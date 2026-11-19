@@ -164,6 +164,40 @@ Describe 'MultiRepo' {
         $again.Count | Should -Be 1
     }
 
+    It 'pipeline mode reports ok when the delegated gsync.ps1 exits 0' {
+        $pipeWs = Join-Path $TestDrive 'pipe-ws'
+        New-Item -ItemType Directory -Path $pipeWs -Force | Out-Null
+        $repo = New-GitFixture -Path (Join-Path $pipeWs 'repo')
+        New-GitCommit -Path $repo -File 'README.md' -Value 'p1' -Message 'p1'
+        $cfg = Join-Path $pipeWs 'gsync.config.json'
+        @{ multiRepo = @{ enabled = $true; mode = 'pipeline' } } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $cfg -Encoding utf8
+        $stub = Join-Path $TestDrive 'stub-gsync-ok.ps1'
+        Set-Content -LiteralPath $stub -Value 'param($Project) exit 0' -Encoding utf8
+
+        $r = @(Start-MultiRepoSync -RootRepoPath $pipeWs -ConfigPath $cfg -Mode pipeline -GsyncScript $stub)
+        $r.Count | Should -Be 1
+        $r[0].Status | Should -Be 'ok'
+        $r[0].Message | Should -Match 'pipeline'
+    }
+
+    It 'pipeline mode reports an error when the delegated gsync.ps1 exits non-zero' {
+        $pipeWs2 = Join-Path $TestDrive 'pipe-ws2'
+        New-Item -ItemType Directory -Path $pipeWs2 -Force | Out-Null
+        $repo = New-GitFixture -Path (Join-Path $pipeWs2 'repo')
+        New-GitCommit -Path $repo -File 'README.md' -Value 'p2' -Message 'p2'
+        $cfg = Join-Path $pipeWs2 'gsync.config.json'
+        @{ multiRepo = @{ enabled = $true; mode = 'pipeline' } } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $cfg -Encoding utf8
+        $stub = Join-Path $TestDrive 'stub-gsync-fail.ps1'
+        Set-Content -LiteralPath $stub -Value 'param($Project) exit 3' -Encoding utf8
+
+        $r = @(Start-MultiRepoSync -RootRepoPath $pipeWs2 -ConfigPath $cfg -Mode pipeline -GsyncScript $stub)
+        $r.Count | Should -Be 1
+        $r[0].Status | Should -Be 'error'
+        $r[0].ExitCode | Should -Be 3
+    }
+
     It 'never invents a status outside the known set' {
         $results = @(Start-MultiRepoSync -RootRepoPath $script:Ws -ConfigPath $script:CfgPath -MaxParallel 2)
         foreach ($r in $results) { $r.Status | Should -BeIn @('ok', 'skipped', 'error') }

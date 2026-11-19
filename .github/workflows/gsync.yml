@@ -202,6 +202,40 @@ jobs:
           & powershell -NoProfile -ExecutionPolicy Bypass -File ./gsync.ps1 -SelfTest
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+  windows-suite:
+    name: Windows suite (Pester)
+    needs: syntax
+    timeout-minutes: 30
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The suite is the only gate that exercises Windows path semantics end to
+      # end (PMI branch guards, file-id delete detection, separators). Linux and
+      # macOS jobs ran it; Windows ran only the 5.1 self-test, so a Windows-only
+      # regression could reach main with every job green.
+      - name: Run Pester batch
+        shell: pwsh
+        run: |
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            Write-Error "Windows Pester suite failed (exit code $code)"
+            exit $code
+          }
+          Write-Host "Windows Pester suite passed"
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-windows
+          path: TestResults/**
+          compression-level: 9
+          if-no-files-found: ignore
+
   sbom:
     name: SBOM + provenance (CycloneDX)
     needs: syntax

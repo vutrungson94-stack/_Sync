@@ -272,6 +272,10 @@ function Start-MultiRepoSync {
         [string]$ConfigPath = 'gsync.config.json',
         [ValidateRange(1, 16)][int]$MaxParallel = 0,
         [ValidateSet('ff-only', 'rebase', 'fetch')][string]$PullMode = '',
+        [ValidateSet('git', 'pipeline')][string]$Mode = '',
+        # Overridable so pipeline mode is testable: the real default is the
+        # gsync.ps1 next to this module.
+        [string]$GsyncScript = '',
         [switch]$FailFast
     )
 
@@ -311,6 +315,7 @@ function Start-MultiRepoSync {
     if (-not $PullMode) {
         if ($cfg['PullMode']) { $PullMode = [string]$cfg['PullMode'] } else { $PullMode = 'ff-only' }
     }
+    if ($Mode) { $cfg['Mode'] = $Mode }
     if (-not $cfg.ContainsKey('Mode')) { $cfg['Mode'] = 'git' }
     if (-not $cfg.ContainsKey('TimeoutSec')) { $cfg['TimeoutSec'] = 120 }
     if (-not $cfg.ContainsKey('RetryCount')) { $cfg['RetryCount'] = 2 }
@@ -346,7 +351,8 @@ function Start-MultiRepoSync {
     }
     catch { }
 
-    $gsyncScript = Join-Path (Split-Path -Parent $PSScriptRoot) 'gsync.ps1'
+    $gsyncScript = $GsyncScript
+    if (-not $gsyncScript) { $gsyncScript = Join-Path (Split-Path -Parent $PSScriptRoot) 'gsync.ps1' }
     $timeoutSec = [int]$cfg['TimeoutSec']
     $retryCount = [int]$cfg['RetryCount']
     $mode = [string]$cfg['Mode']

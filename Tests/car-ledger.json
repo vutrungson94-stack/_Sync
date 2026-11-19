@@ -16,6 +16,21 @@
       "verifiedConsecutiveGreen": 2,
       "mttrMinutes": 15,
       "summary": "Windows-style-separator assumptions broke POSIX CI; fixed in the production path (normalize separators before taking the leaf and before the segment scan), falsifiability assertion re-pinned in Cleanup.Tests.ps1. Local suite 226/226 green, CI run 43810209669 all 9 jobs green."
+    },
+    {
+      "id": "car-2026-11-17-001",
+      "openedAt": "2026-11-17T12:25:24Z",
+      "closedAt": "2026-11-19T05:50:00Z",
+      "status": "Resolved",
+      "severity": "SEV3",
+      "scope": "CI parse gate (Modules/Alerting.psm1) + the local defect-prevention path that should have caught it (Modules/gsync-pre-push.ps1)",
+      "escaped": false,
+      "rootCause": "Commit fc6d8a4 shipped Modules/Alerting.psm1 with an extra '}' that closed Send-SyncNotification early, leaving the old function body at module scope and one unmatched brace (parse error). Two gates did not see it: the pre-push content gate only checked byte/decoding (UTF-16) and YAML, never PowerShell syntax, and no test asserted the channel/severity behaviour the new code added. CI run #58 (44082982934) was the only thing that caught it, and 8 of 9 jobs were skipped by the fail-closed design.",
+      "fixCommit": "6e844bb",
+      "verifiedRunIds": ["local:gsync_tests_20261119_123429", 44461626767, 44466249755],
+      "verifiedConsecutiveGreen": 2,
+      "mttrMinutes": 2485,
+      "summary": "Code fix landed in 06dc46c (brace, severity filter, $repo), but CI stayed red until 6e844bb because the run exposed two more classes of defect that the same commit introduced: the pre-push gate had no PowerShell parse step (fixed in Modules/gsync-pre-push.ps1, now reporting file:line), the new deploy/alerting code used '-or' where PowerShell returns a Boolean (fixed in 10 places, now guarded by Tests/OrBoolean.Tests.ps1), DeployTargets took [hashtable] while the real caller passes a PSCustomObject, and Locales/en.json had a missing comma that silently disabled every locale. First fully green CI run after the fix: #61 (44461626767); confirmed by #62 (44466249755). Local suite 291/291 green."
     }
   ]
 }
