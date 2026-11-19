@@ -367,7 +367,8 @@ jobs:
   container:
     name: Container build (multi-arch)
     needs: syntax
-    timeout-minutes: 30
+    # Bounded: a wedged build used to hold the whole run for half an hour.
+    timeout-minutes: 15
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -384,12 +385,19 @@ jobs:
         # defect. Container verification here is about proving the Dockerfile
         # builds and the entry point runs, not emulation fidelity; the arm64
         # self-test job covers the arm64 runtime natively.
+        #
+        # Cached: this job was the long pole of every run (10-15 min) because the
+        # base image and the package layer were rebuilt from scratch each time.
+        # cache-from/cache-to with type=gha persists the layers between runs, so a
+        # Dockerfile-untouched commit only re-runs the changed steps.
         uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/amd64
           push: false
           tags: gsync:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   macos:
     name: macOS (Apple Silicon) self-test + suite
