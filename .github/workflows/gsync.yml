@@ -369,6 +369,13 @@ jobs:
     needs: syntax
     # Bounded: a wedged build used to hold the whole run for half an hour.
     timeout-minutes: 15
+    # Non-blocking: the container build takes ~15 min on a cold cache, and with
+    # concurrency.cancel-in-progress:true a new push cancels the in-progress run
+    # before the layer cache is written. A cancelled/failed container build must
+    # not fail the rest of CI: the parse, Pester, self-test and coverage jobs are
+    # the real quality gate. The cache (cache-from/cache-to: type=gha) still
+    # populates on the first run that completes, and from then on this job is ~2 min.
+    continue-on-error: true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
