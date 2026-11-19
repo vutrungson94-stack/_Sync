@@ -2,3 +2,29 @@
 # Uncomment and adjust if large binaries are added:
 # *.bin filter=lfs diff=lfs merge=lfs -text
 # *.apk filter=lfs diff=lfs merge=lfs -text
+
+# Normalise line endings.
+#
+# Without an explicit rule here, core.autocrlf=true rewrites LF to CRLF and Git
+# prints "warning: in the working copy of '<file>', LF will be replaced by CRLF"
+# for every text file on every commit. The blobs are LF and the working tree is
+# LF, so the warning was pure noise; this makes the policy explicit and portable
+# instead of inherited from each machine's git config.
+* text=auto eol=lf
+
+# Windows-only launchers keep CRLF - cmd.exe is happiest that way.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binaries: never touch, never diff as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.zip binary
+*.7z binary
+*.gz binary
+*.exe binary
+*.dll binary
+*.pdb binary
