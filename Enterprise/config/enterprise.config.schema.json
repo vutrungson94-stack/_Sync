@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gsync enterprise configuration (skeleton)",
+  "type": "object",
+  "properties": {
+    "enterprise": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "auth": {
+          "type": "object",
+          "properties": {
+            "provider": { "type": "string", "enum": ["none", "saml", "oidc", "ldap"], "default": "none" },
+            "ssoUrl": { "type": "string" },
+            "tokenTtlMinutes": { "type": "integer", "minimum": 1, "default": 60 }
+          }
+        },
+        "audit": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "store": { "type": "string", "enum": ["file", "database", "worm"], "default": "file" },
+            "path": { "type": "string" },
+            "retentionDays": { "type": "integer", "minimum": 1, "default": 365 }
+          }
+        },
+        "secrets": {
+          "type": "object",
+          "properties": {
+            "provider": { "type": "string", "enum": ["env", "vault", "keyvault", "awssm"], "default": "env" },
+            "vaultAddr": { "type": "string" },
+            "keyVaultUrl": { "type": "string" },
+            "awsRegion": { "type": "string" }
+          }
+        },
+        "licensing": {
+          "type": "object",
+          "properties": {
+            "provider": { "type": "string", "enum": ["local", "server"], "default": "local" },
+            "serverUrl": { "type": "string" },
+            "key": { "type": "string" },
+            "file": { "type": "string" }
+          }
+        },
+        "rbac": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "customRoles": { "type": "array", "items": { "type": "object" } }
+          }
+        },
+        "tenancy": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "defaultTenant": { "type": "string", "default": "default" }
+          }
+        },
+        "api": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "bind": { "type": "string", "default": "127.0.0.1" },
+            "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 8080 }
+          }
+        }
+      }
+    }
+  }
+}

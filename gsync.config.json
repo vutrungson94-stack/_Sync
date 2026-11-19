@@ -302,5 +302,34 @@
       ".gbuild-state.gbuildstate",
       "coverage.xml"
     ]
+  },
+  "enterprise": {
+    "enabled": false,
+    "auth": {
+      "provider": "none",
+      "tokenTtlMinutes": 60
+    },
+    "audit": {
+      "enabled": true,
+      "store": "file",
+      "retentionDays": 365
+    },
+    "secrets": {
+      "provider": "env"
+    },
+    "licensing": {
+      "provider": "local"
+    },
+    "rbac": {
+      "enabled": false
+    },
+    "tenancy": {
+      "enabled": false
+    },
+    "api": {
+      "enabled": false,
+      "bind": "127.0.0.1",
+      "port": 8080
+    }
   }
 }

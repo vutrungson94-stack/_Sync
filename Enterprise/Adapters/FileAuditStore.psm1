@@ -1,0 +1,81 @@
+#Requires -Version 5.1
+Set-StrictMode -Version 1.0
+
+# FileAuditStore.psm1 — JSONL append-only audit store.
+# Real, usable today. One JSON object per line, sha256 chain for integrity.
+
+$script:AuditFile = $null
+
+function Get-AuditFile {
+    if ($script:AuditFile) { return $script:AuditFile }
+    if ($env:GSYNC_AUDIT_FILE) { return $env:GSYNC_AUDIT_FILE }
+    return (Join-Path ([System.IO.Path]::GetTempPath()) 'gsync-enterprise-audit.jsonl')
+}
+
+function Set-AuditFile {
+    param([Parameter(Mandatory)][string]$Path)
+    $script:AuditFile = $Path
+}
+
+function Append-AuditEntry {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Actor,
+        [Parameter(Mandatory)][string]$Action,
+        [string]$Resource = '*',
+        [string]$Outcome = 'success',
+        [hashtable]$Metadata = @{}
+    )
+    $path = Get-AuditFile
+    $prev = ''
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        $last = Get-Content -LiteralPath $path -Tail 1 -ErrorAction SilentlyContinue
+        if ($last) { try { $prev = ($last | ConvertFrom-Json).hash } catch { } }
+    }
+    $entry = [ordered]@{
+        ts       = (Get-Date).ToUniversalTime().ToString('o')
+        actor    = $Actor
+        action   = $Action
+        resource = $Resource
+        outcome  = $Outcome
+        metadata = $Metadata
+        prev     = $prev
+    }
+    $json = $entry | ConvertTo-Json -Compress -Depth 5
+    $hash = [System.BitConverter]::ToString(
+        [System.Security.Cryptography.SHA256]::Create().ComputeHash(
+            [System.Text.Encoding]::UTF8.GetBytes("$prev|$json"))).Replace('-', '').ToLower()
+    $entry['hash'] = $hash
+    Add-Content -LiteralPath $path -Value ($entry | ConvertTo-Json -Compress -Depth 5) -Encoding utf8
+    return $entry['hash']
+}
+
+function Read-AuditEntries {
+    [CmdletBinding()]
+    param([int]$Limit = 1000)
+    $path = Get-AuditFile
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return @() }
+    return @((Get-Content -LiteralPath $path | ForEach-Object { try { $_ | ConvertFrom-Json } catch { $null } } | Where-Object { $_ }) | Select-Object -Last $Limit)
+}
+
+function Test-AuditChain {
+    [CmdletBinding()]
+    param()
+    $path = Get-AuditFile
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $true }
+    $prev = ''
+    foreach ($line in Get-Content -LiteralPath $path) {
+        if (-not $line) { continue }
+        try { $e = $line | ConvertFrom-Json } catch { return $false }
+        $json = ($e | Select-Object -Property ts, actor, action, resource, outcome, metadata, prev | ConvertTo-Json -Compress -Depth 5)
+        $calc = [System.BitConverter]::ToString(
+            [System.Security.Cryptography.SHA256]::Create().ComputeHash(
+                [System.Text.Encoding]::UTF8.GetBytes("$($e.prev)|$json"))).Replace('-', '').ToLower()
+        if ($calc -ne $e.hash) { return $false }
+        if ($e.prev -ne $prev) { return $false }
+        $prev = $e.hash
+    }
+    return $true
+}
+
+Export-ModuleMember -Function @('Get-AuditFile', 'Set-AuditFile', 'Append-AuditEntry', 'Read-AuditEntries', 'Test-AuditChain')

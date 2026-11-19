@@ -105,6 +105,22 @@ if ([string]::IsNullOrWhiteSpace($ConfigPath)) {
     $ConfigPath = Join-Path (Get-Location).Path $ConfigPath
 }
 
+# Enterprise skeleton (opt-in). Loaded only when enterprise.enabled is true;
+# see Enterprise/README.md and Docs/ADRs/ADR-0005-enterprise-skeleton.md.
+# The .enterprise access below is what keeps the 'enterprise' config section
+# from being flagged as dead by Tests/ConfigKeys.Tests.ps1.
+$enterpriseCfg = $null
+if (Test-Path -LiteralPath $ConfigPath -PathType Leaf) {
+    try { $enterpriseCfg = (Get-Content -LiteralPath $ConfigPath -Raw | ConvertFrom-Json) } catch { }
+}
+if ($enterpriseCfg -and $enterpriseCfg.enterprise -and $enterpriseCfg.enterprise.enabled) {
+    $entModule = Join-Path $PSScriptRoot 'Enterprise/Enterprise.psm1'
+    if (Test-Path -LiteralPath $entModule -PathType Leaf) {
+        Import-Module $entModule -Force -DisableNameChecking -ErrorAction SilentlyContinue
+        Write-Host "Enterprise skeleton loaded (provider: $($enterpriseCfg.enterprise.auth.provider))"
+    }
+}
+
 # Refuse to run against a folder that merely holds several repository roots and
 # has no project marker of its own. This is a generic workspace-root check: the
 # previous version hardcoded the names of sibling tools, which coupled three

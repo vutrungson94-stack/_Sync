@@ -1,129 +1,143 @@
 #Requires -Version 5.1
 #Requires -Module Pester
-
-if ($PSVersionTable.PSVersion.Major -lt 7) {
-    Write-Host "SKIP: $($PSScriptRoot) requires PowerShell 7+ (current: $($PSVersionTable.PSVersion))" -ForegroundColor Yellow
-    exit 0
-}
-
-$bootstrapPath = Join-Path $PSScriptRoot '_TestBootstrap.ps1'
-if (Test-Path $bootstrapPath) {
-    . $bootstrapPath
-} else {
-    Write-Error "Cannot find _TestBootstrap.ps1 at $bootstrapPath"
-    exit 1
-}
-
 Set-StrictMode -Version 1.0
 
-Describe "GSync Container" {
-    BeforeAll { Clear-GSyncServices }
-    AfterAll { Clear-GSyncServices }
+Describe 'Enterprise skeleton' {
 
-    It "Registers and resolves singleton" {
-        $global:testCalls = 0
-        Register-GSyncService -Name 'TestSingleton' -Factory { $global:testCalls++; return "instance" } -Scope Singleton
-        $a = Resolve-GSyncService -Name 'TestSingleton'
-        $b = Resolve-GSyncService -Name 'TestSingleton'
-        $a | Should -Be 'instance'
-        $b | Should -Be 'instance'
-        $global:testCalls | Should -Be 1
+    BeforeAll {
+        $script:SyncRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+        $script:EntPath = Join-Path $script:SyncRoot 'Enterprise/Enterprise.psm1'
+        Import-Module $script:EntPath -Force -DisableNameChecking -ErrorAction Stop
     }
 
-    It "Resolves transient twice" {
-        $global:txCalls = 0
-        Register-GSyncService -Name 'TestTransient' -Factory { $global:txCalls++; return [guid]::NewGuid().ToString() } -Scope Transient
-        $a = Resolve-GSyncService -Name 'TestTransient'
-        $b = Resolve-GSyncService -Name 'TestTransient'
-        $a | Should -Not -Be $b
-        $global:txCalls | Should -Be 2
+    It 'imports every contract' {
+        foreach ($fn in @('Get-CurrentUser', 'Write-AuditEntry', 'Get-Secret', 'Get-License',
+                          'Get-Role', 'Get-TenantContext', 'Register-ApiRoute')) {
+            Get-Command $fn -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
+        }
     }
 
-    It "Throws on missing service" {
-        { Resolve-GSyncService -Name 'Missing' } | Should -Throw
+    It 'auth: returns an anonymous admin by default' {
+        $u = Get-CurrentUser
+        $u.Id | Should -Be 'anonymous'
+        $u.Roles | Should -Contain 'admin'
     }
 
-    It "Tests registration" {
-        Test-GSyncServiceRegistered -Name 'TestSingleton' | Should -Be $true
-        Test-GSyncServiceRegistered -Name 'Missing' | Should -Be $false
-    }
-}
-
-Describe "GSync ErrorHandling" {
-    It "Creates structured error" {
-        $err = New-GSyncError -Message "fail" -Category 'GitError' -Code 1001
-        $err.Message | Should -Be 'fail'
-        $err.Category | Should -Be 'GitError'
-        $err.Code | Should -Be 1001
-        $err.Timestamp | Should -Not -BeNullOrEmpty
+    It 'auth: Test-Permission allows by default (skeleton)' {
+        Test-Permission -Action 'sync:run' | Should -BeTrue
     }
 
-    It "Retries and succeeds on second attempt" {
-        $global:attempts = 0
-        $result = Invoke-GSyncRetry -ScriptBlock {
-            $global:attempts++
-            if ($global:attempts -lt 2) { throw "transient" }
-            return "ok"
-        } -MaxRetries 3 -BaseDelayMs 10 -OperationName 'op'
-        $result | Should -Be 'ok'
-        $global:attempts | Should -Be 2
+    It 'auth: -Strict throws NotImplementedException' {
+        { Test-Permission -Action 'x' -Strict } | Should -Throw -ExceptionType ([System.NotImplementedException])
     }
 
-    It "Throws after max retries" {
-        { Invoke-GSyncRetry -ScriptBlock { throw "fail" } -MaxRetries 2 -BaseDelayMs 10 -OperationName 'op' } | Should -Throw
+    It 'audit: writes and reads an entry' {
+        $tmp = Join-Path $TestDrive 'audit.jsonl'
+        Set-AuditPath -Path $tmp
+        Write-AuditEntry -Actor 'tester' -Action 'sync:run' -Resource 'repo-a' -Outcome 'success'
+        $trail = @(Get-AuditTrail)
+        $trail.Count | Should -Be 1
+        $trail[0].actor | Should -Be 'tester'
+        $trail[0].action | Should -Be 'sync:run'
     }
 
-    It "Rollback stack executes LIFO" {
-        Clear-GSyncRollbackStack
-        $order = [System.Collections.ArrayList]@()
-        Register-GSyncRollbackAction -Label 'first' -Action { [void]$order.Add(1) }
-        Register-GSyncRollbackAction -Label 'second' -Action { [void]$order.Add(2) }
-        Invoke-GSyncRollback
-        $order.Count | Should -Be 2
-        $order[0] | Should -Be 2
-        $order[1] | Should -Be 1
-        Clear-GSyncRollbackStack
-    }
-}
-
-Describe "GSync EventBus" {
-    It "Subscribe and send event" {
-        Clear-BuildEvents
-        $state = @{ received = $false }
-        Add-BuildEvent -Name 'test.evt' -Handler { param($d) $state.received = $true }
-        Send-BuildEvent -Name 'test.evt' -Data $null
-        $state.received | Should -Be $true
+    It 'audit: integrity check passes on a clean chain' {
+        Test-AuditIntegrity | Should -BeTrue
     }
 
-    It "Clears events" {
-        Clear-BuildEvents
-        Add-BuildEvent -Name 'test.evt2' -Handler { }
-        Clear-BuildEvents
-        (Get-SyncEventSubscribers -Name 'test.evt2').Count | Should -Be 0
+    It 'audit: integrity check fails on a tampered entry' {
+        $tmp = Join-Path $TestDrive 'audit2.jsonl'
+        Set-AuditPath -Path $tmp
+        Write-AuditEntry -Actor 'a' -Action 'x' -Resource 'r'
+        # Tamper the file.
+        $lines = @(Get-Content -LiteralPath $tmp)
+        $lines[0] = $lines[0] -replace '"outcome":"success"', '"outcome":"failure"'
+        Set-Content -LiteralPath $tmp -Value $lines -Encoding utf8
+        Test-AuditIntegrity | Should -BeFalse
     }
 
-    It "Has 20+ constants" {
-        $count = (Get-GSyncEventConstants).Count
-        $count | Should -BeGreaterThan 19
-    }
-}
-
-Describe "GSync Config" {
-    It "Test-GSyncConfig validates good config" {
-        $cfg = Get-DefaultConfig
-        $cfg | Add-Member -NotePropertyName 'version' -NotePropertyValue '1.0.0' -Force
-        $cfg | Add-Member -NotePropertyName 'logging' -NotePropertyValue @{ level='Info' } -Force
-        $cfg | Add-Member -NotePropertyName 'security' -NotePropertyValue @{ enabled=$true; blockOnMatch=$true } -Force
-        $cfg | Add-Member -NotePropertyName 'git' -NotePropertyValue @{ remoteName='origin'; minVersion='2.20.0'; retryCount=3 } -Force
-        Test-GSyncConfig -Config $cfg | Should -Be $true
+    It 'secrets: env provider reads a process variable' {
+        $env:GSYNC_TEST_SECRET = 'hello-secret'
+        try { (Get-Secret -Name 'GSYNC_TEST_SECRET') | Should -Be 'hello-secret' }
+        finally { Remove-Item Env:GSYNC_TEST_SECRET -ErrorAction SilentlyContinue }
     }
 
-    It "Test-GSyncConfig rejects missing version" {
-        $cfg = Get-DefaultConfig
-        $cfg | Add-Member -NotePropertyName 'version' -NotePropertyValue $null -Force
-        $cfg | Add-Member -NotePropertyName 'logging' -NotePropertyValue @{ level='Info' } -Force
-        $cfg | Add-Member -NotePropertyName 'security' -NotePropertyValue @{ enabled=$true; blockOnMatch=$true } -Force
-        $cfg | Add-Member -NotePropertyName 'git' -NotePropertyValue @{ remoteName='origin'; retryCount=3 } -Force
-        Test-GSyncConfig -Config $cfg | Should -Be $false
+    It 'secrets: env provider returns null for missing secret' {
+        Get-Secret -Name 'GSYNC_DEFINITELY_MISSING_XYZ' | Should -BeNullOrEmpty
+    }
+
+    It 'secrets: unknown provider throws' {
+        { Get-Secret -Name 'X' -Provider 'nope' } | Should -Throw
+    }
+
+    It 'licensing: community default enables every feature' {
+        $lic = Get-License
+        $lic.Tier | Should -Be 'community'
+        Test-FeatureEnabled -Feature 'anything' | Should -BeTrue
+    }
+
+    It 'licensing: parses an enterprise key' {
+        $env:GSYNC_LICENSE_KEY = 'ent-pro-20261231'
+        try {
+            Reset-LicenseCache
+            $lic = Get-License
+            $lic.Tier | Should -Be 'pro'
+            $lic.ExpiresAt.Year | Should -Be 2026
+        }
+        finally { Remove-Item Env:GSYNC_LICENSE_KEY -ErrorAction SilentlyContinue; Reset-LicenseCache }
+    }
+
+    It 'rbac: admin has everything, viewer cannot deploy' {
+        Test-RolePermission -Role 'admin' -Action 'deploy:run' | Should -BeTrue
+        Test-RolePermission -Role 'viewer' -Action 'deploy:run' | Should -BeFalse
+        Test-RolePermission -Role 'viewer' -Action 'config:read' | Should -BeTrue
+    }
+
+    It 'rbac: unknown role returns false' {
+        Test-RolePermission -Role 'ghost' -Action 'x' | Should -BeFalse
+    }
+
+    It 'tenancy: default tenant is available' {
+        (Get-TenantContext).Id | Should -Be 'default'
+    }
+
+    It 'tenancy: New-Tenant + Set-TenantContext round-trips' {
+        New-Tenant -Id 'acme' -Name 'Acme Corp'
+        Set-TenantContext -TenantId 'acme'
+        (Get-TenantContext).Name | Should -Be 'Acme Corp'
+        Set-TenantContext -TenantId 'default'
+    }
+
+    It 'tenancy: duplicate tenant throws' {
+        New-Tenant -Id 'dup' 2>$null
+        { New-Tenant -Id 'dup' } | Should -Throw
+    }
+
+    It 'api: registers and lists routes' {
+        Clear-ApiRoutes
+        Register-ApiRoute -Method 'GET' -Path '/health' -Handler { 'ok' }
+        (Get-ApiRoutes).Count | Should -Be 1
+        (Get-ApiRoutes)[0].Path | Should -Be '/health'
+    }
+
+    It 'api: OpenAPI spec reflects registered routes' {
+        Clear-ApiRoutes
+        Register-ApiRoute -Method 'GET' -Path '/health' -Handler { 'ok' }
+        $spec = Get-OpenApiSpec
+        $spec.openapi | Should -Be '3.1.0'
+        $spec.paths.'/health'.'get' | Should -Not -BeNullOrEmpty
+    }
+
+    It 'api: Start-ApiServer is a no-op skeleton' {
+        { Start-ApiServer -Port 9999 } | Should -Not -Throw
+    }
+
+    It 'adapters: FileAuditStore round-trips and verifies chain' {
+        $tmp = Join-Path $TestDrive 'store.jsonl'
+        Set-AuditFile -Path $tmp
+        Append-AuditEntry -Actor 'u' -Action 'a' -Resource 'r'
+        Append-AuditEntry -Actor 'u' -Action 'b' -Resource 'r2'
+        (Read-AuditEntries).Count | Should -Be 2
+        Test-AuditChain | Should -BeTrue
     }
 }

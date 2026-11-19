@@ -2,164 +2,408 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "gsync.config.json",
   "type": "object",
-  "required": ["version", "git", "logging", "security"],
+  "required": [
+    "version",
+    "git",
+    "logging",
+    "security"
+  ],
   "properties": {
-    "version": {"type": "string"},
+    "version": {
+      "type": "string"
+    },
     "sync": {
       "type": "object",
       "properties": {
-        "defaultStrategy": {"type": "string", "enum": ["full","quick"]},
-        "enableParallelSync": {"type": "boolean"},
-        "maxParallelRepos": {"type": "integer", "minimum": 1, "maximum": 64}
+        "defaultStrategy": {
+          "type": "string",
+          "enum": [
+            "full",
+            "quick"
+          ]
+        },
+        "enableParallelSync": {
+          "type": "boolean"
+        },
+        "maxParallelRepos": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
       }
     },
     "multiRepo": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "repos": {"type": "array", "items": {"type": "string"}},
-        "mode": {"type": "string", "enum": ["git","pipeline"]},
-        "maxParallel": {"type": "integer", "minimum": 1, "maximum": 16},
-        "pullMode": {"type": "string", "enum": ["ff-only","rebase","fetch"]},
-        "timeoutSec": {"type": "integer", "minimum": 10, "maximum": 3600},
-        "retryCount": {"type": "integer", "minimum": 0, "maximum": 10},
-        "push": {"type": "boolean"},
-        "dryRun": {"type": "boolean"},
+        "enabled": {
+          "type": "boolean"
+        },
+        "repos": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "git",
+            "pipeline"
+          ]
+        },
+        "maxParallel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "pullMode": {
+          "type": "string",
+          "enum": [
+            "ff-only",
+            "rebase",
+            "fetch"
+          ]
+        },
+        "timeoutSec": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 3600
+        },
+        "retryCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "push": {
+          "type": "boolean"
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
         "repoOverrides": {
           "type": "object",
           "additionalProperties": {
             "type": "object",
             "properties": {
-              "mode": {"type": "string", "enum": ["git","pipeline"]},
-              "pullMode": {"type": "string", "enum": ["ff-only","rebase","fetch"]}
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "git",
+                  "pipeline"
+                ]
+              },
+              "pullMode": {
+                "type": "string",
+                "enum": [
+                  "ff-only",
+                  "rebase",
+                  "fetch"
+                ]
+              }
             }
           }
         },
-        "skipDirty": {"type": "boolean"},
-        "failFast": {"type": "boolean"}
+        "skipDirty": {
+          "type": "boolean"
+        },
+        "failFast": {
+          "type": "boolean"
+        }
       }
     },
     "git": {
       "type": "object",
-      "required": ["remoteName","minVersion","retryCount"],
+      "required": [
+        "remoteName",
+        "minVersion",
+        "retryCount"
+      ],
       "properties": {
-        "remoteName": {"type": "string"},
-        "defaultBranchFallback": {"type": "string"},
-        "minVersion": {"type": "string"},
-        "retryCount": {"type": "integer", "minimum": 1, "maximum": 20},
-        "stashWhenWorkingTreeDirty": {"type": "boolean"},
-        "pullConflictPolicy": {"type": "string", "enum": ["ask","abort","rebase","merge"]}
+        "remoteName": {
+          "type": "string"
+        },
+        "defaultBranchFallback": {
+          "type": "string"
+        },
+        "minVersion": {
+          "type": "string"
+        },
+        "retryCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "stashWhenWorkingTreeDirty": {
+          "type": "boolean"
+        },
+        "pullConflictPolicy": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "abort",
+            "rebase",
+            "merge"
+          ]
+        }
       }
     },
     "logging": {
       "type": "object",
       "properties": {
-        "level": {"type": "string", "enum": ["Verbose","Debug","Info","Warn","Error"]},
-        "enableFile": {"type": "boolean"},
-        "enableConsoleColor": {"type": "boolean"},
-        "enableJsonLog": {"type": "boolean"},
-        "maxLogFiles": {"type": "integer", "minimum": 1},
-        "maxLogSizeMB": {"type": "integer", "minimum": 1}
+        "level": {
+          "type": "string",
+          "enum": [
+            "Verbose",
+            "Debug",
+            "Info",
+            "Warn",
+            "Error"
+          ]
+        },
+        "enableFile": {
+          "type": "boolean"
+        },
+        "enableConsoleColor": {
+          "type": "boolean"
+        },
+        "enableJsonLog": {
+          "type": "boolean"
+        },
+        "maxLogFiles": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxLogSizeMB": {
+          "type": "integer",
+          "minimum": 1
+        }
       }
     },
     "security": {
       "type": "object",
-      "required": ["enabled","blockOnMatch"],
+      "required": [
+        "enabled",
+        "blockOnMatch"
+      ],
       "properties": {
-        "enabled": {"type": "boolean"},
-        "blockOnMatch": {"type": "boolean"},
-        "secretPatterns": {"type": "array", "items": {"type": "string"}},
-        "dangerousPatterns": {"type": "array", "items": {"type": "string"}},
-        "autoGitignore": {"type": "boolean"},
+        "enabled": {
+          "type": "boolean"
+        },
+        "blockOnMatch": {
+          "type": "boolean"
+        },
+        "secretPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "dangerousPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "autoGitignore": {
+          "type": "boolean"
+        },
         "redactPatterns": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["name","pattern","replacement"],
+            "required": [
+              "name",
+              "pattern",
+              "replacement"
+            ],
             "properties": {
-              "name": {"type": "string"},
-              "pattern": {"type": "string"},
-              "replacement": {"type": "string"}
+              "name": {
+                "type": "string"
+              },
+              "pattern": {
+                "type": "string"
+              },
+              "replacement": {
+                "type": "string"
+              }
             }
           }
         },
-        "encryptStateFiles": {"type": "boolean"}
+        "encryptStateFiles": {
+          "type": "boolean"
+        }
       }
     },
     "gitignore": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "rulesToAdd": {"type": "array", "items": {"type": "string"}},
-        "smartIgnore": {"type": "boolean"}
+        "enabled": {
+          "type": "boolean"
+        },
+        "rulesToAdd": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "smartIgnore": {
+          "type": "boolean"
+        }
       }
     },
     "lfs": {
       "type": "object",
       "properties": {
-        "patterns": {"type": "array", "items": {"type": "string"}}
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "artifactUnstage": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "patterns": {"type": "array", "items": {"type": "string"}},
-        "extraPatterns": {"type": "array", "items": {"type": "string"}}
+        "enabled": {
+          "type": "boolean"
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "extraPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "sensitive": {
       "type": "object",
       "properties": {
-        "allowedPatterns": {"type": "array", "items": {"type": "string"}}
+        "allowedPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "project": {
       "type": "object",
       "properties": {
-        "gitignorePatterns": {"type": "array", "items": {"type": "string"}}
+        "gitignorePatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "junkCleanup": {
       "type": "object",
-      "required": ["enabled","patterns","restrictToDirs","confirmBeforeDelete"],
+      "required": [
+        "enabled",
+        "patterns",
+        "restrictToDirs",
+        "confirmBeforeDelete"
+      ],
       "properties": {
-        "enabled": {"type": "boolean"},
-        "patterns": {"type": "array", "items": {"type": "string"}},
-        "restrictToDirs": {"type": "array", "items": {"type": "string"}},
-        "confirmBeforeDelete": {"type": "boolean"}
+        "enabled": {
+          "type": "boolean"
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "restrictToDirs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "confirmBeforeDelete": {
+          "type": "boolean"
+        }
       }
     },
     "largeFiles": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "thresholdMB": {"type": "number", "minimum": 1},
-        "excludeDirs": {"type": "array", "items": {"type": "string"}}
+        "enabled": {
+          "type": "boolean"
+        },
+        "thresholdMB": {
+          "type": "number",
+          "minimum": 1
+        },
+        "excludeDirs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "gsyncIgnore": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "patterns": {"type": "array", "items": {"type": "string"}},
-        "autoLoadFile": {"type": "boolean"}
+        "enabled": {
+          "type": "boolean"
+        },
+        "patterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "autoLoadFile": {
+          "type": "boolean"
+        }
       }
     },
     "autoCommit": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "smartStaging": {"type": "boolean"},
-        "autoCleanup": {"type": "boolean"},
-        "commitMessageTemplate": {"type": "string"},
-        "excludedExtensions": {"type": "array", "items": {"type": "string"}},
-        "excludedDirectories": {"type": "array", "items": {"type": "string"}},
+        "enabled": {
+          "type": "boolean"
+        },
+        "smartStaging": {
+          "type": "boolean"
+        },
+        "autoCleanup": {
+          "type": "boolean"
+        },
+        "commitMessageTemplate": {
+          "type": "string"
+        },
+        "excludedExtensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excludedDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "ai": {
           "type": "object",
           "properties": {
-            "enabled": {"type": "boolean"},
-            "locale": {"type": "string"}
+            "enabled": {
+              "type": "boolean"
+            },
+            "locale": {
+              "type": "string"
+            }
           }
         }
       }
@@ -167,68 +411,176 @@
     "webhook": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "url": {"type": "string"},
-        "onSuccess": {"type": "boolean"},
-        "onFailure": {"type": "boolean"}
+        "enabled": {
+          "type": "boolean"
+        },
+        "url": {
+          "type": "string"
+        },
+        "onSuccess": {
+          "type": "boolean"
+        },
+        "onFailure": {
+          "type": "boolean"
+        }
       }
     },
-    "gpg": {"type": "object", "properties": {"signCommits": {"type": "boolean"}}},
+    "gpg": {
+      "type": "object",
+      "properties": {
+        "signCommits": {
+          "type": "boolean"
+        }
+      }
+    },
     "secretScan": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "blockOnMatch": {"type": "boolean"},
-        "extraPatterns": {"type": "array", "items": {"type": "string"}}
+        "enabled": {
+          "type": "boolean"
+        },
+        "blockOnMatch": {
+          "type": "boolean"
+        },
+        "extraPatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "tenancy": {
       "type": "object",
       "properties": {
-        "tenantId": {"type": "string"},
-        "defaultTenant": {"type": "string"},
-        "isolation": {"type": "string", "enum": ["none","directory"]}
+        "tenantId": {
+          "type": "string"
+        },
+        "defaultTenant": {
+          "type": "string"
+        },
+        "isolation": {
+          "type": "string",
+          "enum": [
+            "none",
+            "directory"
+          ]
+        }
       }
     },
     "hooks": {
       "type": "object",
       "properties": {
-        "preCommit": {"type": "array", "items": {"type": "string"}},
-        "postCommit": {"type": "array", "items": {"type": "string"}},
-        "prePush": {"type": "array", "items": {"type": "string"}},
-        "postPush": {"type": "array", "items": {"type": "string"}}
+        "preCommit": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "postCommit": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "prePush": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "postPush": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "contentGate": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "runProjectGates": {"type": "boolean"},
-        "projectGates": {"type": "array", "items": {"type": "string"}},
-        "textExtensions": {"type": "array", "items": {"type": "string"}},
-        "maxFileMB": {"type": "integer", "minimum": 1, "maximum": 64}
+        "enabled": {
+          "type": "boolean"
+        },
+        "runProjectGates": {
+          "type": "boolean"
+        },
+        "projectGates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "textExtensions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "maxFileMB": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        }
       }
     },
     "alerting": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
+        "enabled": {
+          "type": "boolean"
+        },
         "channels": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["name","type","config"],
+            "required": [
+              "name",
+              "type",
+              "config"
+            ],
             "properties": {
-              "name": {"type": "string"},
-              "type": {"type": "string", "enum": ["webhook","slack","teams","email"]},
-              "config": {"type": "object"},
-              "severity": {"type": "string", "enum": ["Info","Warn","Error"]},
-              "enabled": {"type": "boolean"}
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "webhook",
+                  "slack",
+                  "teams",
+                  "email"
+                ]
+              },
+              "config": {
+                "type": "object"
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "Info",
+                  "Warn",
+                  "Error"
+                ]
+              },
+              "enabled": {
+                "type": "boolean"
+              }
             }
           }
         },
-        "minSeverity": {"type": "string", "enum": ["Info","Warn","Error"]},
-        "webhookUrl": {"type": "string"}
+        "minSeverity": {
+          "type": "string",
+          "enum": [
+            "Info",
+            "Warn",
+            "Error"
+          ]
+        },
+        "webhookUrl": {
+          "type": "string"
+        }
       }
     },
     "aiCommit": {
@@ -236,7 +588,11 @@
       "properties": {
         "provider": {
           "type": "string",
-          "enum": ["openai", "azure", "custom"],
+          "enum": [
+            "openai",
+            "azure",
+            "custom"
+          ],
           "description": "AI provider type. 'openai' uses OpenAI-compatible endpoint; 'azure' uses Azure OpenAI; 'custom' uses custom endpoint."
         },
         "endpoint": {
@@ -252,10 +608,19 @@
           "items": {
             "type": "object",
             "properties": {
-              "name": {"type": "string"},
-              "free": {"type": "boolean"},
-              "tier": {"type": "string"},
-              "priority": {"type": "integer", "minimum": 0}
+              "name": {
+                "type": "string"
+              },
+              "free": {
+                "type": "boolean"
+              },
+              "tier": {
+                "type": "string"
+              },
+              "priority": {
+                "type": "integer",
+                "minimum": 0
+              }
             }
           },
           "description": "List of available models from opencode API (dynamic fetch)."
@@ -269,21 +634,55 @@
     "deploy": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
+        "enabled": {
+          "type": "boolean"
+        },
         "targets": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["name","type","command"],
+            "required": [
+              "name",
+              "type",
+              "command"
+            ],
             "properties": {
-              "name": {"type": "string"},
-              "type": {"type": "string", "enum": ["script","http","ssh"]},
-              "command": {"type": "string"},
-              "workingDir": {"type": "string"},
-              "env": {"type": "object"},
-              "timeoutSec": {"type": "integer", "minimum": 1, "maximum": 3600},
-              "onFailure": {"type": "string", "enum": ["continue","abort","warn"]},
-              "description": {"type": "string"}
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "script",
+                  "http",
+                  "ssh"
+                ]
+              },
+              "command": {
+                "type": "string"
+              },
+              "workingDir": {
+                "type": "string"
+              },
+              "env": {
+                "type": "object"
+              },
+              "timeoutSec": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600
+              },
+              "onFailure": {
+                "type": "string",
+                "enum": [
+                  "continue",
+                  "abort",
+                  "warn"
+                ]
+              },
+              "description": {
+                "type": "string"
+              }
             }
           }
         }
@@ -292,36 +691,79 @@
     "metrics": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "prometheusPort": {"type": "integer", "minimum": 1, "maximum": 65535},
-        "enableOtel": {"type": "boolean"}
+        "enabled": {
+          "type": "boolean"
+        },
+        "prometheusPort": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 65535
+        },
+        "enableOtel": {
+          "type": "boolean"
+        }
       }
     },
     "telemetry": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "anonymousOnly": {"type": "boolean"},
-        "collectSyncTimes": {"type": "boolean"},
-        "collectErrorStats": {"type": "boolean"},
+        "enabled": {
+          "type": "boolean"
+        },
+        "anonymousOnly": {
+          "type": "boolean"
+        },
+        "collectSyncTimes": {
+          "type": "boolean"
+        },
+        "collectErrorStats": {
+          "type": "boolean"
+        },
         "prometheus": {
           "type": "object",
           "properties": {
-            "enabled": {"type": "boolean"},
-            "port": {"type": "integer", "minimum": 1, "maximum": 65535},
-            "bindAddress": {"type": "string"},
-            "altPorts": {"type": "array", "items": {"type": "integer"}},
-            "metricsPath": {"type": "string"}
+            "enabled": {
+              "type": "boolean"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "bindAddress": {
+              "type": "string"
+            },
+            "altPorts": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            },
+            "metricsPath": {
+              "type": "string"
+            }
           }
         },
         "otel": {
           "type": "object",
           "properties": {
-            "enabled": {"type": "boolean"},
-            "endpoint": {"type": "string"},
-            "metricsPath": {"type": "string"},
-            "tracesPath": {"type": "string"},
-            "jsonDepth": {"type": "integer", "minimum": 1, "maximum": 64}
+            "enabled": {
+              "type": "boolean"
+            },
+            "endpoint": {
+              "type": "string"
+            },
+            "metricsPath": {
+              "type": "string"
+            },
+            "tracesPath": {
+              "type": "string"
+            },
+            "jsonDepth": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64
+            }
           }
         }
       }
@@ -329,23 +771,54 @@
     "supplyChain": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "format": {"type": "string", "enum": ["cyclonedx"]},
-        "outputDir": {"type": "string"},
-        "sbomName": {"type": "string"},
+        "enabled": {
+          "type": "boolean"
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "cyclonedx"
+          ]
+        },
+        "outputDir": {
+          "type": "string"
+        },
+        "sbomName": {
+          "type": "string"
+        },
         "policy": {
           "type": "object",
           "properties": {
-            "enabled": {"type": "boolean"},
-            "allowList": {"type": "array", "items": {"type": "string"}},
-            "denyList": {"type": "array", "items": {"type": "string"}},
-            "enforcement": {"type": "string", "enum": ["block", "warn"]}
+            "enabled": {
+              "type": "boolean"
+            },
+            "allowList": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "denyList": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "enforcement": {
+              "type": "string",
+              "enum": [
+                "block",
+                "warn"
+              ]
+            }
           }
         },
         "provenance": {
           "type": "object",
           "properties": {
-            "enabled": {"type": "boolean"}
+            "enabled": {
+              "type": "boolean"
+            }
           }
         }
       }
@@ -353,9 +826,172 @@
     "plugins": {
       "type": "object",
       "properties": {
-        "enabled": {"type": "boolean"},
-        "enabledPlugins": {"type": "array", "items": {"type": "string"}},
-        "disabledPlugins": {"type": "array", "items": {"type": "string"}}
+        "enabled": {
+          "type": "boolean"
+        },
+        "enabledPlugins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "disabledPlugins": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "enterprise": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "auth": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "none",
+                "saml",
+                "oidc",
+                "ldap"
+              ],
+              "default": "none"
+            },
+            "ssoUrl": {
+              "type": "string"
+            },
+            "tokenTtlMinutes": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 60
+            }
+          }
+        },
+        "audit": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
+            "store": {
+              "type": "string",
+              "enum": [
+                "file",
+                "database",
+                "worm"
+              ],
+              "default": "file"
+            },
+            "path": {
+              "type": "string"
+            },
+            "retentionDays": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 365
+            }
+          }
+        },
+        "secrets": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "env",
+                "vault",
+                "keyvault",
+                "awssm"
+              ],
+              "default": "env"
+            },
+            "vaultAddr": {
+              "type": "string"
+            },
+            "keyVaultUrl": {
+              "type": "string"
+            },
+            "awsRegion": {
+              "type": "string"
+            }
+          }
+        },
+        "licensing": {
+          "type": "object",
+          "properties": {
+            "provider": {
+              "type": "string",
+              "enum": [
+                "local",
+                "server"
+              ],
+              "default": "local"
+            },
+            "serverUrl": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "file": {
+              "type": "string"
+            }
+          }
+        },
+        "rbac": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "customRoles": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "tenancy": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "defaultTenant": {
+              "type": "string",
+              "default": "default"
+            }
+          }
+        },
+        "api": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "bind": {
+              "type": "string",
+              "default": "127.0.0.1"
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "default": 8080
+            }
+          }
+        }
       }
     }
   }

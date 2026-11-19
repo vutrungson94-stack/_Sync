@@ -1,0 +1,25 @@
+openapi: 3.1.0
+info:
+  title: gsync enterprise API (skeleton)
+  version: 0.1.0
+  description: >
+    Skeleton only. No routes are wired yet; Register-ApiRoute in
+    Enterprise/Contracts/ApiContract.psm1 is the contract. Real endpoints
+    land when the HTTP listener is implemented.
+paths: {}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    AuditEntry:
+      type: object
+      properties:
+        ts: { type: string, format: date-time }
+        actor: { type: string }
+        action: { type: string }
+        resource: { type: string }
+        outcome: { type: string, enum: [success, failure, denied] }
+        hash: { type: string }
