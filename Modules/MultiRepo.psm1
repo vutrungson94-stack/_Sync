@@ -414,6 +414,25 @@ function Start-MultiRepoSync {
     $skipped = @($results | Where-Object { $_.Status -eq 'skipped' })
     $ok = @($results | Where-Object { $_.Status -eq 'ok' })
 
+    # Metrics are recorded HERE, not in the worker: a Start-Job runspace has its
+    # own Metrics registry, so observations made there die with the job.
+    if (Get-Command New-SyncMetricHistogram -ErrorAction SilentlyContinue) {
+        New-SyncMetricHistogram -Name 'gsync_multirepo_repo_duration_seconds' -Help 'Wall-clock seconds spent on one repository during a multi-repo sync'
+        foreach ($name in @('gsync_multirepo_ok_total', 'gsync_multirepo_skipped_total', 'gsync_multirepo_error_total')) {
+            New-SyncMetricCounter -Name $name -Help "Multi-repo repositories by verdict ($name)"
+        }
+        foreach ($r in $results) {
+            if ($null -ne $r.DurationSec) {
+                # Parentheses are required: in argument mode `[double]$x` is
+                # parsed as the literal string, not a cast.
+                Add-MetricObservation -Name 'gsync_multirepo_repo_duration_seconds' -Value ([double]$r.DurationSec)
+            }
+        }
+        Add-SyncMetric -Name 'gsync_multirepo_ok_total' -Value $ok.Count
+        Add-SyncMetric -Name 'gsync_multirepo_skipped_total' -Value $skipped.Count
+        Add-SyncMetric -Name 'gsync_multirepo_error_total' -Value $errors.Count
+    }
+
     $verdictLevel = if ($errors.Count) { 'Error' } else { 'Info' }
     Write-MultiRepoLog ("Multi-repo: {0} ok | {1} skipped | {2} error | {3} not processed" -f `
             $ok.Count, $skipped.Count, $errors.Count, ($repos.Count - $results.Count)) -Level $verdictLevel
