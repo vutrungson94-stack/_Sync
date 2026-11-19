@@ -75,4 +75,17 @@ Describe 'Live path plugin execution' {
             Test-Path -LiteralPath (Join-Path $pluginRoot "$expected.psm1") | Should -BeTrue
         }
     }
+
+    It 'wires the deploy-targets step the sync flow calls' {
+        # gsync.module.psm1 calls Invoke-SyncDeployTargets unconditionally after
+        # a successful sync; if the module is not in the import registry that
+        # call is a runtime CommandNotFoundException.
+        Get-Command Invoke-SyncDeployTargets -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
+        { Invoke-SyncDeployTargets -Config @{} } | Should -Not -Throw
+    }
+
+    It 'wires the multi-repo entry point' {
+        Get-Command Start-MultiRepoSync -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
+        Get-Command Get-SyncRepoList -ErrorAction SilentlyContinue | Should -Not -BeNullOrEmpty
+    }
 }

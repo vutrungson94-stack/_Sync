@@ -16,10 +16,12 @@ if (Test-Path $bootStrapPath) { . $bootStrapPath }
 Set-StrictMode -Version 1.0
 
 Describe 'Invoke-SyncDeployTargets' {
-    # Module under test
-    $modPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'Modules/DeployTargets.psm1'
-
     BeforeAll {
+        # Resolved inside BeforeAll on purpose: a variable assigned in the
+        # Describe scope is not reliably visible to BeforeAll under
+        # Set-StrictMode, and the suite reported "variable '$modPath' cannot
+        # be retrieved" before this move.
+        $modPath = Join-Path (Split-Path $PSScriptRoot -Parent) 'Modules/DeployTargets.psm1'
         if (Test-Path $modPath) {
             Import-Module $modPath -Force -DisableNameChecking -ErrorAction Stop
         } else {

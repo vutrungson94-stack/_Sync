@@ -79,6 +79,8 @@ function Invoke-AiCommitProvider {
             if (-not [string]::IsNullOrWhiteSpace($text)) { return $text.Trim() }
         }
     } catch { }
+    return $null
+}
 
 # 3. OpenAI-compatible provider (any endpoint; model via GSYNC_AI_PROVIDER)
 function Invoke-AiCommitProviderOpenAi {
@@ -93,8 +95,10 @@ function Invoke-AiCommitProviderOpenAi {
     $user = "Locale: $Locale`nChanged files:`n$fileList`nGenerate a concise conventional commit message."
     $customProvider = $env:GSYNC_AI_PROVIDER
     if ($customProvider -and ($customProvider -match 'openai|custom|azure')) {
-        $endpoint = $env:GSYNC_AI_ENDPOINT -or 'https://opencode.ai/api/v1/chat/completions'
-        $model = $env:GSYNC_AI_MODEL -or 'big pickle'
+        $endpoint = $env:GSYNC_AI_ENDPOINT
+        if (-not $endpoint) { $endpoint = 'https://opencode.ai/api/v1/chat/completions' }
+        $model = $env:GSYNC_AI_MODEL
+        if (-not $model) { $model = 'big pickle' }
         if ($endpoint -and $model) {
             try {
                 $body = @{
@@ -222,7 +226,7 @@ function Get-AiCommitAvailableModels {
                 }
             }
         } catch {
-            Write-Log "Get-AiCommitAvailableModels: fallback to static list" -Level Debug
+            Write-Log (Get-LocaleMessage -Key 'gsync.msg.aiCommit.staticFallback') -Level Debug
             $models = @(
                 [ordered]@{
                     name = 'big pickle'
@@ -280,7 +284,7 @@ function New-AiCommitSummary {
                 $modelList += @($apiModels.name)
             }
         } catch {
-            Write-Log "Failed to fetch model list: $_" -Level Debug
+            Write-Log (Get-LocaleMessage -Key 'gsync.msg.aiCommit.fetchFailed' -MessageArgs @($_)) -Level Debug
         }
     }
     if ([string]::IsNullOrWhiteSpace($modelList)) {
@@ -295,8 +299,8 @@ function New-AiCommitSummary {
         } catch {
             $errorCode = $_.Exception.Response.StatusCode.value__
             if ($errorCode -in @(429, 403)) {
-                Write-Log "Model '$model' hit limit (HTTP $errorCode), trying next..." -Level Warn
-                $aiErrors += "$model:$errorCode"
+                Write-Log (Get-LocaleMessage -Key 'gsync.msg.aiCommit.modelLimit' -MessageArgs @($model, $errorCode)) -Level Warn
+                $aiErrors += "${model}:$errorCode"
                 continue
             }
         }
@@ -310,7 +314,7 @@ function New-AiCommitSummary {
     
     # Log which models were attempted
     if ($aiErrors.Count -gt 0 -and $aiText) {
-        Write-Log "AI text generated after trying: $($aiErrors -join ', ')" -Level Debug
+        Write-Log (Get-LocaleMessage -Key 'gsync.msg.aiCommit.generatedAfter' -MessageArgs @($aiErrors -join ', ')) -Level Debug
     }
 
     $result = $null

@@ -58,6 +58,8 @@ $script:GSyncModules = @(
     'Locale.psm1'
     'SmartGitignore.psm1'
     'YamlSanity.psm1'
+    'DeployTargets.psm1'
+    'MultiRepo.psm1'
 )
 
 foreach ($coreMod in $script:GSyncCoreModules) {
@@ -780,9 +782,9 @@ function Start-GSync {
     }
     # Deploy targets: run configured post-sync targets (best-effort, errors do not fail sync)
     if (Invoke-SyncDeployTargets -Config $cfg) {
-        Write-SubLog "Deploy targets completed" -Level Info
+        Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.completed') -Level Info
     } else {
-        Write-SubLog "Deploy targets step skipped or completed with warnings" -Level Warn
+        Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.warning') -Level Warn
     }
     Write-StepTitle (Get-LocaleMessage -Key 'gsync.step.completedSeconds' -MessageArgs @($duration.TotalSeconds.ToString('F1'))) (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     Send-GSyncNotification -Config $cfg -Status "success" -Message "Sync completed"

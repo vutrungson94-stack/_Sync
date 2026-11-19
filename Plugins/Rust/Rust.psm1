@@ -10,4 +10,4 @@ $script:BuildCommand = 'cargo build'
 $script:TestCommand = 'cargo test'
 $script:LintCommand = 'cargo clippy'
 $script:ManifestIsJson = $false
-. (Join-Path $PSScriptRoot 'LanguagePlugin.Base.ps1')
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'LanguagePlugin.Base.ps1')

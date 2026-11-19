@@ -17,19 +17,29 @@ param(
     [Parameter(Mandatory)][hashtable]$Config
 )
 
-if (-not $Config.deploy -or -not $Config.deploy.enabled) { return $true }
+if (-not $Config.deploy -or -not $Config.deploy.enabled) {
+    if (Get-Command Write-Log -ErrorAction SilentlyContinue) {
+        Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.skipped') -Level Debug
+    }
+    return $true
+}
 $targets = $Config.deploy.targets
 if (-not $targets -or $targets.Count -eq 0) { return $true }
 
-Write-Log "Running $($targets.Count) deploy target(s)" -Level Info
+Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.running' -MessageArgs @($targets.Count)) -Level Info
 
 foreach ($target in $targets) {
-    $targetName = $target.name -or 'unnamed'
-    $targetType = ($target.type -lower)
+    # `-or` returns a Boolean: the previous form produced $true here, which is
+    # why every deploy log line read "Deploy target 'True'".
+    $targetName = $target.name
+    if (-not $targetName) { $targetName = 'unnamed' }
+    $targetType = ([string]$target.type).ToLower()
     $command = $target.command
     $workingDir = $target.workingDir
-    $timeoutSec = $target.timeoutSec -as [int] -or 300
-    $onFailure = $target.onFailure -or 'continue'
+    $timeoutSec = $target.timeoutSec -as [int]
+    if (-not $timeoutSec) { $timeoutSec = 300 }
+    $onFailure = $target.onFailure
+    if (-not $onFailure) { $onFailure = 'continue' }
 
     if ($workingDir -and -not [System.IO.Path]::IsPathRooted($workingDir)) {
         $workingDir = Join-Path (Get-Location).Path $workingDir
@@ -46,36 +56,37 @@ foreach ($target in $targets) {
                 $uri = $command
                 if (Get-Command Invoke-RestMethod -ErrorAction SilentlyContinue) {
                     $response = Invoke-RestMethod -Uri $uri -Method Post -Body '' -ContentType 'application/json' -TimeoutSec $timeoutSec
-                    $exitCode = $response.StatusCode.value__ -or 0
+                    $exitCode = $response.StatusCode.value__
+                    if ($null -eq $exitCode) { $exitCode = 0 }
                     $output = $response.Content -join "`n"
                 } else {
-                    Write-Log "HTTP deploy target '$targetName': Invoke-RestMethod not available" -Level Warn
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.httpUnavailable' -MessageArgs @($targetName)) -Level Warn
                     $exitCode = 0; $output = ''
                 }
             }
             "ssh" {
-                Write-Log "SSH deploy target '$targetName': not yet implemented" -Level Warn
+                Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.sshPending' -MessageArgs @($targetName)) -Level Warn
                 $exitCode = 0; $output = 'SSH target skipped'
             }
             default {
-                Write-Log "Deploy target '$targetName': unknown type '$targetType'" -Level Warn
+                Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.unknownType' -MessageArgs @($targetName, $targetType)) -Level Warn
                 $exitCode = 0; $output = 'Unknown target type'
             }
         }
-        Write-SubLog "Deploy target '$targetName' completed with exit code $exitCode" -Level Debug
+        Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.targetCompleted' -MessageArgs @($targetName, $exitCode)) -Level Debug
     } catch {
         $exitCode = -1; $output = $_.Exception.Message
-        Write-Log "Deploy target '$targetName' threw exception: $($_.Exception.Message)" -Level Error
+        Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.threw' -MessageArgs @($targetName, $_.Exception.Message)) -Level Error
     }
 
     if ($exitCode -ne 0 -and $exitCode -ne '') {
-        Write-SubLog "Deploy target '$targetName' FAILED (exit code: $exitCode)" -Level Warn
-        if ($onFailure -eq 'abort') { Write-SubLog "Target '$targetName' set onFailure=abort, skipping remaining" -Level Warn }
+        Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.failed' -MessageArgs @($targetName, $exitCode)) -Level Warn
+        if ($onFailure -eq 'abort') { Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.abort' -MessageArgs @($targetName)) -Level Warn }
     } else {
-        Write-SubLog "Deploy target '$targetName' succeeded" -Level Info
+        Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.succeeded' -MessageArgs @($targetName)) -Level Info
     }
 }
-Write-Log "Finished running all deploy targets" -Level Info
+Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.finished') -Level Info
 return $true
 }
 

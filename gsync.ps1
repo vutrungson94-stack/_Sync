@@ -25,6 +25,7 @@ param(
     [switch]$Yes,
     [switch]$No,
     [switch]$DryRun,
+    [switch]$MultiRepo,
     [string]$ConfigPath = 'gsync.config.json',
     [string]$RepoUrl    = '',
     [string]$RemoteName = '',
@@ -122,6 +123,32 @@ function Test-GSyncWorkspaceRoot {
 }
 $targetDir = (Get-Location).Path
 if (-not ($Help -or $SelfTest) -and (Test-GSyncWorkspaceRoot -Path $targetDir)) {
+    # A workspace root holds independent repositories. A byte-level sync cannot
+    # see their boundaries, so this is where multi-repo takes over: it drives
+    # git per repository and reports one verdict per repo.
+    $cfgForMulti = $ConfigPath
+    if (-not (Test-Path -LiteralPath $cfgForMulti -PathType Leaf)) {
+        $cfgForMulti = Join-Path $PSScriptRoot 'gsync.config.json'
+    }
+    $mrCfg = $null
+    if (Test-Path -LiteralPath $cfgForMulti -PathType Leaf) {
+        try { $mrCfg = (Get-Content -LiteralPath $cfgForMulti -Raw | ConvertFrom-Json).multiRepo } catch { }
+    }
+    if ($MultiRepo.IsPresent -or ($mrCfg -and $mrCfg.enabled -eq $true)) {
+        $null = Import-Module (Join-Path $PSScriptRoot 'Modules/MultiRepo.psm1') -Force -Global -DisableNameChecking -ErrorAction SilentlyContinue
+        if (-not (Get-Command Start-MultiRepoSync -ErrorAction SilentlyContinue)) {
+            Write-Host (Get-LocaleMessage -Key 'gsync.msg.multiRepo.loadFailed') -ForegroundColor Red
+            exit 1
+        }
+        $mr = @(Start-MultiRepoSync -RootRepoPath $targetDir -ConfigPath $cfgForMulti)
+        $bad = @($mr | Where-Object { $_.Status -eq 'error' })
+        if ($bad.Count -gt 0) {
+            Write-Host (Get-LocaleMessage -Key 'gsync.msg.multiRepo.failed' -MessageArgs @($bad.Count, $mr.Count)) -ForegroundColor Red
+            exit 1
+        }
+        Write-Host (Get-LocaleMessage -Key 'gsync.msg.multiRepo.done' -MessageArgs @($mr.Count)) -ForegroundColor Green
+        exit 0
+    }
     Write-Host (Get-LocaleMessage -Key 'gsync.msg.cli.workspaceRoot') -ForegroundColor Red
     exit 1
 }
@@ -171,12 +198,32 @@ try {
 }
 
 if ($SelfTest.IsPresent) {
+    # The SelfTest path returns before Start-GSync selects a locale, so the
+    # catalogs were never loaded and every gate message degraded to its key.
+    try {
+        Import-LocaleResource -Locale 'en' | Out-Null
+        Set-CurrentLocale -Locale 'en'
+    } catch { }
     $fail = 0
-    $files = @(Get-ChildItem -LiteralPath $PSScriptRoot -Recurse -File -Force | Where-Object { $_.Extension -in @('.ps1', '.psm1', '.psd1') })
+    # Shipped sources only - the SAME exclusion the CI parse gate uses
+    # (gsync.yml: 'Parse every shipped script'). A snapshot or build tree is
+    # data, not code; scanning it made the local gate red for files CI never
+    # looks at, which is a contradiction between two gates, not a defect.
+    $parseExclude = '\\.git\\|\\.gbuild\\|\\.sync_snapshots|build-reports\\|logs\\|TestResults\\|\\.tools\\|\\obj\\|\\bin\\'
+    $files = @(Get-ChildItem -LiteralPath $PSScriptRoot -Recurse -File -Force |
+        Where-Object { $_.Extension -in @('.ps1', '.psm1', '.psd1') } |
+        Where-Object { $_.FullName -notmatch $parseExclude })
     foreach ($f in $files) {
         $tk = $null; $er = $null
-        try { $null = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tk, [ref]$er) } catch { $fail++; Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.parseError' -MessageArgs @($f.Name)); continue }
-        if ($er -and $er.Count -gt 0) { $fail++; Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.parseError' -MessageArgs @($f.Name)) }
+        try { $null = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tk, [ref]$er) } catch { $fail++; Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.parseError' -MessageArgs @($f.FullName)); continue }
+        if ($er -and $er.Count -gt 0) {
+            $fail++
+            # The locale catalog is not loaded in the SelfTest path, so
+            # Get-LocaleMessage echoes the key. Name the file anyway: a parse
+            # failure without a file name is not actionable.
+            Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.parseError' -MessageArgs @($f.FullName))
+            Write-Host ("  {0}:{1} {2}" -f $f.FullName, $er[0].Extent.StartLineNumber, $er[0].Message)
+        }
     }
     if ($fail -gt 0) { Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.parseFailed' -MessageArgs @($fail)); exit 1 }
     Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.parseOk' -MessageArgs @($($files.Count)))
@@ -208,7 +255,13 @@ if ($SelfTest.IsPresent) {
             $cmp = Compare-SyncProcessTrend -Metrics $pm -ToolRoot $PSScriptRoot
             if (-not $cmp.HasFloor) { throw (Get-LocaleMessage -Key 'gsync.msg.selftest.noAdoptionFloor') }
             if (@($cmp.Regressions).Count -gt 0) {
-                foreach ($r in @($cmp.Regressions)) { Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsClassFailed' -MessageArgs @($($r.Class))) -ForegroundColor Red }
+                foreach ($r in @($cmp.Regressions)) {
+                    Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsClassFailed' -MessageArgs @($($r.Class))) -ForegroundColor Red
+                    $cls = @($pm.Classes) | Where-Object { $_.Class -eq $r.Class } | Select-Object -First 1
+                    if ($cls -and $cls.Offenders) {
+                        foreach ($o in @($cls.Offenders)) { Write-Host ("    {0}" -f $o) }
+                    }
+                }
                 exit 1
             }
             Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsOk' -MessageArgs @($($pm.ClassesAtParity), $($pm.ClassCount), $($pm.MeanAdoption), $($pm.TotalRemaining)))
@@ -221,7 +274,13 @@ if ($SelfTest.IsPresent) {
             } catch {
                 Write-Host ("process-trend: history append failed (non-fatal): {0}" -f $_.Exception.Message)
             }
-        } catch { Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsFailedEx' -MessageArgs @($($_.Exception.Message))) -ForegroundColor Red; exit 1 }
+        } catch {
+            Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsFailedEx' -MessageArgs @($($_.Exception.Message))) -ForegroundColor Red
+            Write-Host ("  {0}" -f $_.Exception.Message)
+            Write-Host ("  {0}" -f $_.InvocationInfo.PositionMessage)
+            if ($pm) { Write-Host ("  unmeasured: {0}" -f (@($pm.UnmeasuredClasses) -join ', ')) }
+            exit 1
+        }
     }
     # Security gate (secret scan + sensitive files + dependency audit).
     $secFile = Join-Path (Join-Path $PSScriptRoot 'Modules') 'Security.psm1'

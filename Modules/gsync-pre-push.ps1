@@ -58,13 +58,15 @@ Send-HookNotification -Status "success" -Message "Push prepared"
 
 # 4. Content gate: a file that cannot parse must not leave this machine.
 #
-#    Two failure classes reach GitHub as a red run and produce nothing here,
-#    because a byte-level sync cannot see either (see YamlSanity.psm1):
+#    Three failure classes reach GitHub as a red run and produce nothing here,
+#    because a byte-level sync cannot see any of them (see YamlSanity.psm1):
 #     - a UTF-16 writer touching a UTF-8 text file - PowerShell's `>>`,
 #       Out-File and Add-Content default to UTF-16 when no -Encoding is
 #       given, and the damage is truly invisible until GitHub fails;
 #     - a YAML file that cannot start a run - duplicate keys inside one
-#       mapping, or tab indentation.
+#       mapping, or tab indentation;
+#     - a PowerShell file that does not parse (unbalanced brace, unterminated
+#       string). The parser is the only honest judge, so it runs here too.
 #
 #    Files examined: everything this push would publish - the diff from the
 #    remote-tracking ref to HEAD plus anything still staged or modified (the
@@ -159,6 +161,27 @@ if ($gateEnabled) {
                     }
                 } finally { Pop-Location }
             }
+        }
+    }
+
+    # PowerShell parse gate: a .ps1/.psm1/.psd1 that cannot parse must not
+    # leave this machine. The byte/decoding scan above cannot see an unbalanced
+    # brace - CI's "Parse every shipped script" job was the only thing catching
+    # it, which is exactly the local gap this loop closes.
+    foreach ($rel in $candidates) {
+        if (-not $rel) { continue }
+        $fullPath = Join-Path $repoRootForGate $rel
+        if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) { continue }
+        if ([System.IO.Path]::GetExtension($fullPath).ToLowerInvariant() -notin @('.ps1', '.psm1', '.psd1')) { continue }
+        $tokens = $null
+        $parseErrors = $null
+        try { $null = [System.Management.Automation.Language.Parser]::ParseFile($fullPath, [ref]$tokens, [ref]$parseErrors) } catch { }
+        foreach ($pe in @($parseErrors)) {
+            if (-not $pe) { continue }
+            $fatalIssues.Add([PSCustomObject]@{
+                File = $fullPath; Severity = 'Error'; Line = $pe.Extent.StartLineNumber
+                Code = 'parse-error'; Message = $pe.Message
+            })
         }
     }
 

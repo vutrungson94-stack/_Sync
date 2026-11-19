@@ -10,4 +10,4 @@ $script:BuildCommand = 'gradle build'
 $script:TestCommand = 'gradle test'
 $script:LintCommand = 'gradle lint'
 $script:ManifestIsJson = $false
-. (Join-Path $PSScriptRoot 'LanguagePlugin.Base.ps1')
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'LanguagePlugin.Base.ps1')

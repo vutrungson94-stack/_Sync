@@ -38,13 +38,17 @@ function Send-SyncNotification {
         default    { $Status }
     }
 
-    # Severity threshold from config
+    # Severity threshold from config. Rank: Info < Warn < Error < Critical.
+    # 'success'/'rollback' are STATUSES, not severities: they have no rank and
+    # are governed by their own on* gate, never by this threshold. The earlier
+    # comparison was inverted, so the default 'Info' threshold dropped exactly
+    # the error/warn notifications it was supposed to send.
     $cfg = $Config.alerting
     $minSeverity = if ($cfg -and $cfg.minSeverity) { $cfg.minSeverity } else { 'Info' }
-    # Simple severity order: Info < Warn < Error
-    $severityOrder = @{'Info'=1;'Warn'=2;'Error'=3}
-    if ($severityOrder[$minSeverity] -lt $severityOrder[$norm]) {
-        # Below threshold, skip
+    $severityOrder = @{ 'Info' = 1; 'Warn' = 2; 'Error' = 3; 'Critical' = 4 }
+    $statusRank    = $severityOrder[$norm]
+    $thresholdRank = $severityOrder[$minSeverity]
+    if ($null -ne $statusRank -and $null -ne $thresholdRank -and $statusRank -lt $thresholdRank) {
         return
     }
 
@@ -60,12 +64,16 @@ function Send-SyncNotification {
     if ($cfg -and $cfg.channels) {
         foreach ($channel in $cfg.channels) {
             if (-not $channel.enabled) { continue }
-            $type = $channel.type -lower
+            $type = ([string]$channel.type).ToLower()
             $chConfig = $channel.config
 
             switch ($type) {
                 "webhook" {
-                    $url = $chConfig.url -or ($cfg.webhookUrl)
+                    # NOTE: `-or` returns a BOOLEAN in PowerShell, so
+                    # `$a -or $b` assigned the literal $true as the URL and the
+                    # POST went to "True". Resolve the fallback explicitly.
+                    $url = $chConfig.url
+                    if (-not $url) { $url = $cfg.webhookUrl }
                     if ($url) {
                         $headers = @{ 'Content-Type' = 'application/json' }
                         if ($chConfig.token) { $headers['Authorization'] = "Bearer $($chConfig.token)" }
@@ -75,7 +83,8 @@ function Send-SyncNotification {
                 }
                 "slack" {
                     # Slack incoming webhook
-                    $url = $chConfig.webhookUrl -or $cfg.webhookUrl
+                    $url = $chConfig.webhookUrl
+                    if (-not $url) { $url = $cfg.webhookUrl }
                     if ($url) {
                         $slackBody = @{
                             text = "$($norm): $Message"
@@ -94,7 +103,8 @@ function Send-SyncNotification {
                 }
                 "teams" {
                     # Teams webhook
-                    $url = $chConfig.webhookUrl -or $cfg.webhookUrl
+                    $url = $chConfig.webhookUrl
+                    if (-not $url) { $url = $cfg.webhookUrl }
                     if ($url) {
                         $teamsBody = @{
                             "@type" = "MessageCard"
@@ -108,7 +118,7 @@ function Send-SyncNotification {
                             }
                             sections = @(@{
                                 activityTitle = "$($norm): $Message"
-                                activitySubtitle = $repo
+                                activitySubtitle = $payload.repo
                                 facts = @(@{
                                     title = "Status"
                                     value = $norm
@@ -120,28 +130,19 @@ function Send-SyncNotification {
                 }
                 "email" {
                     # Email - best-effort, just log (actual email sending would require SMTP setup)
-                    $recipient = $chConfig.recipient -or $cfg.emailRecipient
+                    $recipient = $chConfig.recipient
+                    if (-not $recipient) { $recipient = $cfg.emailRecipient }
                     if ($recipient) {
-                        Write-Log "Alert email to '$recipient' for $norm: $Message" -Level Info
+                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.alerting.email' -MessageArgs @($recipient, $norm, $Message)) -Level Info
                     }
                 }
             }
         }
     }
 
-    # 2. Legacy fallback: single webhookUrl (backward compatibility)
-    if ($cfg -and $cfg.webhookUrl -and -not ($cfg.channels)) {
-        $headers = @{ 'Content-Type' = 'application/json' }
-        if ($cfg.token) { $headers['Authorization'] = "Bearer $($cfg.token)" }
-        $body = ($payload | ConvertTo-Json -Compress -Depth 3)
-        Invoke-SyncHttpPost -Uri $cfg.webhookUrl -Body $body -Headers $headers -OkLog "Notification sent via legacy webhook ($norm)"
-    } elseif ($Config.webhook -and $Config.webhook.enabled -and $Config.webhook.url) {
-        # Even older legacy fallback
-        $headers = @{ 'Content-Type' = 'application/json' }
-        $body = ($payload | ConvertTo-Json -Compress -Depth 3)
-        Invoke-SyncHttpPost -Uri $Config.webhook.url -Body $body -Headers $headers -OkLog "Notification sent via legacy webhook config ($Status)"
-    }
-}
+    # 2. Legacy single-webhook fallbacks are handled below, once, with their
+    #    on* gates. Keeping a second copy here sent every notification twice
+    #    and ignored onError/onSuccess/onRollback.
 
     $alerting = $Config.alerting
     if ($alerting -and $alerting.webhookUrl) {

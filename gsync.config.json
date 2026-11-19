@@ -4,6 +4,14 @@
     "enableParallelSync": true,
     "maxParallelRepos": 4
   },
+  "multiRepo": {
+    "enabled": true,
+    "repos": [],
+    "maxParallel": 4,
+    "pullMode": "ff-only",
+    "skipDirty": true,
+    "failFast": false
+  },
   "git": {
     "remoteName": "origin",
     "defaultBranchFallback": "main",

@@ -10,4 +10,4 @@ $script:BuildCommand = 'bundle exec rake build'
 $script:TestCommand = 'bundle exec rake test'
 $script:LintCommand = 'bundle exec rubocop'
 $script:ManifestIsJson = $false
-. (Join-Path $PSScriptRoot 'LanguagePlugin.Base.ps1')
+. (Join-Path (Split-Path $PSScriptRoot -Parent) 'LanguagePlugin.Base.ps1')

@@ -13,6 +13,17 @@
         "maxParallelRepos": {"type": "integer", "minimum": 1, "maximum": 64}
       }
     },
+    "multiRepo": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "repos": {"type": "array", "items": {"type": "string"}},
+        "maxParallel": {"type": "integer", "minimum": 1, "maximum": 16},
+        "pullMode": {"type": "string", "enum": ["ff-only","rebase","fetch"]},
+        "skipDirty": {"type": "boolean"},
+        "failFast": {"type": "boolean"}
+      }
+    },
     "git": {
       "type": "object",
       "required": ["remoteName","minVersion","retryCount"],

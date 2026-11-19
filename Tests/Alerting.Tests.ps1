@@ -84,6 +84,158 @@ Describe 'Send-SyncNotification' {
     }
 }
 
+Describe 'Send-SyncNotification severity threshold' {
+    # Regression: the first implementation compared the threshold the wrong way
+    # round, so the default 'Info' threshold suppressed every error/warn.
+    It 'sends an error when minSeverity is the default Info' {
+        $script:posted = $null
+        Mock Invoke-RestMethod {
+            param($Uri, $Method, $Body, $Headers, $TimeoutSec)
+            $script:posted = [pscustomobject]@{ Uri = $Uri; Body = $Body; Headers = $Headers }
+            'ok'
+        } -ModuleName Alerting
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{ webhookUrl = 'https://example.invalid/a'; onError = $true }
+        }
+        Send-SyncNotification -Config $cfg -Status 'failure' -Message 'boom'
+        ($script:posted.Body | ConvertFrom-Json).status | Should -Be 'error'
+    }
+
+    It 'sends a success notification when onSuccess is enabled' {
+        $script:posted = $null
+        Mock Invoke-RestMethod {
+            param($Uri, $Method, $Body, $Headers, $TimeoutSec)
+            $script:posted = [pscustomobject]@{ Uri = $Uri; Body = $Body; Headers = $Headers }
+            'ok'
+        } -ModuleName Alerting
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{ webhookUrl = 'https://example.invalid/a'; onSuccess = $true }
+        }
+        Send-SyncNotification -Config $cfg -Status 'success' -Message 'done'
+        ($script:posted.Body | ConvertFrom-Json).status | Should -Be 'success'
+    }
+
+    It 'drops an error when minSeverity is Critical' {
+        $script:posted = $null
+        Mock Invoke-RestMethod {
+            param($Uri, $Method, $Body, $Headers, $TimeoutSec)
+            $script:posted = [pscustomobject]@{ Uri = $Uri; Body = $Body }
+            'ok'
+        } -ModuleName Alerting
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{ webhookUrl = 'https://example.invalid/a'; onError = $true; minSeverity = 'Critical' }
+        }
+        Send-SyncNotification -Config $cfg -Status 'failure' -Message 'boom'
+        $script:posted | Should -BeNullOrEmpty
+    }
+
+    It 'sends an error when minSeverity is Warn' {
+        $script:posted = $null
+        Mock Invoke-RestMethod {
+            param($Uri, $Method, $Body, $Headers, $TimeoutSec)
+            $script:posted = [pscustomobject]@{ Uri = $Uri; Body = $Body }
+            'ok'
+        } -ModuleName Alerting
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{ webhookUrl = 'https://example.invalid/a'; onError = $true; minSeverity = 'Warn' }
+        }
+        Send-SyncNotification -Config $cfg -Status 'failure' -Message 'boom'
+        $script:posted | Should -Not -BeNullOrEmpty
+    }
+
+    It 'posts once, not twice, for a legacy alerting webhook' {
+        $script:posted = $null
+        Mock Invoke-RestMethod {
+            param($Uri, $Method, $Body, $Headers, $TimeoutSec)
+            $script:posted = [pscustomobject]@{ Uri = $Uri; Body = $Body }
+            'ok'
+        } -ModuleName Alerting
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{ webhookUrl = 'https://example.invalid/a'; onError = $true }
+            webhook  = [pscustomobject]@{ enabled = $true; url = 'https://example.invalid/w'; onFailure = $true }
+        }
+        Send-SyncNotification -Config $cfg -Status 'failure' -Message 'boom'
+        Assert-MockCalled -CommandName Invoke-RestMethod -Times 1 -ModuleName Alerting -Scope It
+    }
+}
+
+Describe 'Send-SyncNotification channels' {
+    # The mock captures into a GLOBAL on purpose. A mock declared with
+    # -ModuleName runs with the module's session state, so `$script:` inside it
+    # is the module's scope and the test file never sees it (the first version
+    # of these tests read $true - the function's return value - instead of the
+    # request). $global: is unambiguous, and $null means "no channel was hit".
+    BeforeEach { $global:gsyncChannelUri = $null }
+
+    It 'posts to a webhook channel' {
+        Mock Invoke-SyncHttpPost {
+            param($Uri, $Body, $Headers, $OkLog, $TimeoutSec)
+            $global:gsyncChannelUri = $Uri
+            $true
+        } -ModuleName Alerting
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{
+                channels = @(
+                    [pscustomobject]@{ name = 'c1'; enabled = $true; type = 'webhook'; config = [pscustomobject]@{ url = 'https://example.invalid/ch' } }
+                )
+            }
+        }
+        Send-SyncNotification -Config $cfg -Status 'failure' -Message 'boom'
+        $global:gsyncChannelUri | Should -Be 'https://example.invalid/ch'
+    }
+
+    It 'posts to a slack channel webhook' {
+        Mock Invoke-SyncHttpPost {
+            param($Uri, $Body, $Headers, $OkLog, $TimeoutSec)
+            $global:gsyncChannelUri = $Uri
+            $true
+        } -ModuleName Alerting
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{
+                channels = @(
+                    [pscustomobject]@{ name = 's1'; enabled = $true; type = 'slack'; config = [pscustomobject]@{ webhookUrl = 'https://example.invalid/slack' } }
+                )
+            }
+        }
+        Send-SyncNotification -Config $cfg -Status 'failure' -Message 'boom'
+        $global:gsyncChannelUri | Should -Be 'https://example.invalid/slack'
+    }
+
+    It 'posts to a teams channel webhook' {
+        Mock Invoke-SyncHttpPost {
+            param($Uri, $Body, $Headers, $OkLog, $TimeoutSec)
+            $global:gsyncChannelUri = $Uri
+            $true
+        } -ModuleName Alerting
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{
+                channels = @(
+                    [pscustomobject]@{ name = 't1'; enabled = $true; type = 'teams'; config = [pscustomobject]@{ webhookUrl = 'https://example.invalid/teams' } }
+                )
+            }
+        }
+        Send-SyncNotification -Config $cfg -Status 'failure' -Message 'boom'
+        $global:gsyncChannelUri | Should -Be 'https://example.invalid/teams'
+    }
+
+    It 'does not post to a disabled channel' {
+        Mock Invoke-SyncHttpPost {
+            param($Uri, $Body, $Headers, $OkLog, $TimeoutSec)
+            $global:gsyncChannelUri = $Uri
+            $true
+        } -ModuleName Alerting
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{
+                channels = @(
+                    [pscustomobject]@{ name = 'c1'; enabled = $false; type = 'webhook'; config = [pscustomobject]@{ url = 'https://example.invalid/ch' } }
+                )
+            }
+        }
+        Send-SyncNotification -Config $cfg -Status 'failure' -Message 'boom'
+        $global:gsyncChannelUri | Should -BeNullOrEmpty
+    }
+}
+
 Describe 'Invoke-SyncHttpPost' {
     It 'returns $true on HTTP success' {
         Mock Invoke-RestMethod { 'ok' } -ModuleName Alerting
