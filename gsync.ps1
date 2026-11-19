@@ -405,3 +405,5 @@ if ($RemoteName) { $params['RemoteName'] = $RemoteName }
 if ($Locale)     { $params['Locale']     = $Locale }
 
 Start-GSync @params | Out-Null
+
+# enterprise skeleton: see Enterprise/README.md
