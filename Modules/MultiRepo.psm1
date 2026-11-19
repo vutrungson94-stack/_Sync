@@ -15,15 +15,20 @@ Set-StrictMode -Version 1.0
 #               config file); otherwise one level of sub-directories that
 #               contain `.git` (directory OR file - worktrees and submodules
 #               carry `.git` as a file);
-#   per repo  : `git fetch --prune`, then `pull --ff-only` (default),
+#   mode      : `git` (default) runs fetch/pull per repo; `pipeline` runs the
+#               real gsync.ps1 per repo so plugins, hooks and deploy targets
+#               apply to every repository;
+#   per repo  : dirty tree -> skipped (never stashed implicitly);
+#               no remote -> skipped; no upstream -> skipped;
+#               fetch (with retry) then `pull --ff-only` (default),
 #               `pull --rebase`, or nothing (`pullMode = fetch`);
-#   dirty tree: SKIPPED unless `skipDirty = $false`. Stashing is a
-#               data-moving decision and is never done implicitly;
-#   the tool root itself is never a target.
+#   safety    : one run at a time per workspace (lock file, stale locks are
+#               reclaimed), and a hung repo is stopped after `timeoutSec`.
 #
 # The worker scriptblock is self-contained on purpose: a Start-Job runspace
-# does not inherit module functions, so it may only use `git` and built-in
-# cmdlets. That keeps the sequential and the parallel path byte-identical.
+# does not inherit module functions, so it may only use `git`, child
+# processes and built-in cmdlets. That keeps the sequential and the parallel
+# path byte-identical.
 
 function Write-MultiRepoLog {
     param(
@@ -104,67 +109,140 @@ function Get-SyncRepoList {
         $seen[$key] = $true
         $out += $full
     }
+
     $result = @($out)
     if ($result.Count -eq 0) { return @() }
-    # Return the array itself, not a wrapped copy: `return ,$result` around an
-    # array produces a nested array, and the caller then iterates a single
-    # element that is itself an array (Count = 1, -Contain fails).
+    # Return the array itself: `return ,$result` around an array produces a
+    # nested array, and the caller then iterates one element that is an array.
     return $result
 }
 
 # Self-contained worker: valid in module scope and inside a job runspace.
 $script:SyncOneRepo = {
-    param([string]$RepoPath, [string]$PullMode, [bool]$SkipDirty)
+    param(
+        [string]$RepoPath,
+        [string]$PullMode,
+        [bool]$SkipDirty,
+        [string]$Mode = 'git',
+        [string]$GsyncScript = '',
+        [int]$MaxFetchAttempts = 2
+    )
     Set-StrictMode -Version 1.0
+
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $status = 'ok'
     $message = ''
     $code = 0
+
     try {
         if (-not (Test-Path -LiteralPath (Join-Path $RepoPath '.git'))) {
             $status = 'error'
             $code = 1
             $message = 'no .git (file or directory)'
         }
+        elseif ($Mode -eq 'pipeline') {
+            # Delegate to the real per-project pipeline instead of re-implementing
+            # git here: plugins, hooks, deploy targets and that project's own
+            # gsync.config.json then apply to every repository.
+            $gsyncOk = ($GsyncScript -and (Test-Path -LiteralPath $GsyncScript -PathType Leaf))
+            if (-not $gsyncOk) {
+                $status = 'error'
+                $code = 1
+                $message = 'pipeline mode: gsync.ps1 not found'
+            }
+            else {
+                $exe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path
+                if (-not $exe) { $exe = 'pwsh' }
+                $null = & $exe -NoProfile -NonInteractive -File $GsyncScript -Project $RepoPath -Yes 2>&1
+                $code = $LASTEXITCODE
+                if ($code -ne 0) {
+                    $status = 'error'
+                    $message = "gsync.ps1 exited $code"
+                }
+                else {
+                    $message = 'pipeline ok'
+                }
+            }
+        }
         else {
             $st = & git -C $RepoPath status --porcelain 2>$null
             $dirty = ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($st -join '')))
+
             if ($dirty -and $SkipDirty) {
                 $status = 'skipped'
                 $message = 'working tree dirty'
             }
             else {
-                $null = & git -C $RepoPath fetch --prune 2>&1
-                if ($LASTEXITCODE -ne 0) {
-                    $status = 'error'
-                    $code = $LASTEXITCODE
-                    $message = 'fetch failed'
+                # A local-only repository has nothing to sync; reporting it as an
+                # error made every batch that contained one go red.
+                $remotes = & git -C $RepoPath remote 2>$null
+                $hasRemote = ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($remotes -join '')))
+
+                if (-not $hasRemote) {
+                    $status = 'skipped'
+                    $message = 'no remote configured'
                 }
                 else {
-                    $out = @()
-                    switch ($PullMode) {
-                        'ff-only' {
-                            $out = & git -C $RepoPath pull --ff-only 2>&1
-                            $code = $LASTEXITCODE
+                    # Retry: a transient network failure used to fail the whole repo.
+                    $fetched = $false
+                    for ($attempt = 1; $attempt -le $MaxFetchAttempts; $attempt++) {
+                        $null = & git -C $RepoPath fetch --prune 2>&1
+                        if ($LASTEXITCODE -eq 0) {
+                            $fetched = $true
+                            break
                         }
-                        'rebase' {
-                            $out = & git -C $RepoPath pull --rebase 2>&1
-                            $code = $LASTEXITCODE
-                        }
-                        'fetch' {
-                            $message = 'fetch only (pull disabled)'
-                        }
-                        default {
-                            $message = "unknown pullMode '$PullMode', fetch only"
+                        if ($attempt -lt $MaxFetchAttempts) {
+                            Start-Sleep -Milliseconds (250 * $attempt)
                         }
                     }
-                    if ($code -ne 0) {
+
+                    if (-not $fetched) {
                         $status = 'error'
-                        $message = (($out | ForEach-Object { "$_" }) -join ' ').Trim()
-                        if (-not $message) { $message = 'git pull failed' }
+                        $code = $LASTEXITCODE
+                        $message = "fetch failed after $MaxFetchAttempts attempt(s)"
                     }
-                    elseif (-not $message) {
-                        $message = 'up to date'
+                    else {
+                        $out = @()
+
+                        if ($PullMode -ne 'fetch') {
+                            # A repository with no upstream is not broken - it simply
+                            # has nothing to pull. Reporting it as an error made the
+                            # whole batch red for a benign, common state.
+                            $upstream = & git -C $RepoPath rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null
+                            $hasUpstream = ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($upstream -join '')))
+                            if (-not $hasUpstream) {
+                                $status = 'skipped'
+                                $message = 'no upstream configured'
+                            }
+                        }
+
+                        if ($status -eq 'ok') {
+                            switch ($PullMode) {
+                                'ff-only' {
+                                    $out = & git -C $RepoPath pull --ff-only 2>&1
+                                    $code = $LASTEXITCODE
+                                }
+                                'rebase' {
+                                    $out = & git -C $RepoPath pull --rebase 2>&1
+                                    $code = $LASTEXITCODE
+                                }
+                                'fetch' {
+                                    $message = 'fetch only (pull disabled)'
+                                }
+                                default {
+                                    $message = "unknown pullMode '$PullMode', fetch only"
+                                }
+                            }
+
+                            if ($code -ne 0) {
+                                $status = 'error'
+                                $message = (($out | ForEach-Object { "$_" }) -join ' ').Trim()
+                                if (-not $message) { $message = 'git pull failed' }
+                            }
+                            elseif (-not $message) {
+                                $message = 'up to date'
+                            }
+                        }
                     }
                 }
             }
@@ -175,6 +253,7 @@ $script:SyncOneRepo = {
         $code = 1
         $message = $_.Exception.Message
     }
+
     $sw.Stop()
     [pscustomobject]@{
         Repo        = $RepoPath
@@ -204,6 +283,9 @@ function Start-MultiRepoSync {
                 $mr = $json.multiRepo
                 if ($null -ne $mr.maxParallel) { $cfg['MaxParallel'] = [int]$mr.maxParallel }
                 if ($mr.pullMode) { $cfg['PullMode'] = [string]$mr.pullMode }
+                if ($mr.mode) { $cfg['Mode'] = [string]$mr.mode }
+                if ($null -ne $mr.timeoutSec) { $cfg['TimeoutSec'] = [int]$mr.timeoutSec }
+                if ($null -ne $mr.retryCount) { $cfg['RetryCount'] = [int]$mr.retryCount }
                 if ($null -ne $mr.skipDirty) { $cfg['SkipDirty'] = [bool]$mr.skipDirty }
                 if ($null -ne $mr.failFast) { $cfg['FailFast'] = [bool]$mr.failFast }
             }
@@ -215,13 +297,23 @@ function Start-MultiRepoSync {
                 if ($null -ne $json.sync.enableParallelSync) {
                     $cfg['ParallelEnabled'] = [bool]$json.sync.enableParallelSync
                 }
+                if (-not $cfg.ContainsKey('RetryCount') -and $null -ne $json.sync.retryCount) {
+                    $cfg['RetryCount'] = [int]$json.sync.retryCount
+                }
             }
         }
         catch { }
     }
 
-    if ($MaxParallel -le 0) { $MaxParallel = if ($cfg['MaxParallel']) { [int]$cfg['MaxParallel'] } else { 4 } }
-    if (-not $PullMode) { $PullMode = if ($cfg['PullMode']) { [string]$cfg['PullMode'] } else { 'ff-only' } }
+    if ($MaxParallel -le 0) {
+        if ($cfg['MaxParallel']) { $MaxParallel = [int]$cfg['MaxParallel'] } else { $MaxParallel = 4 }
+    }
+    if (-not $PullMode) {
+        if ($cfg['PullMode']) { $PullMode = [string]$cfg['PullMode'] } else { $PullMode = 'ff-only' }
+    }
+    if (-not $cfg.ContainsKey('Mode')) { $cfg['Mode'] = 'git' }
+    if (-not $cfg.ContainsKey('TimeoutSec')) { $cfg['TimeoutSec'] = 120 }
+    if (-not $cfg.ContainsKey('RetryCount')) { $cfg['RetryCount'] = 2 }
     if (-not $cfg.ContainsKey('SkipDirty')) { $cfg['SkipDirty'] = $true }
     $cfg['FailFast'] = [bool]($FailFast.IsPresent -or $cfg['FailFast'])
     if ($cfg.ContainsKey('ParallelEnabled') -and -not $cfg['ParallelEnabled']) { $MaxParallel = 1 }
@@ -232,17 +324,47 @@ function Start-MultiRepoSync {
         return @()
     }
 
-    Write-MultiRepoLog "Multi-repo: $($repos.Count) repository(ies) | pullMode=$PullMode | maxParallel=$MaxParallel | skipDirty=$($cfg['SkipDirty'])"
+    # One multi-repo run at a time per workspace root: two concurrent runs can
+    # interleave pulls and pushes on the same repositories. A lock whose owner
+    # pid is gone is stale and is removed, so a crashed run cannot wedge the
+    # workspace forever.
+    $lockFile = Join-Path $RootRepoPath '.gsync-multirepo.lock'
+    if (Test-Path -LiteralPath $lockFile -PathType Leaf) {
+        $raw = Get-Content -LiteralPath $lockFile -Raw -ErrorAction SilentlyContinue
+        $lockOwner = 0
+        if ($raw) { $null = [int]::TryParse(([string]$raw).Trim(), [ref]$lockOwner) }
+        $alive = $false
+        if ($lockOwner -gt 0) { $alive = $null -ne (Get-Process -Id $lockOwner -ErrorAction SilentlyContinue) }
+        if ($alive) {
+            Write-MultiRepoLog "Multi-repo: another run is active (pid $lockOwner); nothing to do" -Level Warn
+            return @()
+        }
+        Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
+    }
+    try {
+        Set-Content -LiteralPath $lockFile -Value $PID -Encoding ascii
+    }
+    catch { }
+
+    $gsyncScript = Join-Path (Split-Path -Parent $PSScriptRoot) 'gsync.ps1'
+    $timeoutSec = [int]$cfg['TimeoutSec']
+    $retryCount = [int]$cfg['RetryCount']
+    $mode = [string]$cfg['Mode']
+
+    Write-MultiRepoLog "Multi-repo: $($repos.Count) repository(ies) | mode=$mode | pullMode=$PullMode | maxParallel=$MaxParallel | skipDirty=$($cfg['SkipDirty']) | timeout=$timeoutSec s"
 
     $results = New-Object System.Collections.Generic.List[object]
     # A plain array, not List[object]: piping a List into Wait-Job binds the
     # list itself to -Job and fails with "Argument types do not match".
     $jobs = @()
+    $jobRepo = @{}
     $deadline = (Get-Date).AddMinutes(10)
 
     foreach ($repo in $repos) {
         if ($cfg['FailFast'] -and @($results | Where-Object { $_.Status -eq 'error' }).Count -gt 0) { break }
-        $jobs += Start-Job -ScriptBlock $script:SyncOneRepo -ArgumentList @($repo, $PullMode, [bool]$cfg['SkipDirty'])
+        $job = Start-Job -ScriptBlock $script:SyncOneRepo -ArgumentList @($repo, $PullMode, [bool]$cfg['SkipDirty'], $mode, $gsyncScript, $retryCount)
+        $jobRepo[$job.InstanceId] = $repo
+        $jobs += $job
 
         while (@($jobs | Where-Object { $_.State -eq 'NotStarted' -or $_.State -eq 'Running' }).Count -ge $MaxParallel) {
             if ((Get-Date) -gt $deadline) { break }
@@ -257,11 +379,30 @@ function Start-MultiRepoSync {
         }
     }
 
-    if ($jobs.Count -gt 0) { $null = Wait-Job -Job $jobs -Timeout 600 }
+    if ($jobs.Count -gt 0) { $null = Wait-Job -Job $jobs -Timeout $timeoutSec }
+
     foreach ($j in $jobs) {
-        foreach ($item in @(Receive-Job -Job $j -ErrorAction SilentlyContinue)) { $results.Add($item) }
+        if ($j.State -eq 'NotStarted' -or $j.State -eq 'Running') {
+            # A hung fetch/pull used to block the whole batch forever.
+            $repoPath = ''
+            if ($jobRepo.ContainsKey($j.InstanceId)) { $repoPath = [string]$jobRepo[$j.InstanceId] }
+            Stop-Job -Job $j -ErrorAction SilentlyContinue
+            $null = Wait-Job -Job $j -Timeout 10
+            $results.Add([pscustomobject]@{
+                    Repo        = $repoPath
+                    Status      = 'error'
+                    ExitCode    = -1
+                    Message     = "timed out after $timeoutSec s"
+                    DurationSec = $timeoutSec
+                })
+        }
+        else {
+            foreach ($item in @(Receive-Job -Job $j -ErrorAction SilentlyContinue)) { $results.Add($item) }
+        }
         Remove-Job -Job $j -Force
     }
+
+    Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
 
     $errors = @($results | Where-Object { $_.Status -eq 'error' })
     $skipped = @($results | Where-Object { $_.Status -eq 'skipped' })

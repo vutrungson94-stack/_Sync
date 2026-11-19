@@ -119,6 +119,51 @@ Describe 'MultiRepo' {
         $null = git -C $script:Clone checkout -- . 2>&1
     }
 
+    It 'marks a repository without a remote as skipped, not failed' {
+        $soloWs = Join-Path $TestDrive 'solo-ws'
+        New-Item -ItemType Directory -Path $soloWs -Force | Out-Null
+        $solo = New-GitFixture -Path (Join-Path $soloWs 'solo')
+        New-GitCommit -Path $solo -File 'README.md' -Value 'solo' -Message 'solo'
+        $cfg = Join-Path $soloWs 'gsync.config.json'
+        @{ multiRepo = @{ enabled = $true; pullMode = 'ff-only'; skipDirty = $true } } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $cfg -Encoding utf8
+
+        $r = @(Start-MultiRepoSync -RootRepoPath $soloWs -ConfigPath $cfg)
+        $r.Count | Should -Be 1
+        $r[0].Status | Should -Be 'skipped'
+        $r[0].Message | Should -Match 'no remote'
+    }
+
+    It 'marks a repository whose branch has no upstream as skipped' {
+        $bareWs = Join-Path $TestDrive 'bare-ws'
+        New-Item -ItemType Directory -Path $bareWs -Force | Out-Null
+        $bare = New-GitFixture -Path (Join-Path $bareWs 'origin.git') -Bare
+        $seed = New-GitFixture -Path (Join-Path $TestDrive 'bare-seed')
+        $null = git -C $seed remote add origin $bare 2>&1
+        New-GitCommit -Path $seed -File 'README.md' -Value 'v1' -Message 'v1'
+        $null = git -C $seed push -q -u origin HEAD 2>&1
+
+        $clone = Join-Path $bareWs 'clone'
+        $null = git clone -q $bare $clone 2>&1
+        $null = git -C $clone checkout -q -b local-only 2>&1
+
+        $cfg = Join-Path $bareWs 'gsync.config.json'
+        @{ multiRepo = @{ enabled = $true; pullMode = 'ff-only'; skipDirty = $true } } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $cfg -Encoding utf8
+
+        $r = @(Start-MultiRepoSync -RootRepoPath $bareWs -ConfigPath $cfg)
+        $r.Count | Should -Be 1
+        $r[0].Status | Should -Be 'skipped'
+        $r[0].Message | Should -Match 'no upstream'
+    }
+
+    It 'runs a second time after a completed run (lock is released)' {
+        $null = Start-MultiRepoSync -RootRepoPath $script:Ws -ConfigPath $script:CfgPath -MaxParallel 2
+        Test-Path -LiteralPath (Join-Path $script:Ws '.gsync-multirepo.lock') | Should -BeFalse
+        $again = @(Start-MultiRepoSync -RootRepoPath $script:Ws -ConfigPath $script:CfgPath -MaxParallel 2)
+        $again.Count | Should -Be 1
+    }
+
     It 'never invents a status outside the known set' {
         $results = @(Start-MultiRepoSync -RootRepoPath $script:Ws -ConfigPath $script:CfgPath -MaxParallel 2)
         foreach ($r in $results) { $r.Status | Should -BeIn @('ok', 'skipped', 'error') }
