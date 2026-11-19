@@ -3,17 +3,17 @@
   "repo": "_Sync",
   "workflow": "_Sync CI",
   "windowDays": 90,
-  "generatedAtUtc": "2026-11-19T05:46:48.543Z",
+  "generatedAtUtc": "2026-11-19T06:51:54.992Z",
   "source": "gh run list --repo vutrungson94-stack/<repo> --limit 200 --json number,conclusion,workflowName,createdAt,headBranch (public repository data)",
-  "runsInWindow": 62,
+  "runsInWindow": 64,
   "totals": {
-    "success": 36,
+    "success": 38,
     "failure": 23,
     "cancelled": 3,
     "other": 0
   },
-  "changeFailureRatePct": 38.98,
-  "nNonCancelled": 59,
+  "changeFailureRatePct": 37.7,
+  "nNonCancelled": 61,
   "note": "Change-failure rate of PRIMARY workflow runs on MAIN (the CI signal). This is NOT a production escape rate: it is the fraction of pushes that failed the CI gate. An escape is a defect that reaches production; there is no production deployment feed in this repository, so escapeRate cannot be honestly computed here and is NOT claimed. MTTR and SLO targets are not set from this data. The 42% figure measures code pushed that failed the CI gate, split by push; many runs were red during active remediation windows and cancelled-in-progress runs are counted separately.",
   "disclaimer": "This file is an INPUT to review, not an SLO. It makes no claim about escape-rate, MTTR, availability, or any production concern.",
   "runs": [
@@ -387,6 +387,18 @@
       "n": 62,
       "conclusion": "success",
       "createdAt": "2026-11-19T05:35:45Z",
+      "branch": "main"
+    },
+    {
+      "n": 63,
+      "conclusion": "success",
+      "createdAt": "2026-11-19T05:52:43Z",
+      "branch": "main"
+    },
+    {
+      "n": 64,
+      "conclusion": "success",
+      "createdAt": "2026-11-19T06:02:05Z",
       "branch": "main"
     }
   ]

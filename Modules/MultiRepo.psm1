@@ -79,7 +79,13 @@ function Get-SyncRepoList {
                     if (-not $r) { continue }
                     $p = [string]$r
                     if (-not [System.IO.Path]::IsPathRooted($p)) { $p = Join-Path $configDir $p }
-                    if (Test-Path -LiteralPath $p) { $list += (Resolve-Path -LiteralPath $p).Path }
+                    # Resolve-Path handles both literal paths and wildcards, so
+                    # "repos": ["../*"] expands to every sibling repository.
+                    $resolved = @()
+                    try { $resolved = @(Resolve-Path -Path $p -ErrorAction Stop) } catch { $resolved = @() }
+                    foreach ($hit in $resolved) {
+                        if ($hit -and (Test-Path -LiteralPath $hit.Path)) { $list += $hit.Path }
+                    }
                 }
             }
         }
@@ -125,7 +131,9 @@ $script:SyncOneRepo = {
         [bool]$SkipDirty,
         [string]$Mode = 'git',
         [string]$GsyncScript = '',
-        [int]$MaxFetchAttempts = 2
+        [int]$MaxFetchAttempts = 2,
+        [bool]$DoPush = $false,
+        [bool]$DryRun = $false
     )
     Set-StrictMode -Version 1.0
 
@@ -216,7 +224,29 @@ $script:SyncOneRepo = {
                             }
                         }
 
-                        if ($status -eq 'ok') {
+                        # Dry run stops after fetch: nothing is moved, but a
+                        # real network round trip still happened.
+                        if ($status -eq 'ok' -and $DryRun) {
+                            $status = 'skipped'
+                            $message = 'dry-run: fetch only'
+                        }
+
+                        # Push mode is the mirror of pull: same upstream
+                        # requirement, same explicit verdict.
+                        if ($status -eq 'ok' -and $DoPush) {
+                            $pushOut = & git -C $RepoPath push 2>&1
+                            $code = $LASTEXITCODE
+                            if ($code -ne 0) {
+                                $status = 'error'
+                                $message = (($pushOut | ForEach-Object { "$_" }) -join ' ').Trim()
+                                if (-not $message) { $message = 'git push failed' }
+                            }
+                            else {
+                                $message = 'pushed'
+                            }
+                        }
+
+                        if ($status -eq 'ok' -and -not $DoPush) {
                             switch ($PullMode) {
                                 'ff-only' {
                                     $out = & git -C $RepoPath pull --ff-only 2>&1
@@ -276,6 +306,11 @@ function Start-MultiRepoSync {
         # Overridable so pipeline mode is testable: the real default is the
         # gsync.ps1 next to this module.
         [string]$GsyncScript = '',
+        # Push instead of pull. Still requires an upstream, and still reports a
+        # per-repo verdict rather than failing silently.
+        [switch]$Push,
+        # Fetch only: proves connectivity and credentials without moving data.
+        [switch]$DryRun,
         [switch]$FailFast
     )
 
@@ -290,6 +325,9 @@ function Start-MultiRepoSync {
                 if ($mr.mode) { $cfg['Mode'] = [string]$mr.mode }
                 if ($null -ne $mr.timeoutSec) { $cfg['TimeoutSec'] = [int]$mr.timeoutSec }
                 if ($null -ne $mr.retryCount) { $cfg['RetryCount'] = [int]$mr.retryCount }
+                if ($null -ne $mr.push) { $cfg['Push'] = [bool]$mr.push }
+                if ($null -ne $mr.dryRun) { $cfg['DryRun'] = [bool]$mr.dryRun }
+                if ($mr.repoOverrides) { $cfg['RepoOverrides'] = $mr.repoOverrides }
                 if ($null -ne $mr.skipDirty) { $cfg['SkipDirty'] = [bool]$mr.skipDirty }
                 if ($null -ne $mr.failFast) { $cfg['FailFast'] = [bool]$mr.failFast }
             }
@@ -316,6 +354,10 @@ function Start-MultiRepoSync {
         if ($cfg['PullMode']) { $PullMode = [string]$cfg['PullMode'] } else { $PullMode = 'ff-only' }
     }
     if ($Mode) { $cfg['Mode'] = $Mode }
+    if ($Push.IsPresent) { $cfg['Push'] = $true }
+    if ($DryRun.IsPresent) { $cfg['DryRun'] = $true }
+    if (-not $cfg.ContainsKey('Push')) { $cfg['Push'] = $false }
+    if (-not $cfg.ContainsKey('DryRun')) { $cfg['DryRun'] = $false }
     if (-not $cfg.ContainsKey('Mode')) { $cfg['Mode'] = 'git' }
     if (-not $cfg.ContainsKey('TimeoutSec')) { $cfg['TimeoutSec'] = 120 }
     if (-not $cfg.ContainsKey('RetryCount')) { $cfg['RetryCount'] = 2 }
@@ -357,9 +399,32 @@ function Start-MultiRepoSync {
     $retryCount = [int]$cfg['RetryCount']
     $mode = [string]$cfg['Mode']
 
-    Write-MultiRepoLog "Multi-repo: $($repos.Count) repository(ies) | mode=$mode | pullMode=$PullMode | maxParallel=$MaxParallel | skipDirty=$($cfg['SkipDirty']) | timeout=$timeoutSec s"
+    Write-MultiRepoLog "Multi-repo: $($repos.Count) repository(ies) | mode=$mode | pullMode=$PullMode | push=$($cfg['Push']) | dryRun=$($cfg['DryRun']) | maxParallel=$MaxParallel | skipDirty=$($cfg['SkipDirty']) | timeout=$timeoutSec s"
+
+    # Per-repository overrides: one repo may need pipeline mode while the rest
+    # use plain git. Keys are normalised paths, matched case-insensitively.
+    $overrides = @{}
+    $sep1 = [System.IO.Path]::DirectorySeparatorChar
+    $sep2 = [System.IO.Path]::AltDirectorySeparatorChar
+    if ($cfg.ContainsKey('RepoOverrides') -and $cfg['RepoOverrides']) {
+        foreach ($prop in $cfg['RepoOverrides'].PSObject.Properties) {
+            if (-not $prop.Value) { continue }
+            $ovKey = ([string]$prop.Name).TrimEnd($sep1, $sep2).ToLowerInvariant()
+            $overrides[$ovKey] = $prop.Value
+        }
+    }
 
     $results = New-Object System.Collections.Generic.List[object]
+    # Trace the whole multi-repo run as one span so the per-repo children can be
+    # correlated. Best effort: telemetry must never break a sync.
+    $spanId = ''
+    if (Get-Command Start-SyncSpan -ErrorAction SilentlyContinue) {
+        try {
+            $span = Start-SyncSpan -Name 'multiRepo.sync' -Kind internal -Attributes @{ repos = [string]$repos.Count }
+            if ($span -and $span.spanId) { $spanId = [string]$span.spanId }
+        }
+        catch { $spanId = '' }
+    }
     # A plain array, not List[object]: piping a List into Wait-Job binds the
     # list itself to -Job and fails with "Argument types do not match".
     $jobs = @()
@@ -368,7 +433,15 @@ function Start-MultiRepoSync {
 
     foreach ($repo in $repos) {
         if ($cfg['FailFast'] -and @($results | Where-Object { $_.Status -eq 'error' }).Count -gt 0) { break }
-        $job = Start-Job -ScriptBlock $script:SyncOneRepo -ArgumentList @($repo, $PullMode, [bool]$cfg['SkipDirty'], $mode, $gsyncScript, $retryCount)
+        $repoMode = $mode
+        $repoPull = $PullMode
+        $repoKey = ([string]$repo).TrimEnd($sep1, $sep2).ToLowerInvariant()
+        if ($overrides.ContainsKey($repoKey)) {
+            $ov = $overrides[$repoKey]
+            if ($ov.mode) { $repoMode = [string]$ov.mode }
+            if ($ov.pullMode) { $repoPull = [string]$ov.pullMode }
+        }
+        $job = Start-Job -ScriptBlock $script:SyncOneRepo -ArgumentList @($repo, $repoPull, [bool]$cfg['SkipDirty'], $repoMode, $gsyncScript, $retryCount, [bool]$cfg['Push'], [bool]$cfg['DryRun'])
         $jobRepo[$job.InstanceId] = $repo
         $jobs += $job
 
@@ -440,6 +513,11 @@ function Start-MultiRepoSync {
     foreach ($s in $skipped) { Write-MultiRepoLog ("  SKIP  {0} :: {1}" -f $s.Repo, $s.Message) -Level Warn }
 
     $result = @($results.ToArray())
+    if ($spanId -and (Get-Command End-SyncSpan -ErrorAction SilentlyContinue)) {
+        $spanCode = 0
+        if ($errors.Count -gt 0) { $spanCode = 2 }
+        try { $null = End-SyncSpan -SpanId $spanId -StatusCode $spanCode -StatusMessage "multi-repo: $($ok.Count) ok, $($errors.Count) error" } catch { }
+    }
     if ($result.Count -eq 0) { return @() }
     return $result
 }

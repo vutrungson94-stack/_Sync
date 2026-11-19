@@ -10,7 +10,9 @@ Invoke all enabled deploy targets after sync.
 
 .DESCRIPTION
 Reads the deploy configuration from $cfg.deploy and executes each target.
-Supported target types: script, http, ssh. Errors are logged but do not fail sync.
+Supported target types: script, http, ssh, email. Errors are logged but do not
+fail sync; -PassThru returns one result object per target so callers and tests
+can assert on the real exit code instead of parsing log lines.
 #>
 [CmdletBinding()]
 param(
@@ -18,8 +20,14 @@ param(
     # ConvertFrom-Json (a PSCustomObject), which PowerShell 5.1 will not convert
     # to Hashtable. The binding error meant deploy targets never ran in
     # production while every hashtable-based test stayed green.
-    [Parameter(Mandatory)][object]$Config
+    [Parameter(Mandatory)][object]$Config,
+
+    # Return per-target results instead of $true. Off by default so the sync
+    # pipeline keeps its boolean contract.
+    [switch]$PassThru
 )
+
+$results = New-Object System.Collections.Generic.List[object]
 
 if (-not $Config) { return $true }
 $deploy = $Config.deploy
@@ -27,10 +35,14 @@ if (-not $deploy -or -not $deploy.enabled) {
     if (Get-Command Write-Log -ErrorAction SilentlyContinue) {
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.skipped') -Level Debug
     }
+    if ($PassThru) { return @() }
     return $true
 }
 $targets = $deploy.targets
-if (-not $targets -or $targets.Count -eq 0) { return $true }
+if (-not $targets -or $targets.Count -eq 0) {
+    if ($PassThru) { return @() }
+    return $true
+}
 
 Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.running' -MessageArgs @($targets.Count)) -Level Info
 
@@ -51,6 +63,8 @@ foreach ($target in $targets) {
         $workingDir = Join-Path (Get-Location).Path $workingDir
     }
 
+    $exitCode = 0
+    $output = ''
     try {
         switch ($targetType) {
             "script" {
@@ -65,34 +79,86 @@ foreach ($target in $targets) {
                     $exitCode = $response.StatusCode.value__
                     if ($null -eq $exitCode) { $exitCode = 0 }
                     $output = $response.Content -join "`n"
-                } else {
+                }
+                else {
                     Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.httpUnavailable' -MessageArgs @($targetName)) -Level Warn
-                    $exitCode = 0; $output = ''
+                    $exitCode = 0
+                    $output = ''
                 }
             }
             "ssh" {
-                Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.sshPending' -MessageArgs @($targetName)) -Level Warn
-                $exitCode = 0; $output = 'SSH target skipped'
+                # Real remote execution via the OpenSSH client that ships with
+                # Windows 10+/11, macOS and every GitHub runner. BatchMode=yes
+                # means no interactive password prompt can hang the sync.
+                $sshHost = $target.host
+                if (-not $sshHost) { $sshHost = $target.target }
+                $sshPort = $target.port -as [int]
+                if (-not $sshPort) { $sshPort = 22 }
+                $sshKey = $target.keyPath
+                if (-not $sshKey -and $env:GSYNC_SSH_KEY) { $sshKey = $env:GSYNC_SSH_KEY }
+                $sshCommand = $command
+
+                if (-not $sshHost -or -not $sshCommand) {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.sshIncomplete' -MessageArgs @($targetName)) -Level Warn
+                    $exitCode = 0
+                    $output = 'SSH target incomplete (host or command missing)'
+                }
+                elseif (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.sshUnavailable' -MessageArgs @($targetName)) -Level Warn
+                    $exitCode = 127
+                    $output = 'ssh client not found'
+                }
+                else {
+                    $sshArgs = @(
+                        '-o', 'BatchMode=yes',
+                        '-o', "ConnectTimeout=$timeoutSec",
+                        '-o', 'ServerAliveInterval=15',
+                        '-o', "ServerAliveTimeout=$timeoutSec"
+                    )
+                    if ($sshPort -ne 22) { $sshArgs += @('-p', "$sshPort") }
+                    if ($sshKey) { $sshArgs += @('-i', $sshKey) }
+                    $sshArgs += @($sshHost, $sshCommand)
+                    $sshOut = & ssh @sshArgs 2>&1
+                    $exitCode = $LASTEXITCODE
+                    $output = ($sshOut | ForEach-Object { "$_" }) -join "`n"
+                }
             }
             default {
                 Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.unknownType' -MessageArgs @($targetName, $targetType)) -Level Warn
-                $exitCode = 0; $output = 'Unknown target type'
+                $exitCode = 0
+                $output = 'Unknown target type'
             }
         }
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.targetCompleted' -MessageArgs @($targetName, $exitCode)) -Level Debug
-    } catch {
-        $exitCode = -1; $output = $_.Exception.Message
+    }
+    catch {
+        $exitCode = -1
+        $output = $_.Exception.Message
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.threw' -MessageArgs @($targetName, $_.Exception.Message)) -Level Error
     }
+
+    $results.Add([pscustomobject]@{
+            Name     = $targetName
+            Type     = $targetType
+            ExitCode = $exitCode
+            Output   = $output
+        })
 
     if ($exitCode -ne 0 -and $exitCode -ne '') {
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.failed' -MessageArgs @($targetName, $exitCode)) -Level Warn
         if ($onFailure -eq 'abort') { Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.abort' -MessageArgs @($targetName)) -Level Warn }
-    } else {
+    }
+    else {
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.succeeded' -MessageArgs @($targetName)) -Level Info
     }
 }
 Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.finished') -Level Info
+
+if ($PassThru) {
+    $arr = @($results.ToArray())
+    if ($arr.Count -eq 0) { return @() }
+    return ,$arr
+}
 return $true
 }
 

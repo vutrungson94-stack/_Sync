@@ -23,6 +23,18 @@
         "pullMode": {"type": "string", "enum": ["ff-only","rebase","fetch"]},
         "timeoutSec": {"type": "integer", "minimum": 10, "maximum": 3600},
         "retryCount": {"type": "integer", "minimum": 0, "maximum": 10},
+        "push": {"type": "boolean"},
+        "dryRun": {"type": "boolean"},
+        "repoOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "mode": {"type": "string", "enum": ["git","pipeline"]},
+              "pullMode": {"type": "string", "enum": ["ff-only","rebase","fetch"]}
+            }
+          }
+        },
         "skipDirty": {"type": "boolean"},
         "failFast": {"type": "boolean"}
       }
@@ -77,8 +89,35 @@
     "gitignore": {
       "type": "object",
       "properties": {
+        "enabled": {"type": "boolean"},
         "rulesToAdd": {"type": "array", "items": {"type": "string"}},
         "smartIgnore": {"type": "boolean"}
+      }
+    },
+    "lfs": {
+      "type": "object",
+      "properties": {
+        "patterns": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "artifactUnstage": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "patterns": {"type": "array", "items": {"type": "string"}},
+        "extraPatterns": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "sensitive": {
+      "type": "object",
+      "properties": {
+        "allowedPatterns": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "project": {
+      "type": "object",
+      "properties": {
+        "gitignorePatterns": {"type": "array", "items": {"type": "string"}}
       }
     },
     "junkCleanup": {
@@ -115,7 +154,14 @@
         "autoCleanup": {"type": "boolean"},
         "commitMessageTemplate": {"type": "string"},
         "excludedExtensions": {"type": "array", "items": {"type": "string"}},
-        "excludedDirectories": {"type": "array", "items": {"type": "string"}}
+        "excludedDirectories": {"type": "array", "items": {"type": "string"}},
+        "ai": {
+          "type": "object",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "locale": {"type": "string"}
+          }
+        }
       }
     },
     "webhook": {
@@ -134,14 +180,6 @@
         "enabled": {"type": "boolean"},
         "blockOnMatch": {"type": "boolean"},
         "extraPatterns": {"type": "array", "items": {"type": "string"}}
-      }
-    },
-    "distributed": {
-      "type": "object",
-      "properties": {
-        "enabled": {"type": "boolean"},
-        "strategy": {"type": "string"},
-        "hosts": {"type": "array"}
       }
     },
     "tenancy": {

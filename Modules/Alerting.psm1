@@ -129,11 +129,44 @@ function Send-SyncNotification {
                     }
                 }
                 "email" {
-                    # Email - best-effort, just log (actual email sending would require SMTP setup)
+                    # Real SMTP delivery. The password NEVER lives in
+                    # gsync.config.json - it comes from GSYNC_SMTP_PASSWORD, so
+                    # the config stays safe to commit.
                     $recipient = $chConfig.recipient
                     if (-not $recipient) { $recipient = $cfg.emailRecipient }
-                    if ($recipient) {
-                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.alerting.email' -MessageArgs @($recipient, $norm, $Message)) -Level Info
+                    $smtpHost = $chConfig.smtpHost
+                    if (-not $smtpHost) { $smtpHost = $cfg.smtpHost }
+                    $smtpPort = $chConfig.smtpPort -as [int]
+                    if (-not $smtpPort) { $smtpPort = 587 }
+                    $smtpUser = $chConfig.username
+                    if (-not $smtpUser) { $smtpUser = $cfg.smtpUser }
+                    $smtpPass = $env:GSYNC_SMTP_PASSWORD
+                    $mailFrom = $chConfig.from
+                    if (-not $mailFrom) { $mailFrom = $cfg.emailFrom }
+
+                    if (-not $smtpHost -or -not $recipient -or -not $mailFrom) {
+                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.alerting.emailSkipped' -MessageArgs @($recipient)) -Level Warn
+                    }
+                    else {
+                        $sent = $false
+                        try {
+                            $smtpClient = New-Object System.Net.Mail.SmtpClient($smtpHost, $smtpPort)
+                            if ($null -ne $chConfig.ssl) { $smtpClient.EnableSsl = [bool]$chConfig.ssl } else { $smtpClient.EnableSsl = $true }
+                            if ($smtpUser -and $smtpPass) {
+                                $smtpClient.Credentials = New-Object System.Net.NetworkCredential($smtpUser, $smtpPass)
+                            }
+                            $subject = "gsync alert: $norm"
+                            if ($payload.repo) { $subject = "$subject - $($payload.repo)" }
+                            $mail = New-Object System.Net.Mail.MailMessage($mailFrom, $recipient, $subject, $Message)
+                            $smtpClient.Send($mail)
+                            $sent = $true
+                        }
+                        catch {
+                            Write-Log (Get-LocaleMessage -Key 'gsync.msg.alerting.emailFailed' -MessageArgs @($recipient, $_.Exception.Message)) -Level Warn
+                        }
+                        if ($sent) {
+                            Write-Log (Get-LocaleMessage -Key 'gsync.msg.alerting.email' -MessageArgs @($recipient, $norm, $Message)) -Level Info
+                        }
                     }
                 }
             }

@@ -12,6 +12,9 @@
     "pullMode": "ff-only",
     "timeoutSec": 120,
     "retryCount": 2,
+    "push": false,
+    "dryRun": false,
+    "repoOverrides": {},
     "skipDirty": true,
     "failFast": false
   },

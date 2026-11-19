@@ -159,6 +159,37 @@ Describe 'Send-SyncNotification severity threshold' {
     }
 }
 
+Describe 'Send-SyncNotification email channel' {
+
+    It 'does not throw when SMTP is not configured' {
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{
+                channels = @(
+                    [pscustomobject]@{ name = 'e1'; enabled = $true; type = 'email'; config = [pscustomobject]@{ recipient = 'ops@example.invalid' } }
+                )
+            }
+        }
+        { Send-SyncNotification -Config $cfg -Status 'error' -Message 'boom' } | Should -Not -Throw
+    }
+
+    It 'does not throw when the SMTP host refuses the connection' {
+        # 127.0.0.1:1 is closed, so the send fails fast. The old code only
+        # logged and claimed success; the new code must swallow the failure
+        # without breaking the sync.
+        $cfg = [pscustomobject]@{
+            alerting = [pscustomobject]@{
+                channels = @(
+                    [pscustomobject]@{
+                        name = 'e2'; enabled = $true; type = 'email'
+                        config = [pscustomobject]@{ recipient = 'ops@example.invalid'; smtpHost = '127.0.0.1'; smtpPort = 1; from = 'gsync@example.invalid'; ssl = $false }
+                    }
+                )
+            }
+        }
+        { Send-SyncNotification -Config $cfg -Status 'error' -Message 'boom' } | Should -Not -Throw
+    }
+}
+
 Describe 'Send-SyncNotification channels' {
     # The mock captures into a GLOBAL on purpose. A mock declared with
     # -ModuleName runs with the module's session state, so `$script:` inside it

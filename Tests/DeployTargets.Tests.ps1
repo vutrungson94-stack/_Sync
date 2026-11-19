@@ -57,6 +57,30 @@ Describe 'Invoke-SyncDeployTargets' {
         $result | Should -Be $true
     }
 
+    It 'returns per-target results with -PassThru' {
+        $cfg = @{ deploy = @{ enabled = $true; targets = @(@{ name = 'ssh-incomplete'; type = 'ssh'; command = 'uptime' }) } }
+        $r = @(Invoke-SyncDeployTargets -Config $cfg -PassThru)
+        $r.Count | Should -Be 1
+        $r[0].Name | Should -Be 'ssh-incomplete'
+        $r[0].Type | Should -Be 'ssh'
+    }
+
+    It 'treats an ssh target without a host as a clean no-op' {
+        $cfg = @{ deploy = @{ enabled = $true; targets = @(@{ name = 'ssh-nohost'; type = 'ssh'; command = 'uptime' }) } }
+        $r = @(Invoke-SyncDeployTargets -Config $cfg -PassThru)
+        $r[0].ExitCode | Should -Be 0
+        $r[0].Output | Should -Match 'incomplete'
+    }
+
+    It 'reports a non-zero exit code when the ssh host is unreachable' {
+        # No mocking: the point is that a real ssh failure reaches the caller as
+        # a non-zero exit code instead of the old unconditional $exitCode = 0.
+        $cfg = @{ deploy = @{ enabled = $true; targets = @(@{ name = 'ssh-bad'; type = 'ssh'; host = 'gsync-nonexistent.invalid'; command = 'uptime'; timeoutSec = 5 }) } }
+        $r = @(Invoke-SyncDeployTargets -Config $cfg -PassThru)
+        $r.Count | Should -Be 1
+        $r[0].ExitCode | Should -Not -Be 0
+    }
+
     It 'returns true when no targets configured' {
         # Arrange
         $cfg = @{ deploy = @{ enabled = $true; targets = @() } }

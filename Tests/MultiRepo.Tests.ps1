@@ -198,6 +198,83 @@ Describe 'MultiRepo' {
         $r[0].ExitCode | Should -Be 3
     }
 
+    It 'dry run fetches but does not move the clone' {
+        $marker = 'd' + (Get-Random)
+        New-GitCommit -Path $script:Seed -File 'README.md' -Value $marker -Message "dry $marker"
+        $null = git -C $script:Seed push -q origin HEAD 2>&1
+        $before = (Get-Content -LiteralPath (Join-Path $script:Clone 'README.md') -Raw).Trim()
+
+        $r = @(Start-MultiRepoSync -RootRepoPath $script:Ws -ConfigPath $script:CfgPath -MaxParallel 2 -DryRun)
+        $r[0].Status | Should -Be 'skipped'
+        $r[0].Message | Should -Match 'dry-run'
+        $after = (Get-Content -LiteralPath (Join-Path $script:Clone 'README.md') -Raw).Trim()
+        $after | Should -Be $before
+    }
+
+    It 'push mode publishes a local commit to the origin' {
+        $pushWs = Join-Path $TestDrive 'push-ws'
+        New-Item -ItemType Directory -Path $pushWs -Force | Out-Null
+        $bare = New-GitFixture -Path (Join-Path $pushWs 'origin.git') -Bare
+        $seed = New-GitFixture -Path (Join-Path $TestDrive 'push-seed')
+        $null = git -C $seed remote add origin $bare 2>&1
+        New-GitCommit -Path $seed -File 'README.md' -Value 'v1' -Message 'v1'
+        $null = git -C $seed push -q -u origin HEAD 2>&1
+
+        $clone = Join-Path $pushWs 'clone'
+        $null = git clone -q $bare $clone 2>&1
+        New-GitCommit -Path $clone -File 'README.md' -Value 'v2' -Message 'v2'
+        $null = git -C $clone config user.email 'gtest@invalid' 2>&1
+        $null = git -C $clone config user.name 'gtest' 2>&1
+        New-GitCommit -Path $clone -File 'README.md' -Value 'v3' -Message 'v3'
+
+        $cfg = Join-Path $pushWs 'gsync.config.json'
+        @{ multiRepo = @{ enabled = $true; push = $true; skipDirty = $true } } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $cfg -Encoding utf8
+
+        $r = @(Start-MultiRepoSync -RootRepoPath $pushWs -ConfigPath $cfg -MaxParallel 2 -Push)
+        $r.Count | Should -Be 1
+        $r[0].Status | Should -Be 'ok'
+        $r[0].Message | Should -Match 'pushed'
+    }
+
+    It 'expands a wildcard repos entry' {
+        $globWs = Join-Path $TestDrive 'glob-ws'
+        New-Item -ItemType Directory -Path $globWs -Force | Out-Null
+        $a = New-GitFixture -Path (Join-Path $globWs 'alpha')
+        $b = New-GitFixture -Path (Join-Path $globWs 'beta')
+        $cfg = Join-Path $globWs 'gsync.config.json'
+        @{ multiRepo = @{ enabled = $true; repos = @((Join-Path $globWs '*')) } } |
+            ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $cfg -Encoding utf8
+
+        $repos = @(Get-SyncRepoList -RootRepoPath $globWs -ConfigPath $cfg -Depth 1)
+        $repos | Should -Contain $a
+        $repos | Should -Contain $b
+    }
+
+    It 'honours a per-repository override' {
+        $ovWs = Join-Path $TestDrive 'ov-ws'
+        New-Item -ItemType Directory -Path $ovWs -Force | Out-Null
+        $bare = New-GitFixture -Path (Join-Path $ovWs 'origin.git') -Bare
+        $seed = New-GitFixture -Path (Join-Path $TestDrive 'ov-seed')
+        $null = git -C $seed remote add origin $bare 2>&1
+        New-GitCommit -Path $seed -File 'README.md' -Value 'v1' -Message 'v1'
+        $null = git -C $seed push -q -u origin HEAD 2>&1
+
+        $clone = Join-Path $ovWs 'clone'
+        $null = git clone -q $bare $clone 2>&1
+
+        $cfg = Join-Path $ovWs 'gsync.config.json'
+        @{ multiRepo = @{
+                enabled       = $true
+                pullMode      = 'ff-only'
+                repoOverrides = @{ $clone = @{ pullMode = 'fetch' } }
+            } } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $cfg -Encoding utf8
+
+        $r = @(Start-MultiRepoSync -RootRepoPath $ovWs -ConfigPath $cfg -MaxParallel 2)
+        $r.Count | Should -Be 1
+        $r[0].Message | Should -Match 'fetch only'
+    }
+
     It 'never invents a status outside the known set' {
         $results = @(Start-MultiRepoSync -RootRepoPath $script:Ws -ConfigPath $script:CfgPath -MaxParallel 2)
         foreach ($r in $results) { $r.Status | Should -BeIn @('ok', 'skipped', 'error') }
