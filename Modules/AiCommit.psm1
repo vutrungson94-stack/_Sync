@@ -31,7 +31,8 @@ function Invoke-AiCommitProvider {
     param(
         [Parameter(Mandatory)][string[]]$Files,
         [string]$Locale = 'en',
-        [int]$TimeoutSec = 15
+        [int]$TimeoutSec = 15,
+        [string]$Model = ''
     )
     $fileList = ($Files -join "`n")
     $system = 'You are a commit-message generator. Reply with ONLY a conventional commit message: a subject line (max 72 chars), optionally a blank line and a short bullet body. No markdown fences, no explanation, no quotes.'
@@ -40,7 +41,7 @@ function Invoke-AiCommitProvider {
     # 1. GitHub Models (free tier, uses the user's GitHub credential)
     $token = Get-AiCommitGitHubToken
     if ($token) {
-        $model = $env:GSYNC_AI_MODEL
+        $model = if ([string]::IsNullOrWhiteSpace($Model)) { $env:GSYNC_AI_MODEL } else { $Model }
         if ([string]::IsNullOrWhiteSpace($model)) { $model = 'gpt-4o-mini' }
         $endpoint = $env:GSYNC_AI_ENDPOINT
         if ([string]::IsNullOrWhiteSpace($endpoint)) { $endpoint = 'https://models.inference.ai.azure.com/chat/completions' }
@@ -115,6 +116,45 @@ function Invoke-AiCommitProviderOpenAi {
                 if (-not [string]::IsNullOrWhiteSpace($text)) { return $text.Trim() }
             } catch { }
         }
+    }
+    return $null
+}
+
+function Invoke-AiCommitProviderPollinations {
+    <#
+    .SYNOPSIS
+        Zero-config free online AI provider (no API key required).
+    .DESCRIPTION
+        Uses the public Pollinations OpenAI-compatible endpoint, which requires
+        no authentication. Best-effort: returns $null on any failure so the
+        caller falls back to the heuristic. Suitable for shipping to customers
+        who have not configured any provider.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string[]]$Files,
+        [string]$Locale = 'en',
+        [int]$TimeoutSec = 8
+    )
+    $fileList = ($Files -join "`n")
+    $system = 'You are a commit-message generator. Reply with ONLY a conventional commit message: a subject line (max 72 chars), optionally a blank line and a short bullet body. No markdown fences, no explanation, no quotes.'
+    $user = "Locale: $Locale`nChanged files:`n$fileList`nGenerate a concise conventional commit message."
+    $endpoint = 'https://text.pollinations.ai/openai/chat/completions'
+    foreach ($m in @('openai', 'mistral')) {
+        try {
+            $body = @{
+                model       = $m
+                messages    = @(
+                    @{ role = 'system'; content = $system }
+                    @{ role = 'user'; content = $user }
+                )
+                temperature = 0.3
+                max_tokens  = 200
+            } | ConvertTo-Json -Depth 6
+            $resp = Invoke-RestMethod -Uri $endpoint -Method Post -Body $body -ContentType 'application/json' -TimeoutSec $TimeoutSec -ErrorAction Stop
+            $text = [string]$resp.choices[0].message.content
+            if (-not [string]::IsNullOrWhiteSpace($text)) { return $text.Trim() }
+        } catch { }
     }
     return $null
 }
@@ -306,6 +346,13 @@ function New-AiCommitSummary {
         }
     }
     
+    # Zero-config free online fallback (no key required): Pollinations.
+    # Tried before the heuristic so customers get a real AI message even
+    # without configuring any provider or installing Ollama.
+    if ([string]::IsNullOrWhiteSpace($aiText)) {
+        try { $aiText = Invoke-AiCommitProviderPollinations -Files $files -Locale $eff } catch { $aiText = $null }
+    }
+
     # Try custom OpenAI-compatible provider
     if ([string]::IsNullOrWhiteSpace($aiText) -and $env:GSYNC_AI_PROVIDER -and 
         ($env:GSYNC_AI_PROVIDER -match 'openai|custom|azure')) {

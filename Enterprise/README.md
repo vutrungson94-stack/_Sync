@@ -2,7 +2,7 @@
 
 This directory is the **contract layer** for selling _Sync into enterprises. It
 is intentionally **not** part of the sync live path (`Modules/`, `gsync.ps1`),
-so it can evolve without touching the 309-test suite or the CI gate.
+so it can evolve without touching the 317-test suite or the CI gate.
 
 ## Layout
 

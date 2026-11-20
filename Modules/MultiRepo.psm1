@@ -300,7 +300,7 @@ function Start-MultiRepoSync {
     param(
         [Parameter(Mandatory)][string]$RootRepoPath,
         [string]$ConfigPath = 'gsync.config.json',
-        [ValidateRange(1, 16)][int]$MaxParallel = 0,
+        [ValidateRange(1, 64)][int]$MaxParallel = 0,
         [ValidateSet('ff-only', 'rebase', 'fetch')][string]$PullMode = '',
         [ValidateSet('git', 'pipeline')][string]$Mode = '',
         # Overridable so pipeline mode is testable: the real default is the

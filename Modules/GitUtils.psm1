@@ -110,15 +110,38 @@ function Clear-GitLock {
     param([string]$Path)
     $base = if ($Path) { $Path } else { (Get-Location).Path }
     $lockFile = Join-Path $base ".git/index.lock"
-    if (Test-Path $lockFile) {
-        Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.lockDetected') -Level Warn
-        Remove-Item $lockFile -Force -ErrorAction SilentlyContinue
-        if (Test-Path $lockFile) {
-            Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.lockDeleteFailed') -Level Error
-            return $false   # ← Don't throw; caller handles $false
+    if (-not (Test-Path $lockFile)) { return $true }
+    # Multi-process safety: never delete a lock that a live git process is
+    # actually holding on this repository. Only treat the lock as stale (and
+    # removable) when no git process references this path. Best-effort: if we
+    # cannot determine ownership, fall through to the legacy delete behaviour.
+    $liveHolder = $false
+    try {
+        $fullBase = [System.IO.Path]::GetFullPath($base).TrimEnd('\', '/')
+        $gitProcs = @(Get-Process -Name 'git' -ErrorAction SilentlyContinue)
+        foreach ($gp in $gitProcs) {
+            $cmdLine = ''
+            try {
+                $cim = Get-CimInstance -ClassName Win32_Process -Filter "ProcessId = $($gp.Id)" -ErrorAction SilentlyContinue
+                if ($cim) { $cmdLine = [string]$cim.CommandLine }
+            } catch { $cmdLine = '' }
+            if ($cmdLine -and $cmdLine.IndexOf($fullBase, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                $liveHolder = $true
+                break
+            }
         }
-        Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.lockDeleted') -Level Success
+    } catch { $liveHolder = $false }
+    if ($liveHolder) {
+        Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.lockDeleteFailed') -Level Warn
+        return $false
     }
+    Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.lockDetected') -Level Warn
+    Remove-Item $lockFile -Force -ErrorAction SilentlyContinue
+    if (Test-Path $lockFile) {
+        Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.lockDeleteFailed') -Level Error
+        return $false
+    }
+    Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.lockDeleted') -Level Success
     return $true
 }
 
@@ -236,19 +259,34 @@ function Invoke-GitPull {
 }
 
 function Invoke-GitPush {
-    param([string]$RemoteName, [string]$Branch, [string]$Upstream, [bool]$RemoteExists, [int]$Retry = 3)
+    param([string]$RemoteName, [string]$Branch, [string]$Upstream, [bool]$RemoteExists, [int]$Retry = 3, [switch]$ForceWithLease)
+    # Multi-machine safety: a push can be rejected because another machine
+    # (or another process) advanced the remote in the meantime. Instead of
+    # failing outright we fetch, rebase onto the new tip and retry, aborting
+    # any half-finished rebase so the working tree is never left mid-rebase.
     for ($i = 1; $i -le $Retry; $i++) {
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.pushAttempt' -MessageArgs @($Branch, $RemoteName, $i, $Retry)) -Level Info
         if (-not $RemoteExists) {
-            & git push --set-upstream $RemoteName $Branch
+            if ($ForceWithLease) { & git push --force-with-lease --set-upstream $RemoteName $Branch } else { & git push --set-upstream $RemoteName $Branch }
         } else {
-            & git push $RemoteName $Branch
+            if ($ForceWithLease) { & git push --force-with-lease $RemoteName $Branch } else { & git push $RemoteName $Branch }
         }
         if ($LASTEXITCODE -eq 0) { return $true }
         if ($i -lt $Retry) {
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.pushFailedRebase') -Level Warn
+            # Abort any leftover rebase state before attempting a fresh one.
+            $rebaseDir = $null
+            try { $rebaseDir = & git rev-parse --git-dir 2>$null } catch { $rebaseDir = $null }
+            if ($rebaseDir -and ((Test-Path (Join-Path $rebaseDir 'rebase-merge')) -or (Test-Path (Join-Path $rebaseDir 'rebase-apply')))) {
+                & git rebase --abort 2>$null | Out-Null
+            }
+            # Fetch the latest remote tip first; this is what a concurrent
+            # push from another machine would have advanced.
+            & git fetch $RemoteName $Upstream 2>&1 | Out-Null
             & git pull --rebase $RemoteName $Upstream
             if ($LASTEXITCODE -ne 0) {
+                # Leave the tree clean: abort the in-flight rebase if any.
+                & git rebase --abort 2>$null | Out-Null
                 Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.rebasePullFailedPush')
                 return $false
             }

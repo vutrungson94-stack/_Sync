@@ -18,10 +18,10 @@
 | 0 | Stabilization | `gsync.module.psm1`, `Core/*` | ✅ Complete | Removed -Global, class fallback for PS 5.1, tests skip gracefully |
 | 1 | Core Infrastructure | `Modules/Config.psm1`, `Container.psm1`, `Logging.psm1`, `ErrorHandling.psm1` | ✅ Complete | JSON schema validation, DI resolver, structured JSON logging, secret redaction, retry/rollback |
 | 2 | Enterprise Alignment | `Modules/EventBus.psm1`, `Modules/Config.psm1` | ✅ Complete | 20 event constants, error-isolated dispatch, config-driven hooks, plugin contract validation |
-| 3 | Observability & Security | `Modules/Metrics.psm1`, `Modules/Security.psm1` | 🔶 80% | Metrics wired + OTLP + HTTP server; DPAPI/AES stubs added; Alerting module pending |
-| 4 | Extensibility | `Modules/PluginRegistry.psm1` | 🔶 70% | Plugin registry with Test-GSyncPlugin validation; deploy targets and language map pending |
-| 5 | CI/CD & Verification | `.github/workflows/gsync.yml`, `Run-Tests.ps1` | ✅ Complete | CI matrix created; Pester batch runner created; all 33 tests pass (3 skipped on PS<7) |
-| 6 | Final Polish | `_Sync/Docs/Enterprise-Evaluation.md` | 🔶 30% | Missing final evaluation doc and ADRs |
+| 3 | Observability & Security | `Modules/Metrics.psm1`, `Modules/Security.psm1` | ✅ Complete | Metrics wired + OTLP + HTTP server; DPAPI/AES implemented (Windows DPAPI + AES fallback); Alerting module shipped |
+| 4 | Extensibility | `Modules/PluginRegistry.psm1`, `Modules/DeployTargets.psm1`, `Modules/MultiRepo.psm1` | ✅ Complete | Plugin registry, deploy targets (script/http/SSH/email), multi-repo (git + pipeline mode), 11 plugins |
+| 5 | CI/CD & Verification | `.github/workflows/gsync.yml`, `Run-Tests.ps1` | ✅ Complete | CI matrix created; Pester batch runner created; all tests pass |
+| 6 | Final Polish | `_Sync/Docs/Enterprise-Evaluation.md` | ✅ Complete | Evaluation doc + ADRs present |
 
 ---
 

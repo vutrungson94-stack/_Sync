@@ -20,7 +20,7 @@ not grade them, and no evidence below comes from them.
 
 | Capability | Measured |
 |---|---|
-| Pester suite | 309 passed, 0 failed, 0 skipped (46 test files) |
+| Pester suite | 317 passed, 0 failed, 0 skipped (46 test files) |
 | SelfTest | 11/11 gates, parse 103 files, 3/3 process-metric classes at parity, mean 1.0 |
 | Quality/coverage floors | floors 1.0 (adoption), floor 55 (coverage); coverage measured 58.11%, ratcheted up only after measured |
 | CI main-workflow, 90d | 38 success / 23 failure / 3 cancelled; change-failure rate 37.70% (64 runs, regenerated 2026-11-19) |
@@ -50,4 +50,5 @@ not grade them, and no evidence below comes from them.
 3. CAR closure-effectiveness: **one record** (`car-2026-11-16-001`), not a population sample.
 4. SCAMPI appraisal: **none performed** — no lead appraiser, no sponsor, no interviews.
 5. CI failure data exists (`Tests/ci-run-history.json`) but is **not an escape-rate SLO** and is not labeled as one.
+
 

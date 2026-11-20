@@ -11,7 +11,7 @@ gate (fixture-proven; first record `car-2026-11-16-001` closed with CI run
 numbers), and aligns every number in this document to the corrected baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **309 passed, 0 failed, 0 skipped** (46 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **317 passed, 0 failed, 0 skipped** (46 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 103 files, config, module, dependencies 43,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
@@ -119,7 +119,7 @@ the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
 `Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
 branch wired to a `$script:EventManager` nothing ever assigned — plus its two
 unused locale keys. Final measured state: i18nProseCoverage **270/270**,
-localeKeyWiring **302/302**, mean adoption 1.0. Full suite **309 passed**
+localeKeyWiring **302/302**, mean adoption 1.0. Full suite **317 passed**
 (38 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
 177 tests / 37.98% coverage / 7 classes parity in this document were
 corrected to the measured values — and the coverage floor was ratcheted
@@ -169,6 +169,7 @@ certification. That is exactly what it says on the tin.
 - Cross-link: the sibling tool `_Build` enforces the same process against its
   own baselines. Neither weakens the other; neither stands in for the other's
   evidence.
+
 
 
 
