@@ -697,13 +697,19 @@ function Start-GSync {
         $aiEnabled = $true
         if ([string]::IsNullOrWhiteSpace($aiLocale)) { $aiLocale = 'en' }
     }
-    if (-not [string]::IsNullOrWhiteSpace($CommitMessage)) {
-        $msg = $CommitMessage
-        $aiEnabled = $false
-    } elseif ($aiEnabled -and (Get-Command New-AiCommitSummary -ErrorAction SilentlyContinue)) {
-        $suggestion = New-AiCommitSummary -ChangedFiles @($staged) -Locale $aiLocale -Config $cfg
-    } else {
-        $suggestion = New-CommitMessageSuggestion -StagedFiles $staged
+    # AI commit is prioritised: try it first. Only when it fails/returns
+    # empty do we fall back to the custom message (if supplied) and then the
+    # deterministic heuristic.
+    $suggestion = $null
+    if ($aiEnabled -and (Get-Command New-AiCommitSummary -ErrorAction SilentlyContinue)) {
+        try { $suggestion = New-AiCommitSummary -ChangedFiles @($staged) -Locale $aiLocale -Config $cfg } catch { $suggestion = $null }
+    }
+    if ([string]::IsNullOrWhiteSpace($suggestion)) {
+        if (-not [string]::IsNullOrWhiteSpace($CommitMessage)) {
+            $suggestion = $CommitMessage
+        } else {
+            $suggestion = New-CommitMessageSuggestion -StagedFiles $staged
+        }
     }
     if ([string]::IsNullOrWhiteSpace($msg)) {
         if (-not (Test-InteractiveSession)) {

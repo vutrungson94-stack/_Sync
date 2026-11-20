@@ -159,6 +159,49 @@ function Invoke-AiCommitProviderPollinations {
     return $null
 }
 
+function Invoke-AiCommitProviderGemini {
+    <#
+    .SYNOPSIS
+        Google Gemini (free tier / customer's own account).
+    .DESCRIPTION
+        Uses Gemini's OpenAI-compatible endpoint. Requires a key from the
+        customer's own Google account (env GEMINI_API_KEY or GOOGLE_API_KEY).
+        Free tier available. Returns $null on any failure.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string[]]$Files,
+        [string]$Locale = 'en',
+        [int]$TimeoutSec = 15
+    )
+    $key = $env:GEMINI_API_KEY
+    if ([string]::IsNullOrWhiteSpace($key)) { $key = $env:GOOGLE_API_KEY }
+    if ([string]::IsNullOrWhiteSpace($key)) { return $null }
+
+    $fileList = ($Files -join "`n")
+    $system = 'You are a commit-message generator. Reply with ONLY a conventional commit message: a subject line (max 72 chars), optionally a blank line and a short bullet body. No markdown fences, no explanation, no quotes.'
+    $user = "Locale: $Locale`nChanged files:`n$fileList`nGenerate a concise conventional commit message."
+
+    $model = $env:GSYNC_AI_MODEL
+    if ([string]::IsNullOrWhiteSpace($model)) { $model = 'gemini-2.0-flash' }
+    $endpoint = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+    try {
+        $body = @{
+            model       = $model
+            messages    = @(
+                @{ role = 'system'; content = $system }
+                @{ role = 'user'; content = $user }
+            )
+            temperature = 0.3
+            max_tokens  = 200
+        } | ConvertTo-Json -Depth 6
+        $resp = Invoke-RestMethod -Uri $endpoint -Method Post -Headers @{ Authorization = "Bearer $key" } -Body $body -ContentType 'application/json' -TimeoutSec $TimeoutSec -ErrorAction Stop
+        $text = [string]$resp.choices[0].message.content
+        if (-not [string]::IsNullOrWhiteSpace($text)) { return $text.Trim() }
+    } catch { }
+    return $null
+}
+
 function Get-HeuristicCommitMessage {
     param(
         [Parameter(Mandatory)][string[]]$Files,
@@ -346,6 +389,11 @@ function New-AiCommitSummary {
         }
     }
     
+    # Gemini (customer's own Google account / free tier).
+    if ([string]::IsNullOrWhiteSpace($aiText)) {
+        try { $aiText = Invoke-AiCommitProviderGemini -Files $files -Locale $eff } catch { $aiText = $null }
+    }
+
     # Zero-config free online fallback (no key required): Pollinations.
     # Tried before the heuristic so customers get a real AI message even
     # without configuring any provider or installing Ollama.
