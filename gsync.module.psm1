@@ -237,9 +237,10 @@ function Start-GSync {
         [string]$ConfigPath,
         [string]$RepoUrl,
         [string]$RemoteName,
-        [switch]$DryRun,
-        [string]$Locale = 'en'
-    )
+    [switch]$DryRun,
+    [string]$Locale = 'en',
+    [string]$CommitMessage = ''
+)
 
     # Run state. The CorrelationId, TenantId, SessionId and the state/log
     # paths come from the Core SyncContext (New-SyncContext) - the module
@@ -696,16 +697,21 @@ function Start-GSync {
         $aiEnabled = $true
         if ([string]::IsNullOrWhiteSpace($aiLocale)) { $aiLocale = 'en' }
     }
-    if ($aiEnabled -and (Get-Command New-AiCommitSummary -ErrorAction SilentlyContinue)) {
+    if (-not [string]::IsNullOrWhiteSpace($CommitMessage)) {
+        $msg = $CommitMessage
+        $aiEnabled = $false
+    } elseif ($aiEnabled -and (Get-Command New-AiCommitSummary -ErrorAction SilentlyContinue)) {
         $suggestion = New-AiCommitSummary -ChangedFiles @($staged) -Locale $aiLocale -Config $cfg
     } else {
         $suggestion = New-CommitMessageSuggestion -StagedFiles $staged
     }
-    if (-not (Test-InteractiveSession)) {
-        $msg = $suggestion
-    } else {
-        $inp = Read-Host (Get-LocaleMessage -Key 'gsync.prompt.commitMessage' -MessageArgs @($suggestion))
-        $msg = if ([string]::IsNullOrWhiteSpace($inp)) { $suggestion } else { $inp }
+    if ([string]::IsNullOrWhiteSpace($msg)) {
+        if (-not (Test-InteractiveSession)) {
+            $msg = $suggestion
+        } else {
+            $inp = Read-Host (Get-LocaleMessage -Key 'gsync.prompt.commitMessage' -MessageArgs @($suggestion))
+            $msg = if ([string]::IsNullOrWhiteSpace($inp)) { $suggestion } else { $inp }
+        }
     }
     if ($PSCmdlet.ShouldProcess("local repository", "Commit changes")) {
         & git commit -m "$msg"

@@ -29,7 +29,8 @@ param(
     [string]$ConfigPath = 'gsync.config.json',
     [string]$RepoUrl    = '',
     [string]$RemoteName = '',
-    [string]$Locale     = 'en'
+    [string]$Locale     = 'en',
+    [string]$CommitMessage = ''
 )
 
 Set-StrictMode -Version 1.0
@@ -403,6 +404,7 @@ $params = @{
 if ($RepoUrl)    { $params['RepoUrl']    = $RepoUrl }
 if ($RemoteName) { $params['RemoteName'] = $RemoteName }
 if ($Locale)     { $params['Locale']     = $Locale }
+if ($CommitMessage) { $params['CommitMessage'] = $CommitMessage }
 
 Start-GSync @params | Out-Null
 

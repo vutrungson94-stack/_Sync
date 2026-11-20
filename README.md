@@ -45,6 +45,7 @@ Works on Windows, Linux, and macOS with PowerShell 5.1+ / pwsh 7+.
 | `-RepoUrl`        | Clone/init repository from this URL                 |
 | `-RemoteName`     | Git remote name (default: `origin`)                 |
 | `-LogLevel`       | Logging: `Error`, `Warn`, `Info`, `Debug`           |
+| `-CommitMessage`  | Use this commit message instead of AI/heuristic (skips prompt) |
 
 ## Running From a Parent Folder
 Do not run `gsync` from a folder that only contains `_Build`, `_Sync`, and `_Tests`.
