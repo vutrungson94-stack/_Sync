@@ -300,5 +300,11 @@
   "gsync.err.divergedQualityWinner": "Abweichende Commits ohne eindeutigen Qualitätsgewinner. Abbruch zum Schutz des Repositories.",
   "gsync.err.pushFailed": "Push fehlgeschlagen.",
   "gsync.err.pushFailedMultipleAttempts": "Push nach mehreren Versuchen fehlgeschlagen.",
-  "gsync.err.notProjectRoot": "{0} enthält andere Repositories und ist selbst kein Projekt. Zeigen Sie gsync auf ein Projektverzeichnis; die Erstellung von Git-Zustand außerhalb eines Projekts wird verweigert."
+  "gsync.err.notProjectRoot": "{0} enthält andere Repositories und ist selbst kein Projekt. Zeigen Sie gsync auf ein Projektverzeichnis; die Erstellung von Git-Zustand außerhalb eines Projekts wird verweigert.",
+  "gsync.msg.steps.executed": "Schritt '{0}' abgeschlossen.",
+  "gsync.msg.steps.failed": "Schritt '{0}' fehlgeschlagen: {1}",
+  "gsync.err.preferRemoteBlocked": "Remote wurde von der Qualitätsprüfung bevorzugt, aber git reset --hard ist deaktiviert (git.safety.allowPreferRemoteReset). Konflikt manuell lösen.",
+  "gsync.msg.slo.result": "SLO: {0} ({1}) | Änderungsfehler-Kontrolle: {2} ({3})",
+  "gsync.msg.crossproject.result": "Projektübergreifender Bericht: {0} Projekte, {1} übernommen",
+  "gsync.err.incidentInputMissing": "Eingabedatei für Vorfälle nicht gefunden: {0}"
 }

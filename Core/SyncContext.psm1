@@ -25,6 +25,31 @@ Set-StrictMode -Version 1.0
     return ,$fixed
 }
 
+# One owner for the state key. GSYNC_STATE_KEY and GSYNC_ENCRYPTION_KEY are
+# aliases; a config key is supported but must never be committed. The key id
+# is a hash prefix, not the key: it lets a reader reject a wrong key before
+# attempting decryption instead of silently reading garbage.
+function Get-SyncStateKey {
+    param($Config = $null)
+    $key = ''
+    if ($Config -and $Config.security -and $Config.security.encryptionKey) { $key = [string]$Config.security.encryptionKey }
+    if (-not $key) { $key = [string][Environment]::GetEnvironmentVariable('GSYNC_STATE_KEY') }
+    if (-not $key) { $key = [string][Environment]::GetEnvironmentVariable('GSYNC_ENCRYPTION_KEY') }
+    if ([string]::IsNullOrWhiteSpace($key)) { return $null }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hash = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($key))
+        $id = ([System.BitConverter]::ToString($hash) -replace '-', '').Substring(0, 16).ToLowerInvariant()
+    } finally { $sha.Dispose() }
+    return [PSCustomObject]@{ Key = $key; Bytes = (Get-SyncAesKeyBytes -Key $key); Id = $id }
+}
+
+function Get-SyncStateMac {
+    param([byte[]]$KeyBytes, [byte[]]$Data)
+    $hmac = [System.Security.Cryptography.HMACSHA256]::new([byte[]]$KeyBytes)
+    try { return $hmac.ComputeHash([byte[]]$Data) } finally { $hmac.Dispose() }
+}
+
 if ($PSVersionTable.PSVersion.Major -ge 7) {
     class SyncContext {
         [string]$ScriptRoot
@@ -93,7 +118,7 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
         }
 
         [int] GetErrorCountByCategory([string]$category) {
-            return ($this.Errors | Where-Object { $_.Category -eq $category }).Count
+            return @($this.Errors | Where-Object { $_.Category -eq $category }).Count
         }
 
         [void] SetPhase([string]$phase) {
@@ -120,7 +145,7 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
             if (-not (Test-Path $this.StateFilePath)) { return $null }
             try {
                 $raw = Get-Content $this.StateFilePath -Raw -EA Stop
-                if ($raw -match '^GSYNC:1:') {
+                if ($raw -match '^GSYNC:[0-9]+:') {
                     return $this.UnprotectState()
                 }
                 $state = $raw | ConvertFrom-Json -EA Stop
@@ -146,6 +171,24 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
             try {
                 $content = Get-Content $this.StateFilePath -Raw
                 $bytes = [System.Text.Encoding]::UTF8.GetBytes($content)
+                # Authenticated encryption (encrypt-then-MAC) with AES-256 +
+                # HMAC-SHA256. Works on PS 5.1 and PS 7; the key id lets the
+                # reader reject a rotated/wrong key before decrypting.
+                $stateKey = Get-SyncStateKey -Config $this.Config
+                if ($stateKey) {
+                    $aes = [System.Security.Cryptography.Aes]::Create()
+                    try {
+                        $aes.Key = [byte[]]$stateKey.Bytes
+                        $aes.GenerateIV()
+                        $encryptor = $aes.CreateEncryptor()
+                        $cipher = $encryptor.TransformFinalBlock($bytes, 0, $bytes.Length)
+                        $mac = Get-SyncStateMac -KeyBytes $stateKey.Bytes -Data ([byte[]]($aes.IV + $cipher))
+                        $payload = 'GSYNC:2:AESHMAC:{0}:{1}:{2}:{3}' -f $stateKey.Id,
+                            [Convert]::ToBase64String($aes.IV), [Convert]::ToBase64String($cipher), [Convert]::ToBase64String($mac)
+                        Set-Content $this.StateFilePath -Value $payload -Encoding UTF8 -Force
+                        return
+                    } finally { $aes.Dispose() }
+                }
                 $dpapiType = [Type]::GetType('System.Security.Cryptography.ProtectedData')
                 if ($dpapiType) {
                     $dpsType = [Type]::GetType('System.Security.Cryptography.DataProtectionScope')
@@ -163,8 +206,8 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
                 $encryptionKey = $null
                 if ($this.Config.security.encryptionKey) {
                     $encryptionKey = $this.Config.security.encryptionKey
-                } elseif ($env:GSYNC_ENCRYPTION_KEY) {
-                    $encryptionKey = $env:GSYNC_ENCRYPTION_KEY
+                } elseif ($(if ($env:GSYNC_ENCRYPTION_KEY) { $env:GSYNC_ENCRYPTION_KEY } else { $env:GSYNC_STATE_KEY })) {
+                    $encryptionKey = $(if ($env:GSYNC_ENCRYPTION_KEY) { $env:GSYNC_ENCRYPTION_KEY } else { $env:GSYNC_STATE_KEY })
                 }
                 if (-not $encryptionKey) { return }
                 $keyBytes = Get-SyncAesKeyBytes -Key $encryptionKey
@@ -189,6 +232,45 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
             if (-not (Test-Path $this.StateFilePath)) { return $null }
             if (-not $this.Config -or -not $this.Config.security -or -not $this.Config.security.encryptStateFiles) { return $null }
             $content = Get-Content $this.StateFilePath -Raw -EA Stop
+            if ($content -match '^GSYNC:2:AESHMAC:') {
+                $parts = ([string]$content).Trim() -split ':'
+                if ($parts.Count -eq 7) {
+                    $stateKey = Get-SyncStateKey -Config $this.Config
+                    if (-not $stateKey -or $parts[3] -ne $stateKey.Id) { return $null }
+                    try {
+                        $iv = [Convert]::FromBase64String($parts[4])
+                        $cipher = [Convert]::FromBase64String($parts[5])
+                        $expectedMac = [Convert]::FromBase64String($parts[6])
+                        $actualMac = Get-SyncStateMac -KeyBytes $stateKey.Bytes -Data ([byte[]]($iv + $cipher))
+                        if ([Convert]::ToBase64String($expectedMac) -ne [Convert]::ToBase64String($actualMac)) { return $null }
+                        $aes = [System.Security.Cryptography.Aes]::Create()
+                        $plain = [byte[]]@()
+                        try {
+                            $aes.Key = [byte[]]$stateKey.Bytes
+                            $aes.IV = $iv
+                            $decryptor = $aes.CreateDecryptor()
+                            $plain = $decryptor.TransformFinalBlock($cipher, 0, $cipher.Length)
+                        } finally { $aes.Dispose() }
+                        $text = [System.Text.Encoding]::UTF8.GetString($plain)
+                        Set-Content $this.StateFilePath -Value $text -Encoding UTF8 -Force
+                        return ($text | ConvertFrom-Json -EA Stop)
+                    } catch { return $null }
+                }
+            }
+            if ($content -match '^GSYNC:3:AES:') {
+                $stateKey = Get-SyncStateKey -Config $this.Config
+                $keyId = ([string]($content -split "`n", 2)[0]).Split(':')[3]
+                if (-not $stateKey -or $keyId -ne $stateKey.Id) { return $null }
+                try {
+                    $payload = ([string]($content -split "`n", 2)[1]).Trim()
+                    $secure = ConvertTo-SecureString -String $payload -Key $stateKey.Bytes
+                    $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+                    $text = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+                    [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+                    Set-Content -LiteralPath $this.StateFilePath -Value $text -Encoding UTF8 -Force
+                    return ($text | ConvertFrom-Json -EA Stop)
+                } catch { return $null }
+            }
             if ($content -match '^GSYNC:1:DPAPI') {
                 $payload = $content -replace '^GSYNC:1:DPAPI`n', ''
                 $dpapiType = [Type]::GetType('System.Security.Cryptography.ProtectedData')
@@ -212,8 +294,8 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
                     $encryptionKey = $null
                     if ($this.Config.security.encryptionKey) {
                         $encryptionKey = $this.Config.security.encryptionKey
-                    } elseif ($env:GSYNC_ENCRYPTION_KEY) {
-                        $encryptionKey = $env:GSYNC_ENCRYPTION_KEY
+                    } elseif ($(if ($env:GSYNC_ENCRYPTION_KEY) { $env:GSYNC_ENCRYPTION_KEY } else { $env:GSYNC_STATE_KEY })) {
+                        $encryptionKey = $(if ($env:GSYNC_ENCRYPTION_KEY) { $env:GSYNC_ENCRYPTION_KEY } else { $env:GSYNC_STATE_KEY })
                     }
                     if (-not $encryptionKey) { return $null }
                     $keyBytes = Get-SyncAesKeyBytes -Key $encryptionKey
@@ -230,8 +312,8 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
                     $encryptionKey = $null
                     if ($this.Config.security.encryptionKey) {
                         $encryptionKey = $this.Config.security.encryptionKey
-                    } elseif ($env:GSYNC_ENCRYPTION_KEY) {
-                        $encryptionKey = $env:GSYNC_ENCRYPTION_KEY
+                    } elseif ($(if ($env:GSYNC_ENCRYPTION_KEY) { $env:GSYNC_ENCRYPTION_KEY } else { $env:GSYNC_STATE_KEY })) {
+                        $encryptionKey = $(if ($env:GSYNC_ENCRYPTION_KEY) { $env:GSYNC_ENCRYPTION_KEY } else { $env:GSYNC_STATE_KEY })
                     }
                     if (-not $encryptionKey) { return $null }
                     $secureString = [System.Convert]::FromBase64String($content)
@@ -300,8 +382,11 @@ function New-SyncContext {
         $errors = [System.Collections.ArrayList]@()
         $logDir = Join-Path $ScriptRoot 'logs'
         if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
-        $logFile = Join-Path $logDir ".gsync_${tenantId}.log"
-        $stateFile = Join-Path $logDir ".gsync_${tenantId}.state"
+        $logName = if ($tenantId -eq 'default') { '.gsync.log' } else { ".gsync_${tenantId}.log" }
+        $stateName = if ($tenantId -eq 'default') { '.gsync.state' } else { ".gsync_${tenantId}.state" }
+        $logFile = Join-Path $logDir $logName
+        # State lives at the script root on BOTH runtimes (PS 7 class above).
+        $stateFile = Join-Path $ScriptRoot $stateName
         $ctx = [PSCustomObject]@{
             ScriptRoot      = $ScriptRoot
             RepoRoot        = (Get-Location).Path
@@ -336,25 +421,79 @@ function New-SyncContext {
         $ctx | Add-Member -MemberType ScriptMethod -Name SetPhase -Value {
             param([string]$phase)
             $this.CurrentPhase = $phase
-            try {
-                $state = @{ version=1; pid=[System.Diagnostics.Process]::GetCurrentProcess().Id; phase=$phase; timestamp=(Get-Date).ToString('o') }
-                $state | ConvertTo-Json -Depth 2 | Out-File $this.StateFilePath -Encoding UTF8 -Force
-            } catch { }
+            $this.SaveState()
         } -Force
         $ctx | Add-Member -MemberType ScriptMethod -Name SaveState -Value {
             try {
-                $state = @{ version=1; pid=[System.Diagnostics.Process]::GetCurrentProcess().Id; phase=$this.CurrentPhase; timestamp=(Get-Date).ToString('o') }
-                $state | ConvertTo-Json -Depth 2 | Out-File $this.StateFilePath -Encoding UTF8 -Force
+                $state = @{ version=1; pid=[System.Diagnostics.Process]::GetCurrentProcess().Id; phase=$this.CurrentPhase; timestamp=(Get-Date).ToString('o'); commitHash=$this.LastCommitHash }
+                $json = $state | ConvertTo-Json -Depth 2
+                $stateKey = $null
+                if ($this.Config -and $this.Config.security -and $this.Config.security.encryptStateFiles) {
+                    $stateKey = Get-SyncStateKey -Config $this.Config
+                }
+                if ($stateKey) {
+                    # Same authenticated envelope as the PS 7 class: AES-256
+                    # ciphertext + HMAC-SHA256 over IV||ciphertext + key id.
+                    $aes = [System.Security.Cryptography.Aes]::Create()
+                    try {
+                        $aes.Key = [byte[]]$stateKey.Bytes
+                        $aes.GenerateIV()
+                        $bytes = [System.Text.Encoding]::UTF8.GetBytes($json)
+                        $cipher = $aes.CreateEncryptor().TransformFinalBlock($bytes, 0, $bytes.Length)
+                        $mac = Get-SyncStateMac -KeyBytes $stateKey.Bytes -Data ([byte[]]($aes.IV + $cipher))
+                        $payload = 'GSYNC:2:AESHMAC:{0}:{1}:{2}:{3}' -f $stateKey.Id,
+                            [Convert]::ToBase64String($aes.IV), [Convert]::ToBase64String($cipher), [Convert]::ToBase64String($mac)
+                        Set-Content -LiteralPath $this.StateFilePath -Value $payload -Encoding UTF8 -Force
+                        return
+                    } finally { $aes.Dispose() }
+                }
+                $json | Out-File $this.StateFilePath -Encoding UTF8 -Force
             } catch { }
         } -Force
-        $ctx | Add-Member -MemberType ScriptMethod -Name LoadState -Value {
+        $null = $ctx | Add-Member -MemberType ScriptMethod -Name LoadState -Value {
             if (-not (Test-Path $this.StateFilePath)) { return $null }
             try {
-                $state = Get-Content $this.StateFilePath -Raw -EA Stop | ConvertFrom-Json -EA Stop
+                $content = Get-Content $this.StateFilePath -Raw -EA Stop
+                if ($content -match '^GSYNC:2:AESHMAC:') {
+                    $parts = ([string]$content).Trim() -split ':'
+                    if ($parts.Count -ne 7) { return $null }
+                    $stateKey = Get-SyncStateKey -Config $this.Config
+                    if (-not $stateKey -or $parts[3] -ne $stateKey.Id) { return $null }
+                    $iv = [Convert]::FromBase64String($parts[4])
+                    $cipher = [Convert]::FromBase64String($parts[5])
+                    $expectedMac = [Convert]::FromBase64String($parts[6])
+                    $actualMac = Get-SyncStateMac -KeyBytes $stateKey.Bytes -Data ([byte[]]($iv + $cipher))
+                    if ([Convert]::ToBase64String($expectedMac) -ne [Convert]::ToBase64String($actualMac)) { return $null }
+                    $aes = [System.Security.Cryptography.Aes]::Create()
+                    try {
+                        $aes.Key = [byte[]]$stateKey.Bytes
+                        $aes.IV = $iv
+                        $plain = $aes.CreateDecryptor().TransformFinalBlock($cipher, 0, $cipher.Length)
+                    } finally { $aes.Dispose() }
+                    $content = [System.Text.Encoding]::UTF8.GetString($plain)
+                }
+                elseif ($content -match '^GSYNC:3:AES:') {
+                    $stateKey = Get-SyncStateKey -Config $this.Config
+                    $keyId = ([string]($content -split "`n", 2)[0]).Split(':')[3]
+                    if (-not $stateKey -or $keyId -ne $stateKey.Id) { return $null }
+                    $payload = ([string]($content -split "`n", 2)[1]).Trim()
+                    $secure = ConvertTo-SecureString -String $payload -Key $stateKey.Bytes
+                    $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+                    $text = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)
+                    [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+                    $content = $text
+                }
+                $state = $content | ConvertFrom-Json -EA Stop
                 $staleMinutes = [int]((Get-Date) - ([datetime]$state.timestamp)).TotalMinutes
                 if ($staleMinutes -gt 120) { Remove-Item $this.StateFilePath -Force -EA SilentlyContinue; return $null }
                 return $state
             } catch { return $null }
+        }
+        $ctx | Add-Member -MemberType ScriptMethod -Name UnprotectState -Value {
+            # PS 7 class exposes this directly; PS 5.1 delegates to LoadState,
+            # which verifies the MAC/key id before returning plaintext.
+            if (-not (Test-Path $this.StateFilePath)) { return $null }
+            return $this.LoadState()
         } -Force
         $ctx | Add-Member -MemberType ScriptMethod -Name ClearState -Value {
             if (Test-Path $this.StateFilePath) { Remove-Item $this.StateFilePath -Force -EA SilentlyContinue }
@@ -370,7 +509,7 @@ function New-SyncContext {
         } -Force
         $ctx | Add-Member -MemberType ScriptMethod -Name GetErrorCountByCategory -Value {
             param([string]$category)
-            return ($this.Errors | Where-Object { $_.Category -eq $category }).Count
+            return @($this.Errors | Where-Object { $_.Category -eq $category }).Count
         } -Force
     }
     $ht = ConvertTo-Hashtable -InputObject $Config
@@ -378,4 +517,4 @@ function New-SyncContext {
     return $ctx
 }
 
-Export-ModuleMember -Function @('New-SyncContext','Get-MachineName','Resolve-SyncTenantId')
+Export-ModuleMember -Function @('New-SyncContext','Get-MachineName','Resolve-SyncTenantId','Get-SyncStateKey','Get-SyncStateMac')

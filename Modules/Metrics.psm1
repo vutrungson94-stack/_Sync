@@ -175,10 +175,23 @@ function Get-MetricsAsPrometheus {
         $output += "# TYPE $($kvp.Key) gauge"
         $output += "$($kvp.Key) $($kvp.Value)"
     }
+    $typed = @{}
     foreach ($kvp in ($script:MetricsHistogram.GetEnumerator() | Sort-Object Name)) {
         $total = ($kvp.Value | Measure-Object -Sum).Sum
         $count = $kvp.Value.Count
-        if ($count -gt 0) {
+        if ($count -le 0) { continue }
+        # Labeled counters are stored as "name{label=value}". Emit real
+        # Prometheus label syntax instead of a bogus histogram type name.
+        if ($kvp.Key -match '^([^{}]+)\{([^{}]*)\}$') {
+            $base = $Matches[1]
+            $labels = $Matches[2]
+            if (-not $typed.ContainsKey($base)) {
+                $typed[$base] = $true
+                $output += "# TYPE $base counter"
+            }
+            $output += "$base{$labels} $total"
+        }
+        else {
             $output += "# TYPE $($kvp.Key) histogram"
             $output += "$($kvp.Key)_sum $total"
             $output += "$($kvp.Key)_count $count"

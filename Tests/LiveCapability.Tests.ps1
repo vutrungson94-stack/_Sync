@@ -45,7 +45,7 @@ Describe 'Rollback end-to-end' {
             $snap = New-SyncSnapshot -Label 'e2e' -SnapshotsDir $snapDir
             $snap | Should -Not -BeNullOrEmpty
             $snap.Id | Should -Not -BeNullOrEmpty
-            Test-Path -LiteralPath (Join-Path $snapDir $snap.Id 'snapshot.json') | Should -BeTrue -Because 'the snapshot metadata must be on disk'
+            Test-Path -LiteralPath (Join-Path (Join-Path $snapDir $snap.Id) 'snapshot.json') | Should -BeTrue -Because 'the snapshot metadata must be on disk'
 
             # A change that must be UNDONE by the restore.
             Set-Content -LiteralPath (Join-Path $repo 'tracked.txt') -Value 'changed-after-snapshot' -Encoding UTF8

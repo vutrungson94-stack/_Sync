@@ -49,7 +49,11 @@ $script:GSyncModules = @(
     'AutoCommit.psm1'
     'SmartCommitRules.psm1'
     'Metrics.psm1'
+    'ReleaseInfo.psm1'
     'SupplyChain.psm1'
+    'Steps.psm1'
+    'ProcessControl.psm1'
+    'CrossProject.psm1'
     'Messages.psm1'
     'Alerting.psm1'
     'PluginRegistry.psm1'
@@ -85,6 +89,72 @@ function Send-GSyncNotification {
     if (Get-Command Send-WebhookNotification -ErrorAction SilentlyContinue) {
         Send-WebhookNotification -Config $Config -Status $Status -Message $Message
     }
+}
+
+function Resolve-GSyncTelemetryEndpoint {
+    param([string]$Endpoint)
+    if ($Endpoint -match '^\$\{env:([^}]+)\}$') {
+        return [string][Environment]::GetEnvironmentVariable($Matches[1])
+    }
+    return [string]$Endpoint
+}
+
+# Single owner for the run outcome. Previously the success counter lived at the
+# very end of Start-GSync, so a failed sync produced no metric at all, the
+# Prometheus exposition was never written, and spans were ended but never
+# exported. Every exit - success or failure - now goes through this helper.
+function Add-GSyncOutcomeMetric {
+    [CmdletBinding()]
+    param(
+        [ValidateSet('success', 'failure', 'dry-run')][string]$Status,
+        $Config = $null
+    )
+    if (-not (Get-Command New-SyncMetricCounter -ErrorAction SilentlyContinue)) { return }
+    try {
+        New-SyncMetricCounter -Name 'gsync_sync_total' -Help 'Total gsync runs' | Out-Null
+        Add-SyncMetric -Name 'gsync_sync_total' -Value 1 -Labels @{ status = $Status } | Out-Null
+        $start = if ($script:GSync -and $script:GSync.StartTime) { [datetime]$script:GSync.StartTime } else { Get-Date }
+        $seconds = [math]::Round(((Get-Date) - $start).TotalSeconds, 3)
+        Set-MetricGauge -Name 'gsync_sync_duration_seconds' -Value $seconds | Out-Null
+
+        if ($script:GSyncSpanId -and (Get-Command End-SyncSpan -ErrorAction SilentlyContinue)) {
+            $spanCode = if ($Status -eq 'failure') { 2 } else { 1 }
+            $null = End-SyncSpan -SpanId $script:GSyncSpanId -StatusCode $spanCode -StatusMessage "gsync: $Status"
+        }
+
+        $cfg = if ($null -ne $Config) { $Config } else { $script:GSyncConfig }
+        if (-not $cfg -or -not $cfg.telemetry) { return }
+        $telemetry = $cfg.telemetry
+
+        if ($telemetry.enabled -and $telemetry.prometheus -and $telemetry.prometheus.enabled -and
+            (Get-Command Get-MetricsAsPrometheus -ErrorAction SilentlyContinue)) {
+            $outPath = if ($telemetry.prometheus.outputPath) { [string]$telemetry.prometheus.outputPath } else { 'build-reports/prometheus.txt' }
+            if (-not [System.IO.Path]::IsPathRooted($outPath)) { $outPath = Join-Path (Split-Path -Parent $PSScriptRoot) $outPath }
+            $dir = Split-Path -Parent $outPath
+            if (-not (Test-Path -LiteralPath $dir -PathType Container)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+            Get-MetricsAsPrometheus | Set-Content -LiteralPath $outPath -Encoding UTF8
+        }
+
+        if ($telemetry.enabled -and $telemetry.otel -and $telemetry.otel.enabled) {
+            $endpoint = Resolve-GSyncTelemetryEndpoint -Endpoint ([string]$telemetry.otel.endpoint)
+            if ($endpoint) {
+                $null = Push-MetricsOtlp -Endpoint $endpoint -ServiceName 'gsync'
+                $null = Push-SyncTraces -Endpoint $endpoint -ServiceName 'gsync'
+            }
+        }
+    } catch { }
+}
+
+function Stop-GSyncRun {
+    [CmdletBinding()]
+    param([int]$Code = 0)
+    if (-not $script:GSyncOutcomeRecorded) {
+        $status = if ($Code -eq 0) { 'success' } else { 'failure' }
+        Add-GSyncOutcomeMetric -Status $status -Config $script:GSyncConfig
+        $script:GSyncOutcomeRecorded = $true
+    }
+    try { Stop-Log } catch { }
+    exit $Code
 }
 
 # Hook management
@@ -169,7 +239,7 @@ function Restore-GSyncStash {
     $message = Get-LocaleMessage -Key 'gsync.msg.git.stashPopAborted'
     Write-GSyncError $message
     Send-GSyncNotification -Config $Config -Status 'failure' -Message $message
-    exit 1
+    Stop-GSyncRun -Code 1
 }
 
 function Invoke-EnabledSyncPlugins {
@@ -190,19 +260,32 @@ function Invoke-EnabledSyncPlugins {
         [string]$WorkingDir
     )
     if (-not (Get-Command Register-Plugins -ErrorAction SilentlyContinue)) { return }
+    $pluginRoots = New-Object System.Collections.Generic.List[string]
     $pluginRoot = Join-Path $PSScriptRoot 'Plugins'
-    if (-not (Test-Path -LiteralPath $pluginRoot)) { return }
+    if (Test-Path -LiteralPath $pluginRoot) { $pluginRoots.Add($pluginRoot) }
 
-    $enabled = @(); $disabled = @()
+    $enabled = @(); $disabled = @(); $failurePolicy = 'continue'; $isolation = 'none'
     try {
         if ($Config -and $Config.plugins) {
             if ($null -ne $Config.plugins.enabledPlugins) { $enabled = @($Config.plugins.enabledPlugins) }
             if ($null -ne $Config.plugins.disabledPlugins) { $disabled = @($Config.plugins.disabledPlugins) }
+            if ($Config.plugins.pluginPaths) {
+                foreach ($extra in @($Config.plugins.pluginPaths)) {
+                    $resolved = [string]$extra
+                    if ($resolved -match '^\$\{env:([^}]+)\}$') {
+                        $resolved = [string][Environment]::GetEnvironmentVariable($Matches[1])
+                    }
+                    if ($resolved -and (Test-Path -LiteralPath $resolved -PathType Container)) { $pluginRoots.Add($resolved) }
+                }
+            }
+            if ($Config.plugins.failurePolicy) { $failurePolicy = [string]$Config.plugins.failurePolicy }
+            if ($Config.plugins.isolation) { $isolation = [string]$Config.plugins.isolation }
         }
     } catch { }
+    $script:GSyncPluginFailures = 0
 
     try {
-        $null = Register-Plugins -Root $pluginRoot -Enabled $enabled -Disabled $disabled
+        $null = Register-Plugins -Root $pluginRoots.ToArray() -Enabled $enabled -Disabled $disabled
     } catch {
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.registrationFailed' -MessageArgs @($_)) -Level Warn
         return
@@ -220,11 +303,16 @@ function Invoke-EnabledSyncPlugins {
             if (-not $resolved) { continue }
         }
         try {
-            $null = Invoke-PluginCommand -PluginName $p.Name -CommandName $command -WorkingDir $WorkingDir
+            $null = Invoke-PluginCommand -PluginName $p.Name -CommandName $command -WorkingDir $WorkingDir -Isolation $isolation
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.completed' -MessageArgs @($($p.Name))) -Level Info
         } catch {
+            $script:GSyncPluginFailures++
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @($($p.Name), $($_.Exception.Message))) -Level Warn
         }
+    }
+    if ($script:GSyncPluginFailures -gt 0 -and $failurePolicy -eq 'block') {
+        Write-GSyncError (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @($script:GSyncPluginFailures, 'failurePolicy=block'))
+        Stop-GSyncRun -Code 1
     }
 }
 
@@ -265,6 +353,15 @@ function Start-GSync {
         Context         = $ctx
     }
     $global:GSync = $script:GSync
+    $script:GSyncOutcomeRecorded = $false
+    $script:GSyncConfig = $null
+    $script:GSyncSpanId = $null
+    if (Get-Command Start-SyncSpan -ErrorAction SilentlyContinue) {
+        try {
+            $span = Start-SyncSpan -Name 'gsync.sync' -Kind internal -Attributes @{ tenant = [string]$script:GSync.TenantId; correlationId = [string]$correlationId }
+            if ($span -and $span.spanId) { $script:GSyncSpanId = [string]$span.spanId }
+        } catch { }
+    }
 
     # Multi-language support (de, en, es, fr, ja, vi, zh)
     # The module lives in Modules/, not at the tool root. The previous path
@@ -285,7 +382,7 @@ function Start-GSync {
 
     if ($Yes -and $No) {
         Write-GSyncError (Get-LocaleMessage -Key 'gsync.msg.cli.yesAndNo')
-        exit 1
+        Stop-GSyncRun -Code 1
     }
 
     # Initialize logging
@@ -305,15 +402,16 @@ function Start-GSync {
             $rawCfg = Get-Content -LiteralPath $cfgPathForValidation -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
             if (-not (Test-GSyncConfig -Config $rawCfg)) {
                 Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.configValidationFailed')
-                exit 1
+                Stop-GSyncRun -Code 1
             }
         } catch {
             Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.configParseError' -MessageArgs @($_.Exception.Message))
-            exit 1
+            Stop-GSyncRun -Code 1
         }
     }
     $cfg = Import-Config -Path $ConfigPath
-    if (-not $cfg) { exit 1 }
+    if (-not $cfg) { Stop-GSyncRun -Code 1 }
+    $script:GSyncConfig = $cfg
 
     # Re-key the context with the resolved config so the tenant id, the
     # tenant-scoped state file and the tenant-scoped log file are the real
@@ -400,7 +498,7 @@ function Start-GSync {
             }
             if (-not (Test-GSyncDependency -Config $cfg -WorkingDir (Get-Location).Path)) {
                 Write-GSyncError (Get-LocaleMessage -Key 'gsync.msg.dependency.requiredMissing')
-                exit 1
+                Stop-GSyncRun -Code 1
             }
         } catch { }
     }
@@ -418,18 +516,18 @@ function Start-GSync {
     if (-not (Test-GitRepository -Path $projectDir)) {
         if (-not (Test-GitProjectRoot -Path $projectDir)) {
             Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.notProjectRoot' -MessageArgs @($projectDir))
-            exit 1
+            Stop-GSyncRun -Code 1
         }
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.notARepo') -Level Warn
         if (-not (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.initializeOverwrite') -Default "n")) {
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.aborted') -Level Error
-            exit 1
+            Stop-GSyncRun -Code 1
         }
         $repoUrl = if (-not [string]::IsNullOrWhiteSpace($RepoUrl)) { $RepoUrl }
-                   elseif (-not (Test-InteractiveSession)) { Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.needRepoUrl') -Level Error; exit 1 }
+                   elseif (-not (Test-InteractiveSession)) { Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.needRepoUrl') -Level Error; Stop-GSyncRun -Code 1 }
                    else { Read-Host (Get-LocaleMessage -Key 'gsync.prompt.enterUrl') }
         $initOk = Initialize-GitRepository -RepoUrl $repoUrl -Path $projectDir
-        if (-not $initOk) { exit 1 }
+        if (-not $initOk) { Stop-GSyncRun -Code 1 }
     }
 
     # Release lock if any
@@ -449,7 +547,7 @@ function Start-GSync {
             Invoke-GitAbort -ConflictType $inProgress
         } else {
             Invoke-GitConflictHandler -ConflictType $inProgress
-            exit 1
+            Stop-GSyncRun -Code 1
         }
     }
 
@@ -488,7 +586,7 @@ function Start-GSync {
         if ($largeFiles.Count -gt 0) {
             Show-LargeFiles -Files $largeFiles -MaxDisplay 25
             # A dry run reports and stops; it must never abort the preview.
-            if (-not $DryRun -and -not (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.continue') -Default "n")) { exit 1 }
+            if (-not $DryRun -and -not (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.continue') -Default "n")) { Stop-GSyncRun -Code 1 }
         }
     }
 
@@ -497,7 +595,7 @@ function Start-GSync {
     Write-Progress -Activity "Fetching from remote..." -Status "Connecting to $remoteName"
     $fetchResult = Invoke-GitFetch -RemoteName $remoteName -Retry $cfg.git.retryCount
     Write-Progress -Activity "Fetching from remote..." -Completed
-    if (-not $fetchResult) { exit 1 }
+    if (-not $fetchResult) { Stop-GSyncRun -Code 1 }
 
     $commitsAhead, $commitsBehind = Get-AheadBehind -LocalBranch $localBranch -RemoteBranch "$remoteName/$upstream"
     Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.localAhead') "$commitsAhead commit(s)" $(if ($commitsAhead -gt 0) { (Resolve-SafeColor -ColorName 'Warn' -Fallback 'Yellow') } else { (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green') })
@@ -519,8 +617,21 @@ function Start-GSync {
                         # must not destroy local work.
                         Write-Log (Get-LocaleMessage -Key 'gsync.msg.dryRun.skipReset' -MessageArgs @("$remoteName/$upstream")) -Level Info
                     } else {
+                        # A destructive reset must be an explicit operator
+                        # decision, not an automatic side effect of a quality
+                        # heuristic. Default is refusal with a clear message.
+                        $allowReset = $false
+                        try {
+                            if ($cfg.git -and $cfg.git.safety -and $cfg.git.safety.allowPreferRemoteReset) { $allowReset = $true }
+                        } catch { }
+                        if (-not $allowReset) {
+                            Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.preferRemoteBlocked')
+                            Send-GSyncNotification -Config $cfg -Status "failure" -Message "Prefer-remote reset blocked by policy"
+                            Restore-GSyncStash -Config $cfg
+                            Stop-GSyncRun -Code 1
+                        }
                         $null = & git reset --hard "$remoteName/$upstream" 2>&1
-                        if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.remotePreferResetFailed'); exit 1 }
+                        if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.remotePreferResetFailed'); Stop-GSyncRun -Code 1 }
                     }
                     Restore-GSyncStash -Config $cfg
                     Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.safety') "Local fast-forwarded to higher-quality remote side" (Resolve-SafeColor -ColorName 'Warn' -Fallback 'Yellow')
@@ -531,7 +642,7 @@ function Start-GSync {
                     Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.divergedQualityWinner')
                     Send-GSyncNotification -Config $cfg -Status "failure" -Message "Quality tie on diverged sync - manual review"
                     Restore-GSyncStash -Config $cfg
-                    exit 1
+                    Stop-GSyncRun -Code 1
                 }
             }
         }
@@ -563,7 +674,7 @@ function Start-GSync {
                 Restore-GSyncStash -Config $cfg
                 Invoke-GitConflictHandler
                 Invoke-GSyncFailureRecovery -Reason 'git pull failed'
-                exit 1
+                Stop-GSyncRun -Code 1
             }
             Restore-GSyncStash -Config $cfg
             Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.pull') "Success" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
@@ -583,7 +694,7 @@ function Start-GSync {
                 $script:GSync.EndTime = Get-Date
                 Stop-Log
                 Clear-GSyncRollbackStack
-                exit 0
+                Stop-GSyncRun -Code 0
             }
             $pushSuccess = if ($script:GSyncPreferredLocalForcePush) { & git push --force-with-lease $remoteName $localBranch; ($LASTEXITCODE -eq 0) }
                     else { Invoke-GitPush -RemoteName $remoteName -Branch $localBranch -Upstream $upstream -RemoteExists $remoteExists -Retry $cfg.git.retryCount }
@@ -592,20 +703,20 @@ function Start-GSync {
                 Send-GSyncNotification -Config $cfg -Status "failure" -Message "Push failed"
                 Restore-GSyncStash -Config $cfg
                 Invoke-GSyncFailureRecovery -Reason 'push of pending commits failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir
-                exit 1
+                Stop-GSyncRun -Code 1
             }
             Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.push') "Success" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
             $script:GSync.EndTime = Get-Date
             Send-GSyncNotification -Config $cfg -Status "success" -Message "Deployed pending local commits"
             Stop-Log
             Clear-GSyncRollbackStack
-            exit 0
+            Stop-GSyncRun -Code 0
         }
         Write-StepTitle (Get-LocaleMessage -Key 'gsync.step.complete')
         Write-Host (Get-LocaleMessage -Key 'gsync.msg.git.alreadySynced') -ForegroundColor (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
         Send-GSyncNotification -Config $cfg -Status "success" -Message "No local changes"
         Stop-Log
-        exit 0
+        Stop-GSyncRun -Code 0
     }
     # Step 6: Detect sensitive files
     Write-StepTitle (Get-LocaleMessage -Key 'gsync.step.localChanges')
@@ -615,14 +726,14 @@ function Start-GSync {
         $blocked | ForEach-Object { Write-Host "   · $_" -ForegroundColor (Resolve-SafeColor -ColorName 'Err' -Fallback 'Red') }
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.unblockHint') -Level Warn
         Send-GSyncNotification -Config $cfg -Status "failure" -Message "Sensitive files blocked"
-        exit 1
+        Stop-GSyncRun -Code 1
     }
 
     # Step 7: Commit
     if ($DryRun) {
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.dryRun.skipCommit') -Level Info
         Stop-Log
-        exit 0
+        Stop-GSyncRun -Code 0
     }
 
     # Take a working-tree snapshot before the first mutating step and
@@ -649,15 +760,16 @@ function Start-GSync {
     # The shipped plugins (Git, GPG, LFS, Node, Python, Dotnet, Go) run here,
     # between the pull and the commit.
     Invoke-EnabledSyncPlugins -Config $cfg -WorkingDir (Get-Location).Path
+    $null = Invoke-SyncSteps -Config $cfg -Phase 'pre-commit' -Project (Get-Location).Path -ConfigPath $ConfigPath -DryRun:$DryRun
 
     if (-not (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.commitChanges') -Default "y")) {
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.commit') "Skipped" (Resolve-SafeColor -ColorName 'Gray' -Fallback 'DarkGray')
         Stop-Log
-        exit 0
+        Stop-GSyncRun -Code 0
     }
 
     & git add -A
-    if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.addFailed'); Invoke-GSyncFailureRecovery -Reason 'git add failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir; exit 1 }
+    if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.addFailed'); Invoke-GSyncFailureRecovery -Reason 'git add failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir; Stop-GSyncRun -Code 1 }
 
     if ($cfg.artifactUnstage.enabled) {
         Undo-Artifacts -Patterns $cfg.artifactUnstage.patterns -ExtraPatterns $cfg.artifactUnstage.extraPatterns
@@ -667,7 +779,7 @@ function Start-GSync {
     if ($staged.Count -eq 0) {
         Write-Host (Get-LocaleMessage -Key 'gsync.msg.git.noFilesRemaining') -ForegroundColor (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
         Stop-Log
-        exit 0
+        Stop-GSyncRun -Code 0
     }
 
     $aiEnabled = $false
@@ -721,7 +833,7 @@ function Start-GSync {
     }
     if ($PSCmdlet.ShouldProcess("local repository", "Commit changes")) {
         & git commit -m "$msg"
-        if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.commitFailed'); Invoke-GSyncFailureRecovery -Reason 'git commit failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir; exit 1 }
+        if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.commitFailed'); Invoke-GSyncFailureRecovery -Reason 'git commit failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir; Stop-GSyncRun -Code 1 }
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.commit') "Success" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     }
 
@@ -729,7 +841,7 @@ function Start-GSync {
     if (-not (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.pushToRemote') -Default "y")) {
         Write-Host (Get-LocaleMessage -Key 'gsync.msg.git.pushSkipped') -ForegroundColor (Resolve-SafeColor -ColorName 'Gray' -Fallback 'DarkGray')
         Stop-Log
-        exit 0
+        Stop-GSyncRun -Code 0
     }
 
     Write-Progress -Activity "Pushing to remote..." -Status "Pushing $localBranch → $remoteName"
@@ -742,35 +854,16 @@ function Start-GSync {
             Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.pushFailedMultipleAttempts')
             Send-GSyncNotification -Config $cfg -Status "failure" -Message "Push failed"
             Invoke-GSyncFailureRecovery -Reason 'push failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir
-            exit 1
+            Stop-GSyncRun -Code 1
         }
     }
     Write-Progress -Activity "Pushing to remote..." -Completed
 
     $script:GSync.EndTime = Get-Date
     $duration = $script:GSync.EndTime - $script:GSync.StartTime
-    # Observability: record the sync outcome as a metric so the OTLP/Prometheus
-    # pipeline (already shipped by Modules/Metrics.psm1) actually receives data.
-    # Previously the module was imported and never used, so every metric export
-    # was empty. Best-effort: a metrics failure must never fail the sync.
-    if (Get-Command New-SyncMetricCounter -ErrorAction SilentlyContinue) {
-        try {
-            # New-SyncMetricCounter is idempotent. The old existence check used
-            # Get-Metric, which actually records a histogram observation and
-            # returns nothing, so the branch always re-created the counter.
-            New-SyncMetricCounter -Name 'gsync_sync_total' -Help 'Total gsync runs' | Out-Null
-            Add-SyncMetric -Name 'gsync_sync_total' -Value 1 -Labels @{ status = 'success' } | Out-Null
-            Set-MetricGauge -Name 'gsync_sync_duration_seconds' -Value ([math]::Round($duration.TotalSeconds, 3)) | Out-Null
-            # Export only when the operator enabled OTLP. A telemetry outage is
-            # non-fatal, so a failed POST never fails a completed sync.
-            $otel = if ($cfg.telemetry) { $cfg.telemetry.otel } else { $null }
-            if ($cfg.telemetry -and $cfg.telemetry.enabled -and $otel -and $otel.enabled -and $otel.endpoint) {
-                $endpoint = [string]$otel.endpoint
-                if ($endpoint -match '^\$\{env:([^}]+)\}$') { $endpoint = [Environment]::GetEnvironmentVariable($Matches[1]) }
-                if ($endpoint) { Push-MetricsOtlp -Endpoint $endpoint -ServiceName 'gsync' | Out-Null }
-            }
-        } catch { }
-    }
+    # Outcome metrics, Prometheus exposition and trace export are owned by
+    # Add-GSyncOutcomeMetric / Stop-GSyncRun, so success and failure are
+    # measured by the same code path (see the helper near the top of this file).
     # Supply-chain artifacts (SBOM + provenance + policy) used to run only in
     # the self-test, so a normal sync produced no evidence. Generate them at the
     # end of the sync when the feature is enabled. Artifacts land in the
@@ -798,6 +891,8 @@ function Start-GSync {
     } else {
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.warning') -Level Warn
     }
+    $null = Invoke-SyncSteps -Config $cfg -Phase 'post-sync' -Project (Get-Location).Path -ConfigPath $ConfigPath -DryRun:$DryRun
+    $null = Write-GSyncReleaseInfo -Root (Split-Path -Parent $PSScriptRoot)
     Write-StepTitle (Get-LocaleMessage -Key 'gsync.step.completedSeconds' -MessageArgs @($duration.TotalSeconds.ToString('F1'))) (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     Send-GSyncNotification -Config $cfg -Status "success" -Message "Sync completed"
     Stop-Log

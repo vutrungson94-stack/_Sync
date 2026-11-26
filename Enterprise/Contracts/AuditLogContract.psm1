@@ -79,6 +79,16 @@ function Get-AuditTrail {
     return @($entries | Select-Object -Last $Limit)
 }
 
+function Format-SyncAuditTimestamp {
+    param($Value)
+    # PS 7 ConvertFrom-Json turns an ISO 'Z' string into DateTime; PS 5.1
+    # leaves it as a string. Normalize BOTH back to the exact written form so
+    # the hash chain is portable across runtimes.
+    if ($Value -is [datetime]) { return ([datetime]$Value).ToUniversalTime().ToString('o') }
+    if ($Value -is [datetimeoffset]) { return ([datetimeoffset]$Value).ToUniversalTime().ToString('o') }
+    return [string]$Value
+}
+
 function Test-AuditIntegrity {
     [CmdletBinding()]
     param([switch]$Strict)
@@ -90,7 +100,7 @@ function Test-AuditIntegrity {
         if (-not $line) { continue }
         try { $e = $line | ConvertFrom-Json } catch { return $false }
         $rebuild = [ordered]@{
-            ts       = $e.ts.ToString('o')
+            ts       = Format-SyncAuditTimestamp -Value $e.ts
             actor    = $e.actor
             action   = $e.action
             resource = $e.resource

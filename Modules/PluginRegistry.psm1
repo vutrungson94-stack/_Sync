@@ -15,6 +15,9 @@
 # Make the logger available when this module is imported on its own.
 . (Join-Path $PSScriptRoot 'ModuleBootstrap.ps1')
 $script:RegisteredPlugins = @{}
+# Contract version. A plugin may self-report ApiVersion; a mismatch is a hard
+# finding instead of a runtime CommandNotFoundException halfway through a sync.
+$script:PluginApiVersion = '1.0'
 $script:PluginContracts = @{
     Prefixed = @('GetPluginInfo', 'InvokePluginValidate', 'InvokePluginSync')
     Flat     = @('GetPluginInfo', 'InvokePluginBuild', 'InvokePluginTest', 'InvokePluginLint')
@@ -123,14 +126,37 @@ function Test-SyncPluginContract {
     return $null
 }
 
+function Resolve-GSyncPluginPath {
+    param([string]$Path)
+    if (-not $Path) { return '' }
+    if ($Path -match '^\$\{env:([^}]+)\}$') {
+        return [string][Environment]::GetEnvironmentVariable($Matches[1])
+    }
+    return [string]$Path
+}
+
 function Register-Plugins {
     [CmdletBinding()]
     param(
-        [string]$Root = (Join-Path $PSScriptRoot 'Plugins'),
+        [string[]]$Root = @((Join-Path $PSScriptRoot 'Plugins')),
         [string[]]$Enabled = @(),
         [string[]]$Disabled = @()
     )
-    $available = Get-AvailablePlugins -Root $Root
+    # Multiple roots: the shipped Plugins/ folder plus any operator-declared
+    # pluginPaths. Later roots override earlier ones by plugin name, so an
+    # external plugin can replace a shipped one without editing the tool.
+    $available = @()
+    foreach ($pluginRoot in @($Root)) {
+        $resolved = Resolve-GSyncPluginPath -Path ([string]$pluginRoot)
+        if (-not $resolved -or -not (Test-Path -LiteralPath $resolved -PathType Container)) { continue }
+        foreach ($p in @(Get-AvailablePlugins -Root $resolved)) {
+            $existing = -1
+            for ($i = 0; $i -lt $available.Count; $i++) {
+                if ($available[$i].Name -eq $p.Name) { $existing = $i; break }
+            }
+            if ($existing -ge 0) { $available[$existing] = $p } else { $available += $p }
+        }
+    }
     $script:RegisteredPlugins = @{}
     foreach ($p in $available) {
         if ($Disabled -contains $p.Name) { continue }
@@ -147,14 +173,17 @@ function Register-Plugins {
             } elseif (Get-Command 'Get-PluginInfo' -ErrorAction SilentlyContinue) {
                 $info = Get-PluginInfo
             }
+            $apiVersion = ''
+            if ($info -and $info.PSObject.Properties.Name -contains 'ApiVersion') { $apiVersion = [string]$info.ApiVersion }
             $script:RegisteredPlugins[$p.Name] = [PSCustomObject]@{
-                Name      = $p.Name
-                Path      = $p.Path
-                Dir       = $p.Dir
-                Exported  = $exported
-                Info      = $info
-                Contract  = (Test-SyncPluginContract -Exported $exported)
-                LoadedAt  = (Get-Date).ToString('o')
+                Name       = $p.Name
+                Path       = $p.Path
+                Dir        = $p.Dir
+                Exported   = $exported
+                Info       = $info
+                Contract   = (Test-SyncPluginContract -Exported $exported)
+                ApiVersion = $apiVersion
+                LoadedAt   = (Get-Date).ToString('o')
             }
         } catch {
             Write-Warn (Get-LocaleMessage -Key 'gsync.msg.plugin.loadFailed' -MessageArgs @([string]$p.Name, [string]$_))
@@ -188,11 +217,30 @@ function Invoke-PluginCommand {
         [Parameter(Mandatory)][string]$PluginName,
         [Parameter(Mandatory)][string]$CommandName,
         [object[]]$ArgumentList = @(),
-        [string]$WorkingDir
+        [string]$WorkingDir,
+        [ValidateSet('none', 'job')][string]$Isolation = 'none'
     )
     $fn = Resolve-PluginCommand -PluginName $PluginName -CommandName $CommandName
     if (-not $fn) {
         throw (Get-LocaleMessage -Key 'gsync.msg.plugin.noCommand' -MessageArgs @($PluginName, $CommandName))
+    }
+    if ($Isolation -eq 'job') {
+        # Untrusted/third-party plugins run in a child process: a crash, a
+        # global variable or an Exit cannot take down the sync session.
+        $pluginPath = [string]$script:RegisteredPlugins[$PluginName].Path
+        $job = Start-Job -ScriptBlock {
+            param($Path, $Command, $Args, $Dir)
+            Import-Module $Path -Force -DisableNameChecking -ErrorAction Stop
+            if ($Dir) { Set-Location $Dir }
+            & $Command @Args
+        } -ArgumentList @($pluginPath, $fn, $ArgumentList, $WorkingDir)
+        $null = Wait-Job -Job $job -Timeout 120
+        if ($job.State -eq 'Running') { Stop-Job -Job $job; Remove-Job -Job $job -Force; throw (Get-LocaleMessage -Key 'gsync.msg.plugin.noCommand' -MessageArgs @($PluginName, 'timeout')) }
+        $output = @(Receive-Job -Job $job -ErrorAction Stop)
+        $errors = @($job.ChildJobs[0].Error)
+        Remove-Job -Job $job -Force
+        if ($errors.Count -gt 0) { throw ($errors -join ' ') }
+        return $output
     }
     $prev = Get-Location
     try {
@@ -271,6 +319,10 @@ function Test-GSyncPlugin {
     if (-not $reg.Info -or $reg.Info.PSObject.Properties.Count -eq 0) {
         Write-Warn (Get-LocaleMessage -Key 'gsync.msg.plugin.noInfoSchema' -MessageArgs @([string]$PluginName))
     }
+    if ($reg.ApiVersion -and $reg.ApiVersion -ne $script:PluginApiVersion) {
+        Write-PluginGateError "Plugin '$PluginName' declares ApiVersion '$($reg.ApiVersion)', expected '$script:PluginApiVersion'."
+        return $false
+    }
     return $true
 }
 
@@ -306,7 +358,8 @@ function Invoke-SyncPluginGate {
         $reason = ''
         if (-not $reg.Contract) { $ok = $false; $reason = 'no known contract' }
         elseif (-not $reg.Info -or $reg.Info.PSObject.Properties.Count -eq 0) { $ok = $false; $reason = 'missing Get-PluginInfo' }
-        $checks += [PSCustomObject]@{ Plugin = $p.Name; Passed = $ok; Reason = $reason; Contract = $reg.Contract }
+        elseif ($reg.ApiVersion -and $reg.ApiVersion -ne $script:PluginApiVersion) { $ok = $false; $reason = "ApiVersion $($reg.ApiVersion) != $script:PluginApiVersion" }
+        $checks += [PSCustomObject]@{ Plugin = $p.Name; Passed = $ok; Reason = $reason; Contract = $reg.Contract; ApiVersion = $reg.ApiVersion }
         if (-not $ok) {
             $findings += [PSCustomObject]@{ Plugin = $p.Name; Severity = 'error'; Detail = $reason }
         }

@@ -1,11 +1,6 @@
 #Requires -Modules Pester
 #Requires -Version 5.1
 
-if ($PSVersionTable.PSVersion.Major -lt 7) {
-    Write-Host "SKIP: $($PSScriptRoot) requires PowerShell 7+ (current: $($PSVersionTable.PSVersion))" -ForegroundColor Yellow
-    exit 0
-}
-
 # Load test bootstrap
 $bootstrapPath = Join-Path $PSScriptRoot '_TestBootstrap.ps1'
 if (Test-Path $bootstrapPath) {
@@ -158,7 +153,7 @@ Describe "SyncContext" {
             $gitErrors = $ctx.GetErrorsByCategory("GitError")
             $gitErrors.Count | Should -Be 2
             
-            $networkErrors = $ctx.GetErrorsByCategory("NetworkError")
+            $networkErrors = @($ctx.GetErrorsByCategory("NetworkError"))
             $networkErrors.Count | Should -Be 1
         }
         
@@ -213,10 +208,12 @@ Describe "SyncContext" {
             $stateFile = Join-Path $testScriptRoot ".gsync.state"
             Test-Path $stateFile | Should -Be $true
             
-            # Content should be encrypted (GSYNC envelope), never plaintext JSON
+            # Content must be an authenticated GSYNC envelope, never plaintext
+            # JSON. The v2 format adds a key id + HMAC, so do not pin v1 here.
             $content = Get-Content $stateFile -Raw
-            $content | Should -Match '^GSYNC:1:'
+            $content | Should -Match '^GSYNC:[0-9]+:'
             $content | Should -Not -Match '"phase"'
+            $content | Should -Match '^GSYNC:2:AESHMAC:[0-9a-f]{16}:'
         }
         
         It "Should decrypt state file when encrypted" {

@@ -300,5 +300,11 @@
   "gsync.err.divergedQualityWinner": "Validations divergentes sans gagnant de qualité clair. Abandon pour protéger le dépôt.",
   "gsync.err.pushFailed": "Le push a échoué.",
   "gsync.err.pushFailedMultipleAttempts": "Le push a échoué après plusieurs tentatives.",
-  "gsync.err.notProjectRoot": "{0} contient d'autres dépôts et n'est pas lui-même un projet. Pointez gsync vers un répertoire de projet ; la création d'un état git en dehors d'un projet est refusée."
+  "gsync.err.notProjectRoot": "{0} contient d'autres dépôts et n'est pas lui-même un projet. Pointez gsync vers un répertoire de projet ; la création d'un état git en dehors d'un projet est refusée.",
+  "gsync.msg.steps.executed": "Étape '{0}' terminée.",
+  "gsync.msg.steps.failed": "Étape '{0}' a échoué : {1}",
+  "gsync.err.preferRemoteBlocked": "La qualité privilégie le distant, mais git reset --hard est désactivé (git.safety.allowPreferRemoteReset). Résolvez la divergence manuellement.",
+  "gsync.msg.slo.result": "SLO : {0} ({1}) | contrôle des échecs de changement : {2} ({3})",
+  "gsync.msg.crossproject.result": "Rapport inter-projets : {0} projets, {1} adoptés",
+  "gsync.err.incidentInputMissing": "Fichier d'incidents introuvable : {0}"
 }

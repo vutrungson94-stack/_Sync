@@ -298,6 +298,52 @@ if ($SelfTest.IsPresent) {
             exit 1
         }
     }
+    # Process control / SLO gate. Honest by construction: with no incident
+    # feed it reports insufficient-data; it only becomes a gate once real
+    # records exist AND the operator sets slo.enforce = true.
+    $pcFile = Join-Path (Join-Path $PSScriptRoot 'Modules') 'ProcessControl.psm1'
+    if (Test-Path -LiteralPath $pcFile -PathType Leaf) {
+        try {
+            if (-not (Get-Module -Name 'ProcessControl' -ErrorAction SilentlyContinue)) {
+                Import-Module $pcFile -Force -Global -DisableNameChecking -ErrorAction Stop
+            }
+            $pcfgPath = Join-Path $PSScriptRoot 'gsync.config.json'
+            $pcfg = Get-Content -LiteralPath $pcfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($pcfg -and $pcfg.slo -and $pcfg.slo.enabled) {
+                $incidentPath = [string]$pcfg.slo.incidentLedgerPath
+                if (-not [System.IO.Path]::IsPathRooted($incidentPath)) { $incidentPath = Join-Path $PSScriptRoot $incidentPath }
+                $sloResult = Test-GSyncIncidentSlo -LedgerPath $incidentPath -Config $pcfg
+                $controlResult = Test-GSyncChangeFailureControl -HistoryPath (Join-Path $PSScriptRoot 'Tests/ci-run-history.json') -Config $pcfg
+                $sloFindings = if (@($sloResult.Findings).Count -gt 0) { @($sloResult.Findings) -join '; ' } else { '-' }
+                $ctlFindings = if (@($controlResult.Findings).Count -gt 0) { @($controlResult.Findings) -join '; ' } else { '-' }
+                Write-Host (Get-LocaleMessage -Key 'gsync.msg.slo.result' -MessageArgs @($sloResult.Status, $sloFindings, $controlResult.Status, $ctlFindings))
+                if ($pcfg.slo.enforce -and ($sloResult.Status -eq 'violation' -or $controlResult.Status -eq 'violation')) { exit 1 }
+            }
+        } catch {
+            Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsFailedEx' -MessageArgs @($_.Exception.Message)) -ForegroundColor Red
+            exit 1
+        }
+    }
+    # Cross-project evidence (report-only). Enabled by an operator who lists
+    # sibling repositories; nothing is written into those repositories.
+    $xpFile = Join-Path (Join-Path $PSScriptRoot 'Modules') 'CrossProject.psm1'
+    if (Test-Path -LiteralPath $xpFile -PathType Leaf) {
+        try {
+            $xcfg = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'gsync.config.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($xcfg -and $xcfg.crossProject -and $xcfg.crossProject.enabled -and @($xcfg.crossProject.projects).Count -gt 0) {
+                if (-not (Get-Module -Name 'CrossProject' -ErrorAction SilentlyContinue)) {
+                    Import-Module $xpFile -Force -Global -DisableNameChecking -ErrorAction Stop
+                }
+                $xpath = [string]$xcfg.crossProject.reportPath
+                if (-not [System.IO.Path]::IsPathRooted($xpath)) { $xpath = Join-Path $PSScriptRoot $xpath }
+                $xreport = Export-GSyncCrossProjectReport -Projects @($xcfg.crossProject.projects) -OutputPath $xpath -ToolRoot $PSScriptRoot
+                Write-Host (Get-LocaleMessage -Key 'gsync.msg.crossproject.result' -MessageArgs @($xreport.summary.total, $xreport.summary.adopted))
+            }
+        } catch {
+            Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.metricsFailedEx' -MessageArgs @($_.Exception.Message)) -ForegroundColor Red
+            exit 1
+        }
+    }
     # Security gate (secret scan + sensitive files + dependency audit).
     $secFile = Join-Path (Join-Path $PSScriptRoot 'Modules') 'Security.psm1'
     if (Test-Path -LiteralPath $secFile -PathType Leaf) {

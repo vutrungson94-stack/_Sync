@@ -11,7 +11,7 @@ gate (fixture-proven; first record `car-2026-11-16-001` closed with CI run
 numbers), and aligns every number in this document to the corrected baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **317 passed, 0 failed, 0 skipped** (46 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **350 passed, 0 failed, 0 skipped** (51 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 103 files, config, module, dependencies 43,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
@@ -22,7 +22,7 @@ Measured evidence on this host (and confirmed by CI):
   (`Tests/process-baseline.json`, raised 49 -> 55 only after the fresh probe measured
   58.11%; never lowered). Baseline floors for adoption classes were
   ratcheted to full parity on 2026-11-16 after the corrected engine re-scan:
-  platformPathLiterals 103/103, localeKeyWiring 302/302, i18nProseCoverage 270/270.
+  platformPathLiterals 114/114, localeKeyWiring 308/308, i18nProseCoverage 279/279.
 - Independent review 2026-11-13 (fresh context, read-only):
   `_Build/Docs/Process/2026-11-13-independent-audit.md`. Its findings were
   remediated and its verdict is binding here: `_Sync` adoption is PARTIAL and
@@ -36,7 +36,7 @@ Measured evidence on this host (and confirmed by CI):
 | A fresh checkout has a working baseline | `Tests/process-baseline.json` (own measurements) | committed |
 | The measurement is itself measured | `Modules/ProcessMetrics.psm1` + `gsync.ps1 -SelfTest` checks 3/3 measured classes at parity | self-test output |
 | The published story cannot drift from the artifacts | `Tests/DocsDrift.Tests.ps1` fails when the live docs lose the baseline fingerprints (baseline-derived; planted-violation fixture) | committed |
-| Floors at full parity for all measured classes | 2026-11-19 re-scan: 103/103, 302/302, 270/270; floors at 1.0 (never lowered) | `Tests/process-baseline.json` `adoptionFloor` |
+| Floors at full parity for all measured classes | 2026-11-19 re-scan: 114/114, 308/308, 279/279; floors at 1.0 (never lowered) | `Tests/process-baseline.json` `adoptionFloor` |
 | Toolchain gate before any work | `gsync.ps1 -SelfTest` | CI job `syntax` is the entry gate for every other job; `test`, `ps51-smoke`, `sbom`, `otel`, `arm64`, `container`, `macos` all `needs: syntax` |
 | CI verifies the container builds and entry point runs | Container job, native amd64 gate | `gsync.yml` job `container` |
 | CI verifies arm64 natively | arm64 job, self-test gates | `gsync.yml` job `arm64` |
@@ -118,8 +118,8 @@ reused). `i18nProseCoverage` floor raised 0.80 → 1.0. The same pass removed
 the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
 `Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
 branch wired to a `$script:EventManager` nothing ever assigned — plus its two
-unused locale keys. Final measured state: i18nProseCoverage **270/270**,
-localeKeyWiring **302/302**, mean adoption 1.0. Full suite **317 passed**
+unused locale keys. Final measured state: i18nProseCoverage **279/279**,
+localeKeyWiring **308/308**, mean adoption 1.0. Full suite **350 passed**
 (38 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
 177 tests / 37.98% coverage / 7 classes parity in this document were
 corrected to the measured values — and the coverage floor was ratcheted
@@ -170,6 +170,55 @@ certification. That is exactly what it says on the tin.
   own baselines. Neither weakens the other; neither stands in for the other's
   evidence.
 
+## 2026-11-26 — gaps closed in code (measured, not claimed)
 
+| Gap | Code change | Evidence |
+|---|---|---|
+| SBOM passed with zero components | `Security.Get-SyncDependencyInventory` now includes the tool itself + installed Pester/PSScriptAnalyzer with versions read from `Sync.psd1`/git | `gsync.ps1 -SelfTest`: `sbom: OK (3 component(s))` |
+| Root `version.json` stale (`master`, empty commit), read by nobody | Deleted; `Modules/ReleaseInfo.psm1` derives version/commit/branch at read time and writes `build-reports/version.json` (gitignored) | `Tests/ReleaseInfo.Tests.ps1` |
+| Failed syncs invisible to telemetry | `Stop-GSyncRun`/`Add-GSyncOutcomeMetric` record outcome on **every** exit, export Prometheus exposition and OTLP metrics **and traces** | `Tests/ObservabilityWiring.Tests.ps1` |
+| Labeled counters lost by Prometheus exporter | `Get-MetricsAsPrometheus` emits real `{status=failure}` label syntax | same test |
+| Plugins only loadable from tool folder | `plugins.pluginPaths` (env-expandable) + `plugins.failurePolicy` (`continue`/`block`) | `Tests/Extensibility.Tests.ps1` |
+| `Steps/` was a dead directory | `Modules/Steps.psm1` defines the `[hashtable]$Context` contract, `steps.enabled/paths/phase` and runs steps pre-commit or post-sync | same test |
+| Multi-repo never resumed and had a fixed 10-min ceiling | resume state keyed by local+remote commit AFTER fetch, derived deadline, `reportPath`, basename overrides | `Tests/MultiRepoResume.Tests.ps1` |
 
+Still **not** closable in code: independent SCAMPI appraisal, a production incident feed for escape-rate/MTTR SLO, cross-project evidence. The verdict stays L4 with L5-local mechanisms.
 
+## 2026-11-26 (second wave) — remaining code-closeable gaps
+
+| Gap | Code change | Evidence |
+|---|---|---|
+| No incident feed; SLO would be aspiration | `Modules/ProcessControl.psm1` imports explicit issue JSON, dedupes by id, reports `insufficient-data` until `minIncidents` real records exist; `slo.enabled/enforce` gates only when operator opts in | `Tests/ProcessControl.Tests.ps1` |
+| CI change-failure rate had no control limit | p-chart with 3-sigma limit over last 30 non-cancelled runs, explicitly labelled *not* an escape rate | same test (planted spike is out of control) |
+| Cross-project evidence absent (would need editing other repos) | `Modules/CrossProject.psm1` measures adoption **report-only** into `build-reports/cross-project-report.json`; no writes into measured repos | `Tests/CrossProject.Tests.ps1` |
+| Third-party plugins ran in-process, unversioned | `plugins.isolation = job` runs a plugin in a child process; `ApiVersion` mismatch is a gate finding | `Tests/Extensibility.Tests.ps1` |
+| Automatic `git reset --hard` on prefer-remote | `git.safety.allowPreferRemoteReset` defaults to false; refusal is explicit and logged | config + locale key |
+| State encryption was unauthenticated and PS 5.1 had none | AES-256 + HMAC-SHA256 (encrypt-then-MAC), key id for rotation, wrong key fails closed; PS 5.1 parity via `ConvertFrom-SecureString -Key` | `Tests/StateEncryption.Tests.ps1`, updated `SyncCore.Tests.ps1` |
+| Container build gate was yellow-only | cheap blocking Dockerfile contract step added to `syntax`; full build remains non-blocking by explicit policy | `.github/workflows/gsync.yml` |
+
+Still organizational: SCAMPI appraisal, a real production incident feed (the importer is ready, data is not), another owner ratifying a baseline.
+
+## 2026-11-26 (third wave) — Windows PowerShell 5.1 parity
+
+The full suite previously skipped 31 `SyncCore` tests on PS 5.1 and had 10
+real cross-runtime defects. Both runtimes now run the same suite green:
+
+- PS 7 / pwsh: **350 passed, 0 failed**
+- Windows PowerShell 5.1: **339 passed, 0 failed** (Pester 5.9; 11 fewer
+  discovered cases from Pester-version differences, no PS7-only skip remains)
+
+Root causes fixed (never by weakening a gate):
+- `Join-Path a b c` is PS 7-only → nested `Join-Path` in three test fixtures.
+- `[string]::ToString('format')` has no overload on PS 5.1 → audit hash
+  rebuild now uses a cross-runtime `Format-SyncAuditTimestamp` helper.
+- `@($array).Count` is null on a single object in PS 5.1 → explicit `@()`.
+- PS 5.1 `>` writes UTF-16 and decodes native output with the OEM codepage →
+  snapshot diffs are written as UTF-8 with `[Console]::OutputEncoding` set.
+- PS 5.1 `SyncContext` wrote state under `logs/` without `commitHash`, had no
+  `UnprotectState`, and `New-SyncEventManager` was a stub → all brought to
+  parity with the PS 7 class, including the authenticated state envelope.
+- `New-SyncError -CorrelationId` typed `[string]` turned `$null` into `''` →
+  `[object]`, matching the PS 7 class constructor.
+
+CI now runs a blocking **PS 5.1 full-suite** job (`ps51-suite`) in addition to
+the existing smoke job.

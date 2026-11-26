@@ -300,5 +300,11 @@
   "gsync.err.divergedQualityWinner": "分叉的提交没有明确的质量优胜者。正在中止以保护仓库。",
   "gsync.err.pushFailed": "Push 失败。",
   "gsync.err.pushFailedMultipleAttempts": "多次尝试后 Push 仍然失败。",
-  "gsync.err.notProjectRoot": "{0} 中包含其他仓库，且其本身不是项目。请将 gsync 指向项目目录；拒绝在项目之外创建 git 状态。"
+  "gsync.err.notProjectRoot": "{0} 中包含其他仓库，且其本身不是项目。请将 gsync 指向项目目录；拒绝在项目之外创建 git 状态。",
+  "gsync.msg.steps.executed": "步骤 '{0}' 已完成。",
+  "gsync.msg.steps.failed": "步骤 '{0}' 失败: {1}",
+  "gsync.err.preferRemoteBlocked": "质量判定偏好远端，但 git reset --hard 已禁用 (git.safety.allowPreferRemoteReset)。请手动解决分叉。",
+  "gsync.msg.slo.result": "SLO: {0} ({1}) | 变更失败率控制: {2} ({3})",
+  "gsync.msg.crossproject.result": "跨项目报告: {0} 个项目，{1} 个已采用",
+  "gsync.err.incidentInputMissing": "未找到事件输入文件: {0}"
 }

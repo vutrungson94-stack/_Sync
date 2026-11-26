@@ -13,6 +13,20 @@
 
 $script:SyncSbomSchema = 'http://cyclonedx.org/schema/bom-1.5.schema.json'
 
+function Get-GSyncToolVersion {
+    # Version is a measured fact from Sync.psd1, never a hand-maintained string.
+    try {
+        if (-not (Get-Command Get-GSyncReleaseInfo -ErrorAction SilentlyContinue)) {
+            Import-Module (Join-Path $PSScriptRoot 'ReleaseInfo.psm1') -Force -DisableNameChecking -ErrorAction SilentlyContinue
+        }
+        if (Get-Command Get-GSyncReleaseInfo -ErrorAction SilentlyContinue) {
+            $release = Get-GSyncReleaseInfo -Root (Split-Path -Parent $PSScriptRoot)
+            if ($release -and $release.Version) { return [string]$release.Version }
+        }
+    } catch { }
+    return '0.0.0'
+}
+
 function Get-SyncSupplyChainConfig {
     <#
     .SYNOPSIS
@@ -73,23 +87,18 @@ function Get-SyncSbomDependencyInventory {
     [CmdletBinding()]
     param([string]$Root = '')
     $secModule = Get-Module -Name 'Security' -ErrorAction SilentlyContinue
+    if (-not $secModule) {
+        # One owner for the inventory. The old fallback duplicated the manifest
+        # parser here and drifted from Security.psm1; load the owner instead.
+        try {
+            Import-Module (Join-Path $PSScriptRoot 'Security.psm1') -Force -Global -DisableNameChecking -ErrorAction Stop
+            $secModule = Get-Module -Name 'Security' -ErrorAction SilentlyContinue
+        } catch { }
+    }
     if ($secModule) {
         return @(& $secModule { param($r) Get-SyncDependencyInventory -Root $r } $Root)
     }
-    $items = @()
-    if (-not $Root) { $Root = (Get-Location).Path }
-    foreach ($f in (Get-ChildItem -LiteralPath $Root -Recurse -File -Force -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -in @('package.json', 'requirements.txt', 'go.mod', 'Cargo.toml') -or $_.Extension -eq '.csproj' })) {
-        try {
-            if ($f.Name -eq 'package.json') {
-                $json = Get-Content -LiteralPath $f.FullName -Raw | ConvertFrom-Json
-                foreach ($p in $json.dependencies.PSObject.Properties) {
-                    $items += [PSCustomObject]@{ Ecosystem = 'npm'; Name = $p.Name; Version = [string]$p.Value; Manifest = $f.FullName; Scope = 'runtime' }
-                }
-            }
-        } catch { }
-    }
-    return @($items)
+    return @()
 }
 
 function ConvertTo-SyncSbomComponent {
@@ -100,6 +109,7 @@ function ConvertTo-SyncSbomComponent {
         'go'    { "pkg:golang/$($Dependency.Name)@$($Dependency.Version)" }
         'cargo' { "pkg:cargo/$($Dependency.Name)@$($Dependency.Version)" }
         'nuget' { "pkg:nuget/$($Dependency.Name)@$($Dependency.Version)" }
+        'powershell' { "pkg:generic/$($Dependency.Name)@$($Dependency.Version)" }
         default { '' }
     }
     return @{
@@ -132,10 +142,11 @@ function New-SyncSbom {
     foreach ($d in ($deps | Sort-Object Ecosystem, Name -Unique)) {
         $components += ConvertTo-SyncSbomComponent -Dependency $d
     }
+    if (-not $ToolVersion) { $ToolVersion = Get-GSyncToolVersion }
     $rootComponent = @{
         type    = 'application'
         name    = $ToolName
-        version = if ($ToolVersion) { $ToolVersion } else { '0.0.0' }
+        version = $ToolVersion
     }
     if ($components.Count -gt 0) {
         $rootComponent.dependencies = @(@{ ref = $rootComponent.name; dependsOn = @($components | ForEach-Object { $_.name }) })
@@ -198,6 +209,7 @@ function New-SyncProvenance {
         [PSCustomObject]$State = $null
     )
     if (-not $Root) { $Root = (Get-Location).Path }
+    if (-not $ToolVersion) { $ToolVersion = Get-GSyncToolVersion }
     $commit = $null; $branch = $null; $dirty = $null
     try {
         $commit = (& git -C $Root rev-parse HEAD 2>$null | Out-String).Trim()

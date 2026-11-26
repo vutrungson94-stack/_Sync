@@ -60,6 +60,13 @@ function Read-AuditEntries {
     return @((Get-Content -LiteralPath $path | ForEach-Object { try { $_ | ConvertFrom-Json } catch { $null } } | Where-Object { $_ }) | Select-Object -Last $Limit)
 }
 
+function Format-SyncAuditTimestamp {
+    param($Value)
+    if ($Value -is [datetime]) { return ([datetime]$Value).ToUniversalTime().ToString('o') }
+    if ($Value -is [datetimeoffset]) { return ([datetimeoffset]$Value).ToUniversalTime().ToString('o') }
+    return [string]$Value
+}
+
 function Test-AuditChain {
     [CmdletBinding()]
     param()
@@ -70,7 +77,7 @@ function Test-AuditChain {
         if (-not $line) { continue }
         try { $e = $line | ConvertFrom-Json } catch { return $false }
         $rebuild = [ordered]@{
-            ts       = $e.ts.ToString('o')
+            ts       = Format-SyncAuditTimestamp -Value $e.ts
             actor    = $e.actor
             action   = $e.action
             resource = $e.resource

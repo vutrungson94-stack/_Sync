@@ -300,5 +300,11 @@
   "gsync.err.divergedQualityWinner": "Confirmaciones divergentes sin ganador de calidad claro. Abortando para proteger el repositorio.",
   "gsync.err.pushFailed": "Push falló.",
   "gsync.err.pushFailedMultipleAttempts": "Push falló tras varios intentos.",
-  "gsync.err.notProjectRoot": "{0} contiene otros repositorios y no es un proyecto en sí mismo. Apunte gsync a un directorio de proyecto; se rechaza la creación de estado de git fuera de un proyecto."
+  "gsync.err.notProjectRoot": "{0} contiene otros repositorios y no es un proyecto en sí mismo. Apunte gsync a un directorio de proyecto; se rechaza la creación de estado de git fuera de un proyecto.",
+  "gsync.msg.steps.executed": "Paso '{0}' completado.",
+  "gsync.msg.steps.failed": "Paso '{0}' falló: {1}",
+  "gsync.err.preferRemoteBlocked": "El control de calidad prefirió el remoto, pero git reset --hard está desactivado (git.safety.allowPreferRemoteReset). Resuelva la divergencia manualmente.",
+  "gsync.msg.slo.result": "SLO: {0} ({1}) | control de fallos de cambio: {2} ({3})",
+  "gsync.msg.crossproject.result": "Informe entre proyectos: {0} proyectos, {1} adoptados",
+  "gsync.err.incidentInputMissing": "No se encontró el archivo de incidentes: {0}"
 }

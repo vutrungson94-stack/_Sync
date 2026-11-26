@@ -120,40 +120,65 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
 }
 
 function New-SyncEventManager {
-    if ($PSVersionTable.PSVersion.Major -ge 7) {
-        return [SyncEventManager]::new()
-    }
+    $scriptRoot = Split-Path $PSScriptRoot -Parent
+    $logDir = Join-Path $scriptRoot 'logs'
+    if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
     $manager = New-Object PSObject
-    $manager | Add-Member -MemberType NoteProperty -Name LogPath -Value ''
+    $manager | Add-Member -MemberType NoteProperty -Name LogPath -Value (Join-Path $logDir 'SyncEvents.log')
     $manager | Add-Member -MemberType NoteProperty -Name Subscribers -Value @{}
     $manager | Add-Member -MemberType NoteProperty -Name Errors -Value ([System.Collections.ArrayList]::new())
     $null = $manager.PSObject.TypeNames.Insert(0, 'SyncEventManager')
+    $manager | Add-Member -MemberType ScriptMethod -Name TriggerEvent -Value {
+        param([string]$eventName, $data, $eventSource = $null)
+        $logDir = Split-Path $this.LogPath -Parent
+        if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+        $timestamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+        $srcText = if ($null -ne $eventSource) { [string]$eventSource } else { '' }
+        $dataJson = $data | ConvertTo-Json -Compress
+        "[$timestamp] EVENT: $eventName | SOURCE: $srcText | DATA: $dataJson" |
+            Out-File -FilePath $this.LogPath -Append -Encoding utf8
+    } -Force
     $manager | Add-Member -MemberType ScriptMethod -Name Subscribe -Value {
         param($eventName, $handler)
-
-Set-StrictMode -Version 1.0
         if (-not $this.Subscribers.ContainsKey($eventName)) { $this.Subscribers[$eventName] = [System.Collections.ArrayList]::new() }
         [void]$this.Subscribers[$eventName].Add($handler)
-    }
+    } -Force
     $manager | Add-Member -MemberType ScriptMethod -Name Unsubscribe -Value {
         param($eventName, $handler)
         if ($this.Subscribers.ContainsKey($eventName)) {
             $this.Subscribers[$eventName] = @($this.Subscribers[$eventName] | Where-Object { $_ -ne $handler })
         }
-    }
+    } -Force
     $manager | Add-Member -MemberType ScriptMethod -Name Publish -Value {
         param($eventName, $eventSource, $eventData)
         if ($this.Subscribers.ContainsKey($eventName)) {
             foreach ($handler in $this.Subscribers[$eventName]) {
-                try { & $handler $eventSource $eventData } catch { Write-Warning (Get-LocaleMessage -Key 'gsync.msg.event.handlerFailed' -MessageArgs @($eventName, $($_.Exception.Message))) }
+                try { & $handler $eventSource $eventData }
+                catch {
+                    $handlerText = [string]$handler
+                    $errInfo = @{
+                        Time             = (Get-Date).ToString('o')
+                        EventName        = $eventName
+                        Handler          = $handlerText.Substring(0, [Math]::Min(200, $handlerText.Length))
+                        Exception        = $_.Exception.Message
+                        ScriptStackTrace = $_.ScriptStackTrace
+                        PositionMessage  = if ($_.InvocationInfo) { $_.InvocationInfo.PositionMessage } else { '' }
+                        SourceFile       = if ($_.InvocationInfo) { $_.InvocationInfo.MyCommand.Definition } else { '' }
+                        LineNumber       = if ($_.InvocationInfo) { $_.InvocationInfo.ScriptLineNumber } else { 0 }
+                        Category         = 'EventHandlerFailure'
+                    }
+                    [void]$this.Errors.Add($errInfo)
+                    $this.TriggerEvent('EventHandlerError', $errInfo, $eventSource)
+                    Write-Warning (Get-LocaleMessage -Key 'gsync.msg.event.handlerFailedWithSource' -MessageArgs @($eventName, $errInfo.SourceFile, $errInfo.LineNumber, $_.Exception.Message))
+                }
             }
         }
-    }
-    $manager | Add-Member -MemberType ScriptMethod -Name TriggerEvent -Value { param($eventName, $data) }
-    $manager | Add-Member -MemberType ScriptMethod -Name GetErrors -Value { $this.Errors }
+        # Persist every event, even with no subscribers (PS 7 class parity).
+        $this.TriggerEvent($eventName, $eventData, $eventSource)
+    } -Force
+    $manager | Add-Member -MemberType ScriptMethod -Name GetErrors -Value { return @($this.Errors) } -Force
     return $manager
 }
-
 function Add-SyncEventListener {
     [CmdletBinding()]
     param(

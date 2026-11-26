@@ -16,7 +16,30 @@
     "dryRun": false,
     "repoOverrides": {},
     "skipDirty": true,
-    "failFast": false
+    "failFast": false,
+    "resume": true,
+    "discoveryDepth": 1,
+    "reportPath": "build-reports/multi-repo-report.json"
+  },
+  "steps": {
+    "enabled": false,
+    "paths": [],
+    "phase": "post-sync"
+  },
+  "crossProject": {
+    "enabled": false,
+    "projects": [],
+    "reportPath": "build-reports/cross-project-report.json"
+  },
+  "slo": {
+    "enabled": false,
+    "enforce": false,
+    "minIncidents": 5,
+    "windowDays": 90,
+    "maxEscapeRatePct": 5,
+    "maxMttrMinutes": 1440,
+    "maxChangeFailureRatePct": 40,
+    "incidentLedgerPath": "Tests/incident-ledger.json"
   },
   "git": {
     "remoteName": "origin",
@@ -24,7 +47,10 @@
     "pullConflictPolicy": "ask",
     "minVersion": "2.20.0",
     "retryCount": 3,
-    "stashWhenWorkingTreeDirty": true
+    "stashWhenWorkingTreeDirty": true,
+    "safety": {
+      "allowPreferRemoteReset": false
+    }
   },
   "logging": {
     "level": "Info",
@@ -225,7 +251,10 @@
   "plugins": {
     "enabled": true,
     "enabledPlugins": [],
-    "disabledPlugins": []
+    "disabledPlugins": [],
+    "pluginPaths": [],
+    "failurePolicy": "continue",
+    "isolation": "none"
   },
   "tenancy": {
     "tenantId": "${env:GSYNC_TENANT_ID}",
@@ -267,6 +296,7 @@
     "enabled": true,
     "prometheus": {
       "enabled": false,
+      "outputPath": "build-reports/prometheus.txt",
       "port": 9090,
       "bindAddress": "127.0.0.1",
       "altPorts": [

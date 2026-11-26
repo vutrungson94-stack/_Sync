@@ -536,6 +536,28 @@ function Get-SyncDependencyInventory {
             }
         }
     }
+
+    # A package-free PowerShell tool used to produce an SBOM with ZERO
+    # components, so the supply-chain gate passed by construction. The tool
+    # itself and its declared PowerShell test/analysis modules are real
+    # components: read their versions, never invent them.
+    $manifest = Join-Path $Root 'Sync.psd1'
+    if (Test-Path -LiteralPath $manifest -PathType Leaf) {
+        $version = '0.0.0'
+        try {
+            if (-not (Get-Command Get-GSyncReleaseInfo -ErrorAction SilentlyContinue)) {
+                Import-Module (Join-Path $PSScriptRoot 'ReleaseInfo.psm1') -Force -DisableNameChecking -ErrorAction SilentlyContinue
+            }
+            if (Get-Command Get-GSyncReleaseInfo -ErrorAction SilentlyContinue) {
+                $release = Get-GSyncReleaseInfo -Root $Root
+                if ($release -and $release.Version) { $version = [string]$release.Version }
+            }
+        } catch { }
+        $items += [PSCustomObject]@{ Ecosystem = 'powershell'; Name = 'gsync'; Version = $version; Manifest = $manifest; Scope = 'runtime' }
+        foreach ($mod in @(Get-Module -ListAvailable -Name @('Pester', 'PSScriptAnalyzer') -ErrorAction SilentlyContinue | Select-Object Name, Version -Unique)) {
+            $items += [PSCustomObject]@{ Ecosystem = 'powershell'; Name = [string]$mod.Name; Version = [string]$mod.Version; Manifest = $manifest; Scope = 'dev' }
+        }
+    }
     return @($items | Sort-Object Ecosystem, Name -Unique)
 }
 

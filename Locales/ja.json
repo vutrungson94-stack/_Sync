@@ -300,5 +300,11 @@
   "gsync.err.divergedQualityWinner": "品質の優劣が不明な分岐したコミットです。リポジトリを保護するために中止します。",
   "gsync.err.pushFailed": "プッシュに失敗しました。",
   "gsync.err.pushFailedMultipleAttempts": "複数回試行後もプッシュに失敗しました。",
-  "gsync.err.notProjectRoot": "{0} には他のリポジトリが含まれており、それ自体はプロジェクトではありません。gsync をプロジェクトディレクトリに指定してください。プロジェクト外での git 状態の作成は拒否されます。"
+  "gsync.err.notProjectRoot": "{0} には他のリポジトリが含まれており、それ自体はプロジェクトではありません。gsync をプロジェクトディレクトリに指定してください。プロジェクト外での git 状態の作成は拒否されます。",
+  "gsync.msg.steps.executed": "ステップ '{0}' が完了しました。",
+  "gsync.msg.steps.failed": "ステップ '{0}' が失敗しました: {1}",
+  "gsync.err.preferRemoteBlocked": "品質判定でリモートが優先されましたが、git reset --hard は無効です (git.safety.allowPreferRemoteReset)。手動で解消してください。",
+  "gsync.msg.slo.result": "SLO: {0} ({1}) | 変更失敗率の管理: {2} ({3})",
+  "gsync.msg.crossproject.result": "プロジェクト間レポート: {0} 件、{1} 件採用",
+  "gsync.err.incidentInputMissing": "インシデント入力ファイルが見つかりません: {0}"
 }

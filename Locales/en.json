@@ -302,5 +302,11 @@
   "gsync.err.divergedQualityWinner": "Diverged commits with unclear quality winner. Aborting to protect repository.",
   "gsync.err.pushFailed": "Push failed.",
   "gsync.err.pushFailedMultipleAttempts": "Push failed after multiple attempts.",
-  "gsync.err.notProjectRoot": "{0} contains other repositories and is not itself a project. Point gsync at a project directory; refusing to create git state outside a project."
+  "gsync.err.notProjectRoot": "{0} contains other repositories and is not itself a project. Point gsync at a project directory; refusing to create git state outside a project.",
+  "gsync.msg.steps.executed": "Step '{0}' completed.",
+  "gsync.msg.steps.failed": "Step '{0}' failed: {1}",
+  "gsync.err.preferRemoteBlocked": "Remote was preferred by the quality check, but git reset --hard is disabled (git.safety.allowPreferRemoteReset). Resolve the divergence manually.",
+  "gsync.msg.slo.result": "SLO: {0} ({1}) | change-failure control: {2} ({3})",
+  "gsync.msg.crossproject.result": "Cross-project report: {0} project(s), {1} adopted",
+  "gsync.err.incidentInputMissing": "Incident input file not found: {0}"
 }

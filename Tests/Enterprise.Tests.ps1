@@ -116,8 +116,9 @@ Describe 'Enterprise skeleton' {
     It 'api: registers and lists routes' {
         Clear-ApiRoutes
         Register-ApiRoute -Method 'GET' -Path '/health' -Handler { 'ok' }
-        (Get-ApiRoutes).Count | Should -Be 1
-        (Get-ApiRoutes)[0].Path | Should -Be '/health'
+        # PS 5.1 has no .Count on a single PSCustomObject; wrap explicitly.
+        @(Get-ApiRoutes).Count | Should -Be 1
+        @(Get-ApiRoutes)[0].Path | Should -Be '/health'
     }
 
     It 'api: OpenAPI spec reflects registered routes' {

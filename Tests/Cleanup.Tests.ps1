@@ -41,7 +41,7 @@ Describe 'Remove-JunkFiles' {
         $script:tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('gsync-junk-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path (Join-Path $script:tmp 'logs') -Force | Out-Null
         'junk' | Set-Content -LiteralPath (Join-Path $script:tmp 'scratch.tmp') -Encoding UTF8
-        'log' | Set-Content -LiteralPath (Join-Path $script:tmp 'logs' 'keep.tmp') -Encoding UTF8
+        'log' | Set-Content -LiteralPath (Join-Path (Join-Path $script:tmp 'logs') 'keep.tmp') -Encoding UTF8
     }
 
     AfterEach {
@@ -56,7 +56,7 @@ Describe 'Remove-JunkFiles' {
     It 'deletes junk outside protected paths and leaves protected files' {
         Remove-JunkFiles -Patterns @('*.tmp') -RestrictDirs @($script:tmp) -Confirm $false
         Test-Path -LiteralPath (Join-Path $script:tmp 'scratch.tmp') | Should -BeFalse
-        Test-Path -LiteralPath (Join-Path $script:tmp 'logs' 'keep.tmp') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path (Join-Path $script:tmp 'logs') 'keep.tmp') | Should -BeTrue
     }
 }
 
@@ -65,7 +65,7 @@ Describe 'Find-LargeFiles' {
         $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('gsync-large-' + [guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path (Join-Path $tmp 'node_modules') -Force | Out-Null
         Set-Content -LiteralPath (Join-Path $tmp 'big.bin') -Value ('x' * 2048) -Encoding UTF8
-        Set-Content -LiteralPath (Join-Path $tmp 'node_modules' 'dep.bin') -Value ('x' * 2048) -Encoding UTF8
+        Set-Content -LiteralPath (Join-Path (Join-Path $tmp 'node_modules') 'dep.bin') -Value ('x' * 2048) -Encoding UTF8
         Push-Location -LiteralPath $tmp
         try {
             $found = @(Find-LargeFiles -ThresholdMB 0.001 -ExcludeDirs @('node_modules'))

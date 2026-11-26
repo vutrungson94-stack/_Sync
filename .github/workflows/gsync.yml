@@ -115,6 +115,20 @@ jobs:
           }
           if ($count -gt 0) { exit 1 }
 
+      - name: Dockerfile contract (cheap, always blocking)
+        # The full container build is intentionally non-blocking (cold cache
+        # can take 15 min). This parse-level check is cheap and DOES gate: a
+        # broken Dockerfile can no longer ship with only a yellow job.
+        shell: pwsh
+        run: |
+          $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
+          $file = Join-Path $root 'Dockerfile'
+          if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { Write-Error 'Dockerfile missing'; exit 1 }
+          $lines = @(Get-Content -LiteralPath $file | Where-Object { $_ -match '\S' -and $_ -notmatch '^\s*#' })
+          if (-not (@($lines | Where-Object { $_ -match '^\s*FROM\s+' }).Count -ge 1)) { Write-Error 'Dockerfile has no FROM instruction'; exit 1 }
+          if (-not (@($lines | Where-Object { $_ -match '^\s*(ENTRYPOINT|CMD)\s+' }).Count -ge 1)) { Write-Error 'Dockerfile has no ENTRYPOINT/CMD'; exit 1 }
+          Write-Host "Dockerfile contract OK ($($lines.Count) instructions)"
+
   test:
     name: Pester batch (fail-closed)
     needs: syntax
@@ -200,6 +214,32 @@ jobs:
               Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
           }
           & powershell -NoProfile -ExecutionPolicy Bypass -File ./gsync.ps1 -SelfTest
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+  ps51-suite:
+    name: Windows PowerShell 5.1 full suite
+    needs: syntax
+    timeout-minutes: 30
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Pester 5 for Windows PowerShell
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -ge [version]'5.0.0' -and $_.Version -lt [version]'6.0.0' })) {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Set-PSRepository PSGallery -InstallationPolicy Trusted
+            Install-Module Pester -RequiredVersion 5.9.0 -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+
+      - name: Full Pester batch on PS 5.1
+        shell: powershell
+        run: |
+          & powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
   windows-suite:

@@ -21,6 +21,8 @@ build-reports/
 .gbuild-state.gbuildstate
 .gbuild-state.gbuildstate.lock
 .gbuild/
+# Generated from Sync.psd1 + git by Modules/ReleaseInfo.psm1; never hand-edited.
+/version.json
 
 # --- added by gsync security gate ---
 .env

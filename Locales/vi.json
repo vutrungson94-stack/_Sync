@@ -300,5 +300,11 @@
   "gsync.err.divergedQualityWinner": "Các commit bị phân kỳ với người thắng về chất lượng không rõ ràng. Đang hủy để bảo vệ kho lưu trữ.",
   "gsync.err.pushFailed": "Push thất bại.",
   "gsync.err.pushFailedMultipleAttempts": "Push thất bại sau nhiều lần thử.",
-  "gsync.err.notProjectRoot": "{0} chứa các kho lưu trữ khác và không phải là một dự án. Hãy trỏ gsync vào thư mục dự án; việc tạo trạng thái git bên ngoài dự án sẽ bị từ chối."
+  "gsync.err.notProjectRoot": "{0} chứa các kho lưu trữ khác và không phải là một dự án. Hãy trỏ gsync vào thư mục dự án; việc tạo trạng thái git bên ngoài dự án sẽ bị từ chối.",
+  "gsync.msg.steps.executed": "Bước '{0}' đã hoàn tất.",
+  "gsync.msg.steps.failed": "Bước '{0}' thất bại: {1}",
+  "gsync.err.preferRemoteBlocked": "Chất lượng ủu tiên bản remote, nhưng git reset --hard đã bị tắt (git.safety.allowPreferRemoteReset). Hãy xử lý phân nhánh thủ công.",
+  "gsync.msg.slo.result": "SLO: {0} ({1}) | kiểm soát tỷ lệ lỗi CI: {2} ({3})",
+  "gsync.msg.crossproject.result": "Báo cáo liên dự án: {0} dự án, {1} đã áp dụng",
+  "gsync.err.incidentInputMissing": "Không tìm thấy file dữ liệu sự cố: {0}"
 }

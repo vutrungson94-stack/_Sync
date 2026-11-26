@@ -133,7 +133,9 @@ $script:SyncOneRepo = {
         [string]$GsyncScript = '',
         [int]$MaxFetchAttempts = 2,
         [bool]$DoPush = $false,
-        [bool]$DryRun = $false
+        [bool]$DryRun = $false,
+        [string]$StatePath = '',
+        [bool]$Resume = $false
     )
     Set-StrictMode -Version 1.0
 
@@ -141,6 +143,8 @@ $script:SyncOneRepo = {
     $status = 'ok'
     $message = ''
     $code = 0
+    $localSha = ''
+    $remoteSha = ''
 
     try {
         if (-not (Test-Path -LiteralPath (Join-Path $RepoPath '.git'))) {
@@ -211,13 +215,43 @@ $script:SyncOneRepo = {
                     }
                     else {
                         $out = @()
+                        $localSha = ''
+                        $upstreamName = ''
+                        $remoteSha = ''
+                        try {
+                            $localSha = [string](& git -C $RepoPath rev-parse HEAD 2>$null | Select-Object -First 1)
+                            $upstream = @(& git -C $RepoPath rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null)
+                            if ($upstream.Count -gt 0) { $upstreamName = ([string]$upstream[0]).Trim() }
+                            if ($upstreamName) {
+                                $remoteSha = [string](& git -C $RepoPath rev-parse $upstreamName 2>$null | Select-Object -First 1)
+                            }
+                        } catch { }
 
-                        if ($PullMode -ne 'fetch') {
+                        # Resume: after a successful fetch, a repo already at the
+                        # exact local+remote commit recorded by the previous run
+                        # needs no pull. This is safe because it runs AFTER fetch;
+                        # a repo whose remote moved is not skipped.
+                        if ($Resume -and $StatePath -and (Test-Path -LiteralPath $StatePath -PathType Leaf) -and $localSha -and $remoteSha) {
+                            try {
+                                $stateObj = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
+                                $key = ([string]$RepoPath).TrimEnd([char]92, [char]47).ToLowerInvariant()
+                                $entry = $null
+                                if ($stateObj -and $stateObj.repos) {
+                                    $entry = @($stateObj.repos.PSObject.Properties | Where-Object { $_.Name -eq $key }) | Select-Object -First 1
+                                }
+                                if ($entry -and $entry.Value -and $entry.Value.status -eq 'ok' -and
+                                    $entry.Value.commit -eq $localSha -and $entry.Value.remoteCommit -eq $remoteSha) {
+                                    $status = 'skipped'
+                                    $message = 'resume: already synced at recorded commit'
+                                }
+                            } catch { }
+                        }
+
+                        if ($PullMode -ne 'fetch' -and $status -eq 'ok') {
                             # A repository with no upstream is not broken - it simply
                             # has nothing to pull. Reporting it as an error made the
                             # whole batch red for a benign, common state.
-                            $upstream = & git -C $RepoPath rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null
-                            $hasUpstream = ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace(($upstream -join '')))
+                            $hasUpstream = -not [string]::IsNullOrWhiteSpace($upstreamName)
                             if (-not $hasUpstream) {
                                 $status = 'skipped'
                                 $message = 'no upstream configured'
@@ -286,11 +320,13 @@ $script:SyncOneRepo = {
 
     $sw.Stop()
     [pscustomobject]@{
-        Repo        = $RepoPath
-        Status      = $status
-        ExitCode    = $code
-        Message     = $message
-        DurationSec = [math]::Round($sw.Elapsed.TotalSeconds, 1)
+        Repo         = $RepoPath
+        Status       = $status
+        ExitCode     = $code
+        Message      = $message
+        Commit       = $localSha
+        RemoteCommit = $remoteSha
+        DurationSec  = [math]::Round($sw.Elapsed.TotalSeconds, 1)
     }
 }
 
@@ -330,6 +366,9 @@ function Start-MultiRepoSync {
                 if ($mr.repoOverrides) { $cfg['RepoOverrides'] = $mr.repoOverrides }
                 if ($null -ne $mr.skipDirty) { $cfg['SkipDirty'] = [bool]$mr.skipDirty }
                 if ($null -ne $mr.failFast) { $cfg['FailFast'] = [bool]$mr.failFast }
+                if ($null -ne $mr.resume) { $cfg['Resume'] = [bool]$mr.resume }
+                if ($null -ne $mr.discoveryDepth) { $cfg['DiscoveryDepth'] = [int]$mr.discoveryDepth }
+                if ($mr.reportPath) { $cfg['ReportPath'] = [string]$mr.reportPath }
             }
             # The legacy sync.* keys stay honoured, so no committed key is dead.
             if ($json.sync) {
@@ -362,10 +401,13 @@ function Start-MultiRepoSync {
     if (-not $cfg.ContainsKey('TimeoutSec')) { $cfg['TimeoutSec'] = 120 }
     if (-not $cfg.ContainsKey('RetryCount')) { $cfg['RetryCount'] = 2 }
     if (-not $cfg.ContainsKey('SkipDirty')) { $cfg['SkipDirty'] = $true }
+    if (-not $cfg.ContainsKey('Resume')) { $cfg['Resume'] = $false }
+    if (-not $cfg.ContainsKey('DiscoveryDepth')) { $cfg['DiscoveryDepth'] = 1 }
+    if (-not $cfg.ContainsKey('ReportPath')) { $cfg['ReportPath'] = '' }
     $cfg['FailFast'] = [bool]($FailFast.IsPresent -or $cfg['FailFast'])
     if ($cfg.ContainsKey('ParallelEnabled') -and -not $cfg['ParallelEnabled']) { $MaxParallel = 1 }
 
-    $repos = @(Get-SyncRepoList -RootRepoPath $RootRepoPath -ConfigPath $ConfigPath)
+    $repos = @(Get-SyncRepoList -RootRepoPath $RootRepoPath -ConfigPath $ConfigPath -Depth ([int]$cfg['DiscoveryDepth']))
     if ($repos.Count -eq 0) {
         Write-MultiRepoLog "Multi-repo: no git repository found under $RootRepoPath" -Level Warn
         return @()
@@ -429,19 +471,28 @@ function Start-MultiRepoSync {
     # list itself to -Job and fails with "Argument types do not match".
     $jobs = @()
     $jobRepo = @{}
-    $deadline = (Get-Date).AddMinutes(10)
+    # A fixed 10-minute ceiling broke large batches; derive it from the
+    # configured per-repo timeout, the concurrency and the batch size.
+    $statePath = Join-Path $RootRepoPath '.gsync-multirepo.state.json'
+    $deadlineMinutes = [math]::Max(5, [math]::Ceiling(([int]$cfg['TimeoutSec'] * $repos.Count) / ([math]::Max(1, [int]$MaxParallel) * 60)) + 2)
+    $deadline = (Get-Date).AddMinutes($deadlineMinutes)
 
     foreach ($repo in $repos) {
         if ($cfg['FailFast'] -and @($results | Where-Object { $_.Status -eq 'error' }).Count -gt 0) { break }
         $repoMode = $mode
         $repoPull = $PullMode
         $repoKey = ([string]$repo).TrimEnd($sep1, $sep2).ToLowerInvariant()
-        if ($overrides.ContainsKey($repoKey)) {
-            $ov = $overrides[$repoKey]
+        # A basename override is machine-independent: the same config can be
+        # committed and used from another checkout with a different drive/root.
+        $baseKey = ([string](Split-Path -Leaf ([string]$repo))).ToLowerInvariant()
+        $ov = $null
+        if ($overrides.ContainsKey($repoKey)) { $ov = $overrides[$repoKey] }
+        elseif ($overrides.ContainsKey($baseKey)) { $ov = $overrides[$baseKey] }
+        if ($ov) {
             if ($ov.mode) { $repoMode = [string]$ov.mode }
             if ($ov.pullMode) { $repoPull = [string]$ov.pullMode }
         }
-        $job = Start-Job -ScriptBlock $script:SyncOneRepo -ArgumentList @($repo, $repoPull, [bool]$cfg['SkipDirty'], $repoMode, $gsyncScript, $retryCount, [bool]$cfg['Push'], [bool]$cfg['DryRun'])
+        $job = Start-Job -ScriptBlock $script:SyncOneRepo -ArgumentList @($repo, $repoPull, [bool]$cfg['SkipDirty'], $repoMode, $gsyncScript, $retryCount, [bool]$cfg['Push'], [bool]$cfg['DryRun'], $statePath, [bool]$cfg['Resume'])
         $jobRepo[$job.InstanceId] = $repo
         $jobs += $job
 
@@ -482,6 +533,38 @@ function Start-MultiRepoSync {
     }
 
     Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
+
+    # Durable per-repo state enables resume on the next run, and the report is
+    # the auditable artifact for this batch (one verdict per repository).
+    try {
+        $state = [ordered]@{ version = 1; updatedAt = (Get-Date).ToString('o'); repos = [ordered]@{} }
+        foreach ($r in $results) {
+            if ($r.Status -ne 'ok') { continue }
+            $key = ([string]$r.Repo).TrimEnd($sep1, $sep2).ToLowerInvariant()
+            $state.repos[$key] = [ordered]@{
+                status       = $r.Status
+                commit       = [string]$r.Commit
+                remoteCommit = [string]$r.RemoteCommit
+                checkedAt    = (Get-Date).ToString('o')
+            }
+        }
+        $state | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $statePath -Encoding UTF8
+        $reportPath = [string]$cfg['ReportPath']
+        if ($reportPath) {
+            if (-not [System.IO.Path]::IsPathRooted($reportPath)) { $reportPath = Join-Path $RootRepoPath $reportPath }
+            $reportDir = Split-Path -Parent $reportPath
+            if (-not (Test-Path -LiteralPath $reportDir -PathType Container)) { New-Item -ItemType Directory -Path $reportDir -Force | Out-Null }
+            $batchReport = @{}
+            $batchReport.generatedAt = (Get-Date).ToString('o')
+            $batchReport.root = $RootRepoPath
+            $batchReport.pullMode = $PullMode
+            $batchReport.push = [bool]$cfg['Push']
+            # @($list) throws "Argument types do not match" on a generic
+            # List[object] under StrictMode 1.0 in pwsh 7; use ToArray().
+            $batchReport.results = $results.ToArray()
+            $batchReport | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $reportPath -Encoding UTF8
+        }
+    } catch { Write-MultiRepoLog "Multi-repo: state/report write failed: $($_.Exception.Message) at $($_.InvocationInfo.ScriptLineNumber)" -Level Warn }
 
     $errors = @($results | Where-Object { $_.Status -eq 'error' })
     $skipped = @($results | Where-Object { $_.Status -eq 'skipped' })

@@ -131,7 +131,7 @@ function New-SyncError {
         [Parameter(Mandatory)][string]$Message,
         [string]$Category = 'UnknownError',
         [int]$Code = 9999,
-        [string]$CorrelationId = $null
+        [object]$CorrelationId = $null
     )
     if ($PSVersionTable.PSVersion.Major -ge 7) {
         return [SyncError]::new($Message, $Category, $Code, $CorrelationId)
