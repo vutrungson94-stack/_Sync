@@ -169,11 +169,13 @@ function Get-GitConflictType {
 
 function Invoke-GitAbort {
     param([string]$ConflictType)
+    $prevAbortPreference = $ErrorActionPreference
     try {
+        $ErrorActionPreference = 'SilentlyContinue'
         switch ($ConflictType) {
-            "rebase"      { & git rebase --abort }
-            "merge"       { & git merge --abort }
-            "cherry-pick" { & git cherry-pick --abort }
+            "rebase"      { & git rebase --abort 2>$null }
+            "merge"       { & git merge --abort 2>$null }
+            "cherry-pick" { & git cherry-pick --abort 2>$null }
         }
         if ($LASTEXITCODE -ne 0) {
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.cannotAbort' -MessageArgs @($ConflictType)) -Level Error
@@ -182,6 +184,7 @@ function Invoke-GitAbort {
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.aborted' -MessageArgs @($ConflictType)) -Level Success
         return $true
     } catch { return $false }
+    finally { $ErrorActionPreference = $prevAbortPreference }
 }
 
 function Invoke-GitConflictHandler {
@@ -291,7 +294,9 @@ function Invoke-GitPush {
             $rebaseDir = $null
             try { $rebaseDir = & git rev-parse --git-dir 2>$null } catch { $rebaseDir = $null }
             if ($rebaseDir -and ((Test-Path (Join-Path $rebaseDir 'rebase-merge')) -or (Test-Path (Join-Path $rebaseDir 'rebase-apply')))) {
-                & git rebase --abort 2>$null | Out-Null
+                $prevAbortPreference = $ErrorActionPreference
+                try { $ErrorActionPreference = 'SilentlyContinue'; & git rebase --abort 2>$null | Out-Null }
+                finally { $ErrorActionPreference = $prevAbortPreference }
             }
             # Fetch the latest remote tip first; this is what a concurrent
             # push from another machine would have advanced.
@@ -306,7 +311,9 @@ function Invoke-GitPush {
             } finally { $ErrorActionPreference = $prevPreference }
             if ($LASTEXITCODE -ne 0) {
                 # Leave the tree clean: abort the in-flight rebase if any.
-                & git rebase --abort 2>$null | Out-Null
+                $prevAbortPreference = $ErrorActionPreference
+                try { $ErrorActionPreference = 'SilentlyContinue'; & git rebase --abort 2>$null | Out-Null }
+                finally { $ErrorActionPreference = $prevAbortPreference }
                 Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.rebasePullFailedPush')
                 return $false
             }
