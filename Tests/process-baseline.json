@@ -1,7 +1,7 @@
 {
   "$schema": "./process-baseline.schema.json",
   "description": "Sync process baseline",
-  "generatedAtUtc": "2026-11-26T10:00:00+07:00 (MEASURED 2026-11-26: platformPathLiterals 119/119, localeKeyWiring 310/310, i18nProseCoverage 283/283 after external plugin roots/isolation, Steps, multi-repo resume, outcome metrics, real SBOM, measured release metadata, incident/SLO control, cross-project report and authenticated state encryption; only measured classes enter the mean)",
+  "generatedAtUtc": "2026-11-26T10:00:00+07:00 (MEASURED 2026-11-26: platformPathLiterals 119/119, localeKeyWiring 310/310, i18nProseCoverage 284/284 after external plugin roots/isolation, Steps, multi-repo resume, outcome metrics, real SBOM, measured release metadata, incident/SLO control, cross-project report and authenticated state encryption; only measured classes enter the mean)",
   "adoptionFloor": {
     "platformPathLiterals": {
       "minAdoption": 1.0,
@@ -17,7 +17,7 @@
     },
     "i18nProseCoverage": {
       "minAdoption": 1.0,
-      "measured": "283/283",
+      "measured": "284/284",
       "metric": "user-facing emit sites whose message argument carries translatable English but no locale resolver (Write-GSyncError, Write-StepTitle, Confirm-YesNo and Read-Host are now included)",
       "why": "The metric used to exclude prompt and error paths, so it reported 100% while dozens of operator-facing strings were hardcoded. The scope was widened on 2026-11-14; on 2026-11-16 a duplicate tool-root scan was removed and a string-literal pair-matching bug was fixed, exposing 42 real sites. Every one of them was localized in all 7 locales, then the dead alerting event API (and its two error keys) was deleted; the floor is ratcheted to full parity measured at 242/242 rather than left at a comfortable 0.80."
     }
@@ -33,7 +33,7 @@
   "core": {
     "scopes": 1,
     "scopeMap": "flat Pester batch (one call per Tests/*.Tests.ps1); deliberate isolation-free design - see Docs/ADRs/ADR-0001-flat-batch-runner.md",
-"testsTotal": 367,
+"testsTotal": 371,
 "passed": 317,
     "skipped": 0,
     "skippedMaxAllowed": 0

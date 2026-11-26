@@ -320,6 +320,17 @@ function Invoke-EnabledSyncPlugins {
         }
         if (-not $sigResult.Passed) { $registered = @() }
     }
+    $toolVersion = Get-GSyncPluginToolVersion
+    $versionCompatible = @()
+    foreach ($p in $registered) {
+        $compat = Test-GSyncPluginToolVersion -MinToolVersion ([string]$p.MinToolVersion) -MaxToolVersion ([string]$p.MaxToolVersion) -ToolVersion $toolVersion
+        if ($compat.Compatible) { $versionCompatible += $p }
+        else {
+            Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @($p.Name, $compat.Reason)) -Level Warn
+            $script:GSyncPluginFailures++
+        }
+    }
+    $registered = $versionCompatible
     $order = Get-SyncPluginExecutionOrder -Plugins $registered
     foreach ($issue in @($order.Issues)) {
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @('dependency-graph', $issue)) -Level Warn

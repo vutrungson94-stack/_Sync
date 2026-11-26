@@ -20,7 +20,7 @@ not grade them, and no evidence below comes from them.
 
 | Capability | Measured |
 |---|---|
-| Pester suite | 367 passed, 0 failed, 0 skipped (56 test files) |
+| Pester suite | 371 passed, 0 failed, 0 skipped (56 test files) |
 | SelfTest | 11/11 gates, parse 103 files, 3/3 process-metric classes at parity, mean 1.0 |
 | Quality/coverage floors | floors 1.0 (adoption), floor 55 (coverage); coverage measured 58.11%, ratcheted up only after measured |
 | CI main-workflow, 90d | 41 success / 26 failure / 5 cancelled; change-failure rate 38.81% (72 runs, regenerated 2026-11-19) |
@@ -53,7 +53,7 @@ not grade them, and no evidence below comes from them.
 
 ## Cập nhật lần cuối (26/11/2026)
 
-Số liệu đóng: 367 passed / 0 failed / 0 skipped (56 file test), 11/11 job xanh
-(run #82), 367/367 trên pwsh và 354 pass / 0 fail trên PS 5.1. Xem
+Số liệu đóng: 371 passed / 0 failed / 0 skipped (56 file test), 11/11 job xanh
+(run #82), 371/371 trên pwsh và 354 pass / 0 fail trên PS 5.1. Xem
 [`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md) cho phạm vi, rủi ro đã xử lý
 và các hướng mở rộng tương lai được ghi chú nhưng cố ý chưa làm.

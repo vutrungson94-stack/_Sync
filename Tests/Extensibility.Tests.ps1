@@ -155,3 +155,30 @@ Export-ModuleMember -Function @('{0}-GetPluginInfo','{0}-InvokePluginValidate','
         $gate.Findings.Detail | Should -Match 'not-installed'
     }
 }
+
+Describe 'Plugin tool-version constraint (ported from _Build)' {
+    BeforeAll {
+        $script:Root = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+        Import-Module (Join-Path $script:Root 'Modules/PluginRegistry.psm1') -Force -DisableNameChecking -ErrorAction Stop
+    }
+
+    It 'accepts a plugin whose tool window contains the current version' {
+        $r = Test-GSyncPluginToolVersion -MinToolVersion '5.0.0' -MaxToolVersion '7.0.0' -ToolVersion '6.0.0'
+        $r.Compatible | Should -BeTrue
+    }
+
+    It 'rejects a plugin that requires a newer tool (falsifiability)' {
+        $r = Test-GSyncPluginToolVersion -MinToolVersion '99.0.0' -ToolVersion '6.0.0'
+        $r.Compatible | Should -BeFalse
+        $r.Reason | Should -Match '>= 99.0.0'
+    }
+
+    It 'rejects a plugin capped below the current tool' {
+        $r = Test-GSyncPluginToolVersion -MaxToolVersion '5.0.0' -ToolVersion '6.0.0'
+        $r.Compatible | Should -BeFalse
+    }
+
+    It 'reads the version from the tool manifest, not a hand-maintained file' {
+        Get-GSyncPluginToolVersion | Should -Be '6.0.0'
+    }
+}

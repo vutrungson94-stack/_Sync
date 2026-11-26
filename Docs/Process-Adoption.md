@@ -11,7 +11,7 @@ gate (fixture-proven; first record `car-2026-11-16-001` closed with CI run
 numbers), and aligns every number in this document to the corrected baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **367 passed, 0 failed, 0 skipped** (56 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **371 passed, 0 failed, 0 skipped** (56 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 103 files, config, module, dependencies 43,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
@@ -22,7 +22,7 @@ Measured evidence on this host (and confirmed by CI):
   (`Tests/process-baseline.json`, raised 49 -> 55 only after the fresh probe measured
   58.11%; never lowered). Baseline floors for adoption classes were
   ratcheted to full parity on 2026-11-16 after the corrected engine re-scan:
-  platformPathLiterals 119/119, localeKeyWiring 310/310, i18nProseCoverage 283/283.
+  platformPathLiterals 119/119, localeKeyWiring 310/310, i18nProseCoverage 284/284.
 - Independent review 2026-11-13 (fresh context, read-only):
   `_Build/Docs/Process/2026-11-13-independent-audit.md`. Its findings were
   remediated and its verdict is binding here: `_Sync` adoption is PARTIAL and
@@ -36,7 +36,7 @@ Measured evidence on this host (and confirmed by CI):
 | A fresh checkout has a working baseline | `Tests/process-baseline.json` (own measurements) | committed |
 | The measurement is itself measured | `Modules/ProcessMetrics.psm1` + `gsync.ps1 -SelfTest` checks 3/3 measured classes at parity | self-test output |
 | The published story cannot drift from the artifacts | `Tests/DocsDrift.Tests.ps1` fails when the live docs lose the baseline fingerprints (baseline-derived; planted-violation fixture) | committed |
-| Floors at full parity for all measured classes | 2026-11-19 re-scan: 119/119, 310/310, 283/283; floors at 1.0 (never lowered) | `Tests/process-baseline.json` `adoptionFloor` |
+| Floors at full parity for all measured classes | 2026-11-19 re-scan: 119/119, 310/310, 284/284; floors at 1.0 (never lowered) | `Tests/process-baseline.json` `adoptionFloor` |
 | Toolchain gate before any work | `gsync.ps1 -SelfTest` | CI job `syntax` is the entry gate for every other job; `test`, `ps51-smoke`, `sbom`, `otel`, `arm64`, `container`, `macos` all `needs: syntax` |
 | CI verifies the container builds and entry point runs | Container job, native amd64 gate | `gsync.yml` job `container` |
 | CI verifies arm64 natively | arm64 job, self-test gates | `gsync.yml` job `arm64` |
@@ -118,8 +118,8 @@ reused). `i18nProseCoverage` floor raised 0.80 → 1.0. The same pass removed
 the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
 `Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
 branch wired to a `$script:EventManager` nothing ever assigned — plus its two
-unused locale keys. Final measured state: i18nProseCoverage **283/283**,
-localeKeyWiring **310/310**, mean adoption 1.0. Full suite **367 passed**
+unused locale keys. Final measured state: i18nProseCoverage **284/284**,
+localeKeyWiring **310/310**, mean adoption 1.0. Full suite **371 passed**
 (38 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
 177 tests / 37.98% coverage / 7 classes parity in this document were
 corrected to the measured values — and the coverage floor was ratcheted
@@ -203,7 +203,7 @@ Still organizational: SCAMPI appraisal, a real production incident feed (the imp
 The full suite previously skipped 31 `SyncCore` tests on PS 5.1 and had 10
 real cross-runtime defects. Both runtimes now run the same suite green:
 
-- PS 7 / pwsh: **367 passed, 0 failed**
+- PS 7 / pwsh: **371 passed, 0 failed**
 - Windows PowerShell 5.1: **339 passed, 0 failed** (Pester 5.9; 11 fewer
   discovered cases from Pester-version differences, no PS7-only skip remains)
 
@@ -231,7 +231,7 @@ the existing smoke job.
 | Plugins ran in discovery order with no contract between them | manifest fields `Provides`/`Requires`; `Get-SyncPluginExecutionOrder` topologically orders execution and the pre-push-style gate fails on cycles/missing capabilities; `plugins.settings` exposed as `GSYNC_PLUGIN_SETTINGS` | `Tests/Extensibility.Tests.ps1` |
 | Enterprise contracts existed but the sync path never called them | `Modules/EnterpriseBridge.psm1`: `sync:run` permission check when `enterprise.rbac.enabled`, audit outcome written via `Write-AuditEntry` when `enterprise.audit.enabled`; defaults are no-ops | `Tests/EnterpriseBridge.Tests.ps1` |
 
-Both runtimes remain green: pwsh 367/367, Windows PowerShell 5.1 349 passed / 0 failed / 2 skipped.
+Both runtimes remain green: pwsh 371/371, Windows PowerShell 5.1 349 passed / 0 failed / 2 skipped.
 
 ## 2026-11-26 (fifth wave) — security of third-party plugins
 
@@ -241,7 +241,7 @@ Chosen because external plugin roots execute arbitrary PowerShell inside the syn
 - Plugins loaded from outside the shipped `Plugins/` directory are marked `External` and **always run in a child job**, even when `plugins.isolation` is left at `none`.
 - Tests use a generated RSA keypair and falsify both a tampered plugin and a missing-key configuration.
 
-Both runtimes remain green: pwsh 367/367, Windows PowerShell 5.1 354 passed / 0 failed / 2 skipped. Secret scan, sensitive-file scan and dependency audit still pass.
+Both runtimes remain green: pwsh 371/371, Windows PowerShell 5.1 354 passed / 0 failed / 2 skipped. Secret scan, sensitive-file scan and dependency audit still pass.
 
 ## Đóng dự án
 

@@ -180,9 +180,13 @@ function Register-Plugins {
             if ($info -and $info.PSObject.Properties.Name -contains 'ApiVersion') { $apiVersion = [string]$info.ApiVersion }
             $provides = @($p.Name)
             $requires = @()
+            $minTool = ''
+            $maxTool = ''
             if ($info) {
                 if ($info.PSObject.Properties.Name -contains 'Provides') { $provides = @($provides) + @($info.Provides) }
                 if ($info.PSObject.Properties.Name -contains 'Requires') { $requires = @($info.Requires) }
+                if ($info.PSObject.Properties.Name -contains 'MinToolVersion') { $minTool = [string]$info.MinToolVersion }
+                if ($info.PSObject.Properties.Name -contains 'MaxToolVersion') { $maxTool = [string]$info.MaxToolVersion }
             }
             $script:RegisteredPlugins[$p.Name] = [PSCustomObject]@{
                 Name       = $p.Name
@@ -193,6 +197,8 @@ function Register-Plugins {
                 Info       = $info
                 Contract   = (Test-SyncPluginContract -Exported $exported)
                 ApiVersion = $apiVersion
+                MinToolVersion = $minTool
+                MaxToolVersion = $maxTool
                 Provides   = @($provides | Where-Object { $_ } | Select-Object -Unique)
                 Requires   = @($requires | Where-Object { $_ })
                 LoadedAt   = (Get-Date).ToString('o')
@@ -338,6 +344,48 @@ function Test-GSyncPlugin {
     return $true
 }
 
+function Test-GSyncPluginToolVersion {
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [string]$MinToolVersion = '',
+        [string]$MaxToolVersion = '',
+        [string]$ToolVersion = ''
+    )
+    if (-not $MinToolVersion -and -not $MaxToolVersion) {
+        return [PSCustomObject]@{ Compatible = $true; Reason = '' }
+    }
+    try { $current = [version]$ToolVersion }
+    catch { return [PSCustomObject]@{ Compatible = $false; Reason = "unparseable tool version '$ToolVersion'" } }
+    if ($MinToolVersion) {
+        try {
+            if ($current -lt [version]$MinToolVersion) {
+                return [PSCustomObject]@{ Compatible = $false; Reason = "needs tool >= $MinToolVersion (have $ToolVersion)" }
+            }
+        } catch { return [PSCustomObject]@{ Compatible = $false; Reason = "unparseable MinToolVersion '$MinToolVersion'" } }
+    }
+    if ($MaxToolVersion) {
+        try {
+            if ($current -gt [version]$MaxToolVersion) {
+                return [PSCustomObject]@{ Compatible = $false; Reason = "needs tool <= $MaxToolVersion (have $ToolVersion)" }
+            }
+        } catch { return [PSCustomObject]@{ Compatible = $false; Reason = "unparseable MaxToolVersion '$MaxToolVersion'" } }
+    }
+    return [PSCustomObject]@{ Compatible = $true; Reason = '' }
+}
+
+function Get-GSyncPluginToolVersion {
+    if (-not (Get-Command Get-GSyncReleaseInfo -ErrorAction SilentlyContinue)) {
+        try {
+            Import-Module (Join-Path $PSScriptRoot 'ReleaseInfo.psm1') -Force -DisableNameChecking -ErrorAction SilentlyContinue
+        } catch { }
+    }
+    if (Get-Command Get-GSyncReleaseInfo -ErrorAction SilentlyContinue) {
+        try { return [string](Get-GSyncReleaseInfo).Version } catch { }
+    }
+    return ''
+}
+
 function Get-SyncPluginExecutionOrder {
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
@@ -419,6 +467,13 @@ function Invoke-SyncPluginGate {
             $findings += [PSCustomObject]@{ Plugin = 'signature'; Severity = 'error'; Detail = $issue }
         }
     }
+    $toolVersion = Get-GSyncPluginToolVersion
+    foreach ($p in @($registered)) {
+        $compat = Test-GSyncPluginToolVersion -MinToolVersion ([string]$p.MinToolVersion) -MaxToolVersion ([string]$p.MaxToolVersion) -ToolVersion $toolVersion
+        if (-not $compat.Compatible) {
+            $findings += [PSCustomObject]@{ Plugin = [string]$p.Name; Severity = 'error'; Detail = "tool version: $($compat.Reason)" }
+        }
+    }
     $order = Get-SyncPluginExecutionOrder -Plugins @($registered | Where-Object { $_.Contract })
     foreach ($issue in @($order.Issues)) {
         $findings += [PSCustomObject]@{ Plugin = 'dependency-graph'; Severity = 'error'; Detail = $issue }
@@ -436,5 +491,6 @@ function Invoke-SyncPluginGate {
 Export-ModuleMember -Function @(
     'Get-PluginDirs', 'Get-AvailablePlugins', 'Register-Plugins', 'Resolve-PluginCommand',
     'Invoke-PluginCommand', 'Get-RegisteredPlugins', 'Clear-RegisteredPlugins',
-    'Test-GSyncPlugin', 'Test-SyncPluginContract', 'Invoke-SyncPluginGate', 'Get-SyncPluginExecutionOrder'
+    'Test-GSyncPlugin', 'Test-SyncPluginContract', 'Invoke-SyncPluginGate', 'Get-SyncPluginExecutionOrder',
+    'Test-GSyncPluginToolVersion', 'Get-GSyncPluginToolVersion'
 )
