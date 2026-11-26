@@ -306,5 +306,7 @@
   "gsync.err.preferRemoteBlocked": "质量判定偏好远端，但 git reset --hard 已禁用 (git.safety.allowPreferRemoteReset)。请手动解决分叉。",
   "gsync.msg.slo.result": "SLO: {0} ({1}) | 变更失败率控制: {2} ({3})",
   "gsync.msg.crossproject.result": "跨项目报告: {0} 个项目，{1} 个已采用",
-  "gsync.err.incidentInputMissing": "未找到事件输入文件: {0}"
+  "gsync.err.incidentInputMissing": "未找到事件输入文件: {0}",
+  "gsync.msg.config.overlayInvalid": "已跳过配置覆盖 '{0}': {1}",
+  "gsync.err.enterpriseDenied": "企业 RBAC 已拒绝当前角色 (GSYNC_ROLE) 执行 sync:run。"
 }

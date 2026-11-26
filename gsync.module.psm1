@@ -54,6 +54,7 @@ $script:GSyncModules = @(
     'Steps.psm1'
     'ProcessControl.psm1'
     'CrossProject.psm1'
+    'EnterpriseBridge.psm1'
     'Messages.psm1'
     'Alerting.psm1'
     'PluginRegistry.psm1'
@@ -151,6 +152,17 @@ function Stop-GSyncRun {
     if (-not $script:GSyncOutcomeRecorded) {
         $status = if ($Code -eq 0) { 'success' } else { 'failure' }
         Add-GSyncOutcomeMetric -Status $status -Config $script:GSyncConfig
+        # Enterprise audit is opt-in and best-effort: an audit outage must not
+        # change the sync verdict.
+        if (Get-Command Write-GSyncEnterpriseAudit -ErrorAction SilentlyContinue) {
+            try {
+                $actor = Get-GSyncEnterpriseActor -Config $script:GSyncConfig
+                Write-GSyncEnterpriseAudit -Config $script:GSyncConfig -Actor $actor -Action 'sync:run' -Outcome $status -Metadata @{
+                    correlationId = [string]$script:GSync.CorrelationId
+                    tenantId      = [string]$script:GSync.TenantId
+                }
+            } catch { }
+        }
         $script:GSyncOutcomeRecorded = $true
     }
     try { Stop-Log } catch { }
@@ -292,7 +304,22 @@ function Invoke-EnabledSyncPlugins {
     }
     if (-not (Get-Command Get-RegisteredPlugins -ErrorAction SilentlyContinue)) { return }
 
-    foreach ($p in @(Get-RegisteredPlugins)) {
+    $registered = @(Get-RegisteredPlugins)
+    $order = Get-SyncPluginExecutionOrder -Plugins $registered
+    foreach ($issue in @($order.Issues)) {
+        Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @('dependency-graph', $issue)) -Level Warn
+        $script:GSyncPluginFailures++
+    }
+    # Per-plugin settings are available to a plugin through an env var, so an
+    # external plugin needs no changes to _Sync's config schema to be tunable.
+    $prevPluginSettings = $env:GSYNC_PLUGIN_SETTINGS
+    try {
+        if ($Config -and $Config.plugins -and $Config.plugins.settings) {
+            $env:GSYNC_PLUGIN_SETTINGS = $Config.plugins.settings | ConvertTo-Json -Depth 8 -Compress
+        }
+    } catch { }
+
+    foreach ($p in @($order.Ordered)) {
         $command = 'InvokePluginSync'
         if (-not (Get-Command Invoke-PluginCommand -ErrorAction SilentlyContinue)) { break }
         # Only transport plugins implement the sync contract. Language plugins
@@ -310,6 +337,7 @@ function Invoke-EnabledSyncPlugins {
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @($($p.Name), $($_.Exception.Message))) -Level Warn
         }
     }
+    $env:GSYNC_PLUGIN_SETTINGS = $prevPluginSettings
     if ($script:GSyncPluginFailures -gt 0 -and $failurePolicy -eq 'block') {
         Write-GSyncError (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @($script:GSyncPluginFailures, 'failurePolicy=block'))
         Stop-GSyncRun -Code 1
@@ -412,6 +440,17 @@ function Start-GSync {
     $cfg = Import-Config -Path $ConfigPath
     if (-not $cfg) { Stop-GSyncRun -Code 1 }
     $script:GSyncConfig = $cfg
+
+    # Enterprise controls are opt-in: with enterprise.enabled=false this is a
+    # no-op and existing installs behave exactly as before.
+    if (Get-Command Test-GSyncEnterprisePermission -ErrorAction SilentlyContinue) {
+        $allowed = Test-GSyncEnterprisePermission -Config $cfg -Action 'sync:run'
+        if (-not $allowed) {
+            Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.enterpriseDenied')
+            Send-GSyncNotification -Config $cfg -Status "failure" -Message "Enterprise RBAC denied sync:run"
+            Stop-GSyncRun -Code 1
+        }
+    }
 
     # Re-key the context with the resolved config so the tenant id, the
     # tenant-scoped state file and the tenant-scoped log file are the real

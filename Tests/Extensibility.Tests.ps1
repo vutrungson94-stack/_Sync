@@ -101,3 +101,57 @@ Describe 'Steps extension point' {
         @(Get-SyncSteps -Config $disabled -Phase 'post-sync' -Root $TestDrive).Count | Should -Be 0
     }
 }
+
+Describe 'Plugin manifest and dependency order' {
+    BeforeAll {
+        $script:Root = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+        Import-Module (Join-Path $script:Root 'Modules/PluginRegistry.psm1') -Force -DisableNameChecking -ErrorAction Stop
+        $script:ManifestDir = Join-Path $TestDrive 'manifest-plugins'
+        New-Item -ItemType Directory -Path $script:ManifestDir -Force | Out-Null
+        $template = @'
+function {0}-GetPluginInfo {{ [pscustomobject]@{{ Name='{0}'; Version='1.0.0'; ApiVersion='1.0'; Provides=@({1}); Requires=@({2}) }} }}
+function {0}-InvokePluginValidate {{ return $true }}
+function {0}-InvokePluginSync {{ param([string]$WorkingDir) '{0}' }}
+function Get-PluginInfo {{ {0}-GetPluginInfo }}
+function InvokePluginValidate {{ {0}-InvokePluginValidate }}
+function InvokePluginSync {{ param([string]$WorkingDir) {0}-InvokePluginSync -WorkingDir $WorkingDir }}
+function InvokePluginBuild {{ }}
+function InvokePluginTest {{ }}
+function InvokePluginLint {{ }}
+Export-ModuleMember -Function @('{0}-GetPluginInfo','{0}-InvokePluginValidate','{0}-InvokePluginSync','Get-PluginInfo','InvokePluginValidate','InvokePluginSync','InvokePluginBuild','InvokePluginTest','InvokePluginLint')
+'@
+        foreach ($spec in @(
+                @{ Name = 'BLogger'; Provides = "'logger'"; Requires = '' },
+                @{ Name = 'AStorage'; Provides = "'storage'"; Requires = "'logger'" },
+                @{ Name = 'CMissing'; Provides = ''; Requires = "'not-installed'" }
+            )) {
+            $template -f $spec.Name, $spec.Provides, $spec.Requires |
+                Set-Content -LiteralPath (Join-Path $script:ManifestDir "$($spec.Name).psm1") -Encoding utf8
+        }
+        $null = Register-Plugins -Root @($script:ManifestDir)
+    }
+
+    It 'orders a plugin after the capability it requires' {
+        $order = Get-SyncPluginExecutionOrder -Plugins @(Get-RegisteredPlugins)
+        $names = @($order.Ordered | ForEach-Object { $_.Name })
+        $names.IndexOf('BLogger') | Should -BeLessThan $names.IndexOf('AStorage')
+        $order.Issues | Should -Match 'not-installed'
+    }
+
+    It 'reports a dependency cycle instead of silently running in file order' {
+        $cycleDir = Join-Path $TestDrive 'cycle-plugins'
+        New-Item -ItemType Directory -Path $cycleDir -Force | Out-Null
+        $template -f 'CycleA', "'cap-a'", "'cap-b'" | Set-Content -LiteralPath (Join-Path $cycleDir 'CycleA.psm1') -Encoding utf8
+        $template -f 'CycleB', "'cap-b'", "'cap-a'" | Set-Content -LiteralPath (Join-Path $cycleDir 'CycleB.psm1') -Encoding utf8
+        $null = Register-Plugins -Root @($cycleDir)
+        $order = Get-SyncPluginExecutionOrder -Plugins @(Get-RegisteredPlugins)
+        $order.Ordered.Count | Should -Be 0
+        $order.Issues | Should -Match 'cycle'
+    }
+
+    It 'makes the gate fail on unresolved requirements (falsifiability)' {
+        $gate = Invoke-SyncPluginGate -Root $script:ManifestDir
+        $gate.Passed | Should -BeFalse
+        $gate.Findings.Detail | Should -Match 'not-installed'
+    }
+}

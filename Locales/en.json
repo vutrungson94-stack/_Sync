@@ -308,5 +308,7 @@
   "gsync.err.preferRemoteBlocked": "Remote was preferred by the quality check, but git reset --hard is disabled (git.safety.allowPreferRemoteReset). Resolve the divergence manually.",
   "gsync.msg.slo.result": "SLO: {0} ({1}) | change-failure control: {2} ({3})",
   "gsync.msg.crossproject.result": "Cross-project report: {0} project(s), {1} adopted",
-  "gsync.err.incidentInputMissing": "Incident input file not found: {0}"
+  "gsync.err.incidentInputMissing": "Incident input file not found: {0}",
+  "gsync.msg.config.overlayInvalid": "Config overlay '{0}' was skipped: {1}",
+  "gsync.err.enterpriseDenied": "Enterprise RBAC denied sync:run for the current role (GSYNC_ROLE)."
 }

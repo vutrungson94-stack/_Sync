@@ -1,5 +1,12 @@
 {
   "version": "2.1.0",
+  "overlay": {
+    "enabled": true,
+    "paths": [
+      "gsync.local.json",
+      "${env:GSYNC_CONFIG_OVERLAY}"
+    ]
+  },
   "sync": {
     "enableParallelSync": true,
     "maxParallelRepos": 4
@@ -254,7 +261,8 @@
     "disabledPlugins": [],
     "pluginPaths": [],
     "failurePolicy": "continue",
-    "isolation": "none"
+    "isolation": "none",
+    "settings": {}
   },
   "tenancy": {
     "tenantId": "${env:GSYNC_TENANT_ID}",
@@ -342,7 +350,8 @@
     "audit": {
       "enabled": true,
       "store": "file",
-      "retentionDays": 365
+      "retentionDays": 365,
+      "path": "logs/enterprise-audit.jsonl"
     },
     "secrets": {
       "provider": "env"
@@ -351,7 +360,8 @@
       "provider": "local"
     },
     "rbac": {
-      "enabled": false
+      "enabled": false,
+      "role": "operator"
     },
     "tenancy": {
       "enabled": false

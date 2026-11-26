@@ -306,5 +306,7 @@
   "gsync.err.preferRemoteBlocked": "La qualité privilégie le distant, mais git reset --hard est désactivé (git.safety.allowPreferRemoteReset). Résolvez la divergence manuellement.",
   "gsync.msg.slo.result": "SLO : {0} ({1}) | contrôle des échecs de changement : {2} ({3})",
   "gsync.msg.crossproject.result": "Rapport inter-projets : {0} projets, {1} adoptés",
-  "gsync.err.incidentInputMissing": "Fichier d'incidents introuvable : {0}"
+  "gsync.err.incidentInputMissing": "Fichier d'incidents introuvable : {0}",
+  "gsync.msg.config.overlayInvalid": "Surcouche de configuration '{0}' ignorée : {1}",
+  "gsync.err.enterpriseDenied": "Le RBAC d'entreprise a refusé sync:run pour le rôle courant (GSYNC_ROLE)."
 }

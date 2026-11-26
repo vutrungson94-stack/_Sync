@@ -175,6 +175,12 @@ function Register-Plugins {
             }
             $apiVersion = ''
             if ($info -and $info.PSObject.Properties.Name -contains 'ApiVersion') { $apiVersion = [string]$info.ApiVersion }
+            $provides = @($p.Name)
+            $requires = @()
+            if ($info) {
+                if ($info.PSObject.Properties.Name -contains 'Provides') { $provides = @($provides) + @($info.Provides) }
+                if ($info.PSObject.Properties.Name -contains 'Requires') { $requires = @($info.Requires) }
+            }
             $script:RegisteredPlugins[$p.Name] = [PSCustomObject]@{
                 Name       = $p.Name
                 Path       = $p.Path
@@ -183,6 +189,8 @@ function Register-Plugins {
                 Info       = $info
                 Contract   = (Test-SyncPluginContract -Exported $exported)
                 ApiVersion = $apiVersion
+                Provides   = @($provides | Where-Object { $_ } | Select-Object -Unique)
+                Requires   = @($requires | Where-Object { $_ })
                 LoadedAt   = (Get-Date).ToString('o')
             }
         } catch {
@@ -326,6 +334,40 @@ function Test-GSyncPlugin {
     return $true
 }
 
+function Get-SyncPluginExecutionOrder {
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param([object[]]$Plugins = @())
+    # A plugin implicitly provides its own name. Requires refer to capability
+    # names from the manifest (or plugin names), never to file paths.
+    $pending = @($Plugins)
+    $ordered = @()
+    $issues = @()
+    while ($pending.Count -gt 0) {
+        $ready = @($pending | Where-Object {
+            $reqs = @($_.Requires)
+            $have = @($ordered | ForEach-Object { @($_.Provides) })
+            $ok = $true
+            foreach ($r in $reqs) { if ($have -notcontains $r) { $ok = $false; break } }
+            return $ok
+        })
+        if ($ready.Count -eq 0) {
+            foreach ($p in $pending) {
+                $missing = @(@($p.Requires) | Where-Object { $r = $_; -not (@($pending + $ordered | ForEach-Object { @($_.Provides) }) -contains $r) })
+                if ($missing.Count -gt 0) {
+                    $issues += "Plugin '$($p.Name)' requires unavailable capability: $($missing -join ', ')"
+                } else {
+                    $issues += "Plugin dependency cycle involving '$($p.Name)'"
+                }
+            }
+            break
+        }
+        foreach ($p in $ready) { $ordered += $p }
+        $pending = @($pending | Where-Object { $candidate = $_; -not (@($ready | ForEach-Object { $_.Name }) -contains $candidate.Name) })
+    }
+    return [PSCustomObject]@{ Ordered = @($ordered); Issues = @($issues) }
+}
+
 function Invoke-SyncPluginGate {
     <#
     .SYNOPSIS
@@ -364,6 +406,10 @@ function Invoke-SyncPluginGate {
             $findings += [PSCustomObject]@{ Plugin = $p.Name; Severity = 'error'; Detail = $reason }
         }
     }
+    $order = Get-SyncPluginExecutionOrder -Plugins @($registered | Where-Object { $_.Contract })
+    foreach ($issue in @($order.Issues)) {
+        $findings += [PSCustomObject]@{ Plugin = 'dependency-graph'; Severity = 'error'; Detail = $issue }
+    }
     $errors = @($findings | Where-Object { $_.Severity -eq 'error' })
     return [PSCustomObject]@{
         Passed     = ($errors.Count -eq 0)
@@ -377,5 +423,5 @@ function Invoke-SyncPluginGate {
 Export-ModuleMember -Function @(
     'Get-PluginDirs', 'Get-AvailablePlugins', 'Register-Plugins', 'Resolve-PluginCommand',
     'Invoke-PluginCommand', 'Get-RegisteredPlugins', 'Clear-RegisteredPlugins',
-    'Test-GSyncPlugin', 'Test-SyncPluginContract', 'Invoke-SyncPluginGate'
+    'Test-GSyncPlugin', 'Test-SyncPluginContract', 'Invoke-SyncPluginGate', 'Get-SyncPluginExecutionOrder'
 )

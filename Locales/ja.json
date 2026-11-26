@@ -306,5 +306,7 @@
   "gsync.err.preferRemoteBlocked": "品質判定でリモートが優先されましたが、git reset --hard は無効です (git.safety.allowPreferRemoteReset)。手動で解消してください。",
   "gsync.msg.slo.result": "SLO: {0} ({1}) | 変更失敗率の管理: {2} ({3})",
   "gsync.msg.crossproject.result": "プロジェクト間レポート: {0} 件、{1} 件採用",
-  "gsync.err.incidentInputMissing": "インシデント入力ファイルが見つかりません: {0}"
+  "gsync.err.incidentInputMissing": "インシデント入力ファイルが見つかりません: {0}",
+  "gsync.msg.config.overlayInvalid": "設定オーバーレイ '{0}' をスキップしました: {1}",
+  "gsync.err.enterpriseDenied": "Enterprise RBAC が現在のロール (GSYNC_ROLE) で sync:run を拒否しました。"
 }

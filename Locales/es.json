@@ -306,5 +306,7 @@
   "gsync.err.preferRemoteBlocked": "El control de calidad prefirió el remoto, pero git reset --hard está desactivado (git.safety.allowPreferRemoteReset). Resuelva la divergencia manualmente.",
   "gsync.msg.slo.result": "SLO: {0} ({1}) | control de fallos de cambio: {2} ({3})",
   "gsync.msg.crossproject.result": "Informe entre proyectos: {0} proyectos, {1} adoptados",
-  "gsync.err.incidentInputMissing": "No se encontró el archivo de incidentes: {0}"
+  "gsync.err.incidentInputMissing": "No se encontró el archivo de incidentes: {0}",
+  "gsync.msg.config.overlayInvalid": "Se omitió la capa de configuración '{0}': {1}",
+  "gsync.err.enterpriseDenied": "RBAC empresarial denegó sync:run para el rol actual (GSYNC_ROLE)."
 }

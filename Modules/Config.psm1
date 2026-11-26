@@ -95,6 +95,78 @@ function Get-DefaultConfig {
     return ($json | ConvertFrom-Json)
 }
 
+function ConvertTo-GSyncOverlayHashtable {
+    param($Value)
+    # A piped string is a PSObject wrapper; -is [PSCustomObject] can match it
+    # and expose an adapted 'Length' property. Scalars must be handled first.
+    if ($Value -is [string]) { return $Value }
+    if ($null -eq $Value) { return @{} }
+    if ($Value -is [System.Collections.IDictionary]) {
+        $ht = @{}
+        foreach ($key in @($Value.Keys)) {
+            $item = $Value[$key]
+            if ($item -is [array]) { $ht[[string]$key] = @($item | ForEach-Object { ConvertTo-GSyncOverlayHashtable -Value $_ }) }
+            elseif ($item -is [System.Collections.IDictionary] -or $item -is [PSCustomObject]) { $ht[[string]$key] = ConvertTo-GSyncOverlayHashtable -Value $item }
+            else { $ht[[string]$key] = $item }
+        }
+        return $ht
+    }
+    if ($Value -is [PSCustomObject]) {
+        $ht = @{}
+        foreach ($p in $Value.PSObject.Properties) {
+            $item = $p.Value
+            if ($item -is [array]) { $ht[$p.Name] = @($item | ForEach-Object { ConvertTo-GSyncOverlayHashtable -Value $_ }) }
+            elseif ($item -is [System.Collections.IDictionary] -or $item -is [PSCustomObject]) { $ht[$p.Name] = ConvertTo-GSyncOverlayHashtable -Value $item }
+            else { $ht[$p.Name] = $item }
+        }
+        return $ht
+    }
+    return $Value
+}
+
+function Merge-GSyncConfigOverlay {
+    param([object]$Base, [object]$Overlay)
+    $baseHt = ConvertTo-GSyncOverlayHashtable -Value $Base
+    $overlayHt = ConvertTo-GSyncOverlayHashtable -Value $Overlay
+    # An overlay cannot chain another overlay: that would make config loading
+    # depend on file order in a way nobody can audit.
+    $overlayHt.Remove('overlay')
+    foreach ($key in @($overlayHt.Keys)) {
+        $value = $overlayHt[$key]
+        if ($baseHt.ContainsKey($key) -and $baseHt[$key] -is [System.Collections.IDictionary] -and $value -is [System.Collections.IDictionary]) {
+            $baseHt[$key] = [PSCustomObject](Merge-GSyncConfigOverlay -Base $baseHt[$key] -Overlay $value)
+        } else {
+            # Arrays and scalars replace wholesale. A deep array union would
+            # make it impossible to shorten a list from a local overlay.
+            $baseHt[$key] = $value
+        }
+    }
+    return [PSCustomObject]$baseHt
+}
+
+function Apply-GSyncConfigOverlays {
+    param([object]$Config, [string]$ConfigPath)
+    if (-not $Config -or -not $Config.overlay -or -not $Config.overlay.enabled) { return $Config }
+    $configDir = Split-Path -Parent $ConfigPath
+    foreach ($entry in @($Config.overlay.paths)) {
+        $path = [string]$entry
+        if ([string]::IsNullOrWhiteSpace($path)) { continue }
+        if ($path -match '^\$\{env:([^}]+)\}$') {
+            $path = [string][Environment]::GetEnvironmentVariable($Matches[1])
+        }
+        if ([string]::IsNullOrWhiteSpace($path)) { continue }
+        if (-not [System.IO.Path]::IsPathRooted($path)) { $path = Join-Path $configDir $path }
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        try {
+            $overlay = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            if ($overlay) { $Config = Merge-GSyncConfigOverlay -Base $Config -Overlay $overlay }
+        } catch {
+            Write-Warn (Get-LocaleMessage -Key 'gsync.msg.config.overlayInvalid' -MessageArgs @($path, $_.Exception.Message))
+        }
+    }
+    return $Config
+}
+
 function Import-Config {
     param([string]$Path)
     # Resolve relative paths against the TOOL root, never the process CWD. This
@@ -139,6 +211,7 @@ function Import-Config {
         # this, shipping a new section (gitignore, webhook, artifactUnstage)
         # never reached operators who already had a config file on disk.
         $cfg = Merge-ConfigDefaults -Config $cfg -Defaults (Get-DefaultConfig)
+        $cfg = Apply-GSyncConfigOverlays -Config $cfg -ConfigPath $Path
         $script:CurrentConfig = $cfg
         return $cfg
     } catch {

@@ -12,6 +12,20 @@
     "version": {
       "type": "string"
     },
+    "overlay": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "sync": {
       "type": "object",
       "properties": {
@@ -954,6 +968,10 @@
             "none",
             "job"
           ]
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": true
         }
       }
     },
@@ -1065,6 +1083,15 @@
             "enabled": {
               "type": "boolean",
               "default": false
+            },
+            "role": {
+              "type": "string",
+              "enum": [
+                "admin",
+                "operator",
+                "viewer",
+                "auditor"
+              ]
             },
             "customRoles": {
               "type": "array",

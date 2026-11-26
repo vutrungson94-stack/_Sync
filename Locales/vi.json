@@ -306,5 +306,7 @@
   "gsync.err.preferRemoteBlocked": "Chất lượng ủu tiên bản remote, nhưng git reset --hard đã bị tắt (git.safety.allowPreferRemoteReset). Hãy xử lý phân nhánh thủ công.",
   "gsync.msg.slo.result": "SLO: {0} ({1}) | kiểm soát tỷ lệ lỗi CI: {2} ({3})",
   "gsync.msg.crossproject.result": "Báo cáo liên dự án: {0} dự án, {1} đã áp dụng",
-  "gsync.err.incidentInputMissing": "Không tìm thấy file dữ liệu sự cố: {0}"
+  "gsync.err.incidentInputMissing": "Không tìm thấy file dữ liệu sự cố: {0}",
+  "gsync.msg.config.overlayInvalid": "Đã bỏ qua overlay cấu hình '{0}': {1}",
+  "gsync.err.enterpriseDenied": "RBAC doanh nghiệp đã từ chối sync:run cho vai trò hiện tại (GSYNC_ROLE)."
 }
