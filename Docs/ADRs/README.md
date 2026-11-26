@@ -15,6 +15,8 @@ and not in the README. An ADR is
 | [ADR-0002](ADR-0002-sbom-policy-gate.md) | Supply-chain is verified by the CI pipeline, not promised by the README | 2026-11-13 |
 | [ADR-0003](ADR-0003-no-self-certification.md) | This tool does not certify itself CMMI L5; it runs the process and shows the work | 2026-11-13 |
 | [ADR-0004](ADR-0004-fix-closes-on-verified-green.md) | A fix closes on verified green, not on a promise | 2026-11-16 |
+| [ADR-0005](ADR-0005-enterprise-skeleton.md) | Enterprise contracts ship as an opt-in skeleton, not a default police state | 2026-11-19 |
+| [ADR-0006](ADR-0006-plugin-signature-and-isolation.md) | Third-party plugins are signed and isolated | 2026-11-26 |
 
 ## How an ADR enters this index
 

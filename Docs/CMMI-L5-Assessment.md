@@ -119,7 +119,7 @@ is that the gauge was calibrated before the reading:
 All 42 real offender sites were localized across **all 7 locales** with 38
 new keys (five reused existing keys) key parity 310/310. The committed
 `i18nProseCoverage` floor was raised from 0.80 to **1.0** and the measured
-value is now **283/283**. Full suite 367 passed (55 test files, including
+value is now **283/283**. Full suite 367 passed (56 test files, including
 17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup and the
 6-test CAR closure-effectiveness gate);
 `gsync.ps1 -SelfTest` 3/3 classes at parity, mean 1.0. The coverage floor
@@ -186,5 +186,9 @@ evidence population, (e) sponsor + appraiser authority. Claiming anything
 further would be self-certification. The honest ceiling without those inputs
 is **L4 with several L5 mechanisms, fully measured** — reached on this date.
 
+## Trạng thái đóng (26/11/2026)
 
-
+Bản đánh giá cuối, số liệu mới nhất và điều kiện nâng verdict được gộp tại
+[`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md). Verdict không đổi:
+**L4 + L5-local**; 367 test/56 file, 11/11 job CI xanh (run #82), SCAMPI và
+dữ liệu incident vẫn là khoảng cách tổ chức.

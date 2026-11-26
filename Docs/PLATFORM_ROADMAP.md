@@ -90,3 +90,9 @@ CI: 11/11 jobs green (run #72, 4 min 10 sec).
 
 **Last Updated: 2026-11-19**
 **Reviewer: Kilo**
+
+## Ghi chú đóng (26/11/2026)
+
+Lộ trình dừng tại trạng thái đã đo ở
+[`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md). Các mục chưa làm được liệt
+kê rõ ràng ở mục 7 của tài liệu đó thay vì để dở trong bảng lộ trình này.

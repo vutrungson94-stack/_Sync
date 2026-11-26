@@ -11,7 +11,7 @@ gate (fixture-proven; first record `car-2026-11-16-001` closed with CI run
 numbers), and aligns every number in this document to the corrected baseline.
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **367 passed, 0 failed, 0 skipped** (55 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **367 passed, 0 failed, 0 skipped** (56 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 103 files, config, module, dependencies 43,
   process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
@@ -242,3 +242,10 @@ Chosen because external plugin roots execute arbitrary PowerShell inside the syn
 - Tests use a generated RSA keypair and falsify both a tampered plugin and a missing-key configuration.
 
 Both runtimes remain green: pwsh 367/367, Windows PowerShell 5.1 354 passed / 0 failed / 2 skipped. Secret scan, sensitive-file scan and dependency audit still pass.
+
+## Đóng dự án
+
+Tài liệu đóng và toàn bộ số liệu cuối:
+[`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md). Các phần mở rộng tương lai
+(steps DAG, multi-repo quy mô lớn, API server, KMS, xoay khoá) được ghi chú ở
+đó kèm lý do chưa triển khai.

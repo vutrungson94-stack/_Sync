@@ -20,7 +20,7 @@ Date: 2026-11-20. Status: team-level operational; enterprise skeleton dormant.
 
 ## Test status
 
-- Full Pester suite: 367+ passed, 0 failed (55 test files).
+- Full Pester suite: 367+ passed, 0 failed (56 test files).
 - Self-test: parse gate, config, module, dependencies, process-metrics 3/3 at parity mean 1.0, security, plugins, metrics, SBOM policy, trend sample.
 - CI: 11 jobs green across Linux / Windows PS 5.1 / macOS Apple Silicon / arm64 / container.
 
@@ -54,3 +54,8 @@ Dormant by default (`enterprise.enabled = false`). Contracts + adapters + config
 
 Team-level operational and fully gated. Enterprise-ready skeleton in place; full enterprise certification requires the organizational inputs above. This document is not a SCAMPI result and must not be cited as one.
 
+## Ghi chú đóng (26/11/2026)
+
+Enterprise contracts giờ có bridge opt-in (nterprise.rbac, nterprise.audit)
+và chưa có HTTP API thật — xem [`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md)
+để biết phần nào là stub và lý do.
