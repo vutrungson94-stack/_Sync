@@ -231,7 +231,7 @@ the existing smoke job.
 | Plugins ran in discovery order with no contract between them | manifest fields `Provides`/`Requires`; `Get-SyncPluginExecutionOrder` topologically orders execution and the pre-push-style gate fails on cycles/missing capabilities; `plugins.settings` exposed as `GSYNC_PLUGIN_SETTINGS` | `Tests/Extensibility.Tests.ps1` |
 | Enterprise contracts existed but the sync path never called them | `Modules/EnterpriseBridge.psm1`: `sync:run` permission check when `enterprise.rbac.enabled`, audit outcome written via `Write-AuditEntry` when `enterprise.audit.enabled`; defaults are no-ops | `Tests/EnterpriseBridge.Tests.ps1` |
 
-Both runtimes remain green: pwsh 371/371, Windows PowerShell 5.1 349 passed / 0 failed / 2 skipped.
+Both runtimes remain green: pwsh 371/371, Windows PowerShell 5.1 358 passed / 0 failed / 2 skipped (current).
 
 ## 2026-11-26 (fifth wave) — security of third-party plugins
 
@@ -241,7 +241,7 @@ Chosen because external plugin roots execute arbitrary PowerShell inside the syn
 - Plugins loaded from outside the shipped `Plugins/` directory are marked `External` and **always run in a child job**, even when `plugins.isolation` is left at `none`.
 - Tests use a generated RSA keypair and falsify both a tampered plugin and a missing-key configuration.
 
-Both runtimes remain green: pwsh 371/371, Windows PowerShell 5.1 354 passed / 0 failed / 2 skipped. Secret scan, sensitive-file scan and dependency audit still pass.
+Both runtimes remain green: pwsh 371/371, Windows PowerShell 5.1 358 passed / 0 failed / 2 skipped (current). Secret scan, sensitive-file scan and dependency audit still pass.
 
 ## Đóng dự án
 

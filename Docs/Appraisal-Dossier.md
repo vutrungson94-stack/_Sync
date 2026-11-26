@@ -54,6 +54,6 @@ not grade them, and no evidence below comes from them.
 ## Cập nhật lần cuối (26/11/2026)
 
 Số liệu đóng: 371 passed / 0 failed / 0 skipped (56 file test), 11/11 job xanh
-(run #82), 371/371 trên pwsh và 354 pass / 0 fail trên PS 5.1. Xem
+(run #86), 371/371 trên pwsh và 358 pass / 0 fail trên PS 5.1. Xem
 [`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md) cho phạm vi, rủi ro đã xử lý
 và các hướng mở rộng tương lai được ghi chú nhưng cố ý chưa làm.

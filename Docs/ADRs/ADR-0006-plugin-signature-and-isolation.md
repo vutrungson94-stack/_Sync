@@ -40,4 +40,4 @@ without any gate noticing. Contract validation (`ApiVersion`, `Provides` /
 
 `Tests/PluginSecurity.Tests.ps1` generates a keypair, signs a fixture plugin,
 then falsifies both a tampered module and a configuration with no trusted key.
-CI runs it on both pwsh and Windows PowerShell 5.1 (11/11 jobs green, run #82).
+CI runs it on both pwsh and Windows PowerShell 5.1 (11/11 jobs green, run #86).
