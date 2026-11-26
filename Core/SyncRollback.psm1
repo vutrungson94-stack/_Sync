@@ -31,14 +31,14 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
 
             $snapshot | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $snapshotDir 'snapshot.json') -Encoding utf8
 
-            $diffLines = @()
-            $prevOutputEncoding = [Console]::OutputEncoding
-            try {
-                [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-                $diffLines = @(& git diff HEAD 2>$null)
-            } finally { [Console]::OutputEncoding = $prevOutputEncoding }
             $diffPath = Join-Path $snapshotDir 'working.diff'
-            [System.IO.File]::WriteAllText($diffPath, (($diffLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+            $errPath = Join-Path $snapshotDir 'working.diff.err'
+            $gitExe = (Get-Command git -ErrorAction SilentlyContinue).Source
+            if ($gitExe) {
+                $proc = Start-Process -FilePath $gitExe -ArgumentList @('-C', (Get-Location).Path, 'diff', 'HEAD') -RedirectStandardOutput $diffPath -RedirectStandardError $errPath -NoNewWindow -Wait -PassThru
+                Remove-Item -LiteralPath $errPath -Force -ErrorAction SilentlyContinue
+                if ($proc.ExitCode -ne 0) { [System.IO.File]::WriteAllText($diffPath, '', (New-Object System.Text.UTF8Encoding($false))) }
+            } else { [System.IO.File]::WriteAllText($diffPath, '', (New-Object System.Text.UTF8Encoding($false))) }
 
             # UNTRACKED FILES. `git diff HEAD` only captures TRACKED changes,
             # so a file the failed sync created (and never committed) was
@@ -282,13 +282,14 @@ Set-StrictMode -Version 1.0
     # explicit UTF-8 (no BOM) so the snapshot is portable across PowerShells.
     # PS 5.1 decodes native output with the OEM codepage: without this the
     # UTF-8 BOM inside a file becomes three ANSI chars and git apply fails.
-    $prevOutputEncoding = [Console]::OutputEncoding
-    try {
-        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-        $diffLines = @(& git diff HEAD 2>$null)
-    } finally { [Console]::OutputEncoding = $prevOutputEncoding }
     $diffPath = Join-Path $snapshotDir 'working.diff'
-    [System.IO.File]::WriteAllText($diffPath, (($diffLines -join "`n") + "`n"), (New-Object System.Text.UTF8Encoding($false)))
+            $errPath = Join-Path $snapshotDir 'working.diff.err'
+            $gitExe = (Get-Command git -ErrorAction SilentlyContinue).Source
+            if ($gitExe) {
+                $proc = Start-Process -FilePath $gitExe -ArgumentList @('-C', (Get-Location).Path, 'diff', 'HEAD') -RedirectStandardOutput $diffPath -RedirectStandardError $errPath -NoNewWindow -Wait -PassThru
+                Remove-Item -LiteralPath $errPath -Force -ErrorAction SilentlyContinue
+                if ($proc.ExitCode -ne 0) { [System.IO.File]::WriteAllText($diffPath, '', (New-Object System.Text.UTF8Encoding($false))) }
+            } else { [System.IO.File]::WriteAllText($diffPath, '', (New-Object System.Text.UTF8Encoding($false))) }
     # UNTRACKED FILES - see the comment in the PS 7 branch above. Record the
     # list AND copy the contents; a list alone cannot restore them.
     try {

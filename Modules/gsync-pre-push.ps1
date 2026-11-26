@@ -107,7 +107,17 @@ if ($gateEnabled) {
         if ($upstreamRef) { $pushRangeFiles = @(& git diff --name-only "$upstreamRef..HEAD" 2>$null) }
     } finally { $ErrorActionPreference = $prevPreference }
     $stagedFiles = @(& git diff --cached --name-only 2>$null)
-    $dirtyFiles  = @(& git diff --name-only HEAD 2>$null)
+    # A brand-new repository has no HEAD commit yet: asking git for a diff
+    # against HEAD throws on PS 5.1 under ErrorActionPreference=Stop.
+    $hasHead = $false
+    $prevPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'SilentlyContinue'
+        $null = & git rev-parse --verify HEAD 2>$null
+        $hasHead = ($LASTEXITCODE -eq 0)
+    } finally { $ErrorActionPreference = $prevPreference }
+    $dirtyFiles = @()
+    if ($hasHead) { $dirtyFiles = @(& git diff --name-only HEAD 2>$null) }
     $candidates  = @(@($pushRangeFiles) + @($stagedFiles) + @($dirtyFiles) | Where-Object { $_ } | Select-Object -Unique)
 
     $repoRootForGate = (& git rev-parse --show-toplevel 2>$null)

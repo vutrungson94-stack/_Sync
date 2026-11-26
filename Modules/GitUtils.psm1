@@ -31,9 +31,15 @@ Set-StrictMode -Version 1.0
 
 function Test-GitRepository {
     param([string]$Path)
-    if ($Path) { $null = & git -C $Path rev-parse --is-inside-work-tree 2>&1 }
-    else { $null = & git rev-parse --is-inside-work-tree 2>&1 }
-    return $LASTEXITCODE -eq 0
+    # Native stderr is an ErrorRecord on PS 5.1. A directory that is not a
+    # repository is a normal 'false' answer, not an exception.
+    $prevPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'SilentlyContinue'
+        if ($Path) { $null = & git -C $Path rev-parse --is-inside-work-tree 2>$null }
+        else { $null = & git rev-parse --is-inside-work-tree 2>$null }
+        return $LASTEXITCODE -eq 0
+    } finally { $ErrorActionPreference = $prevPreference }
 }
 
 function Test-GitProjectRoot {
@@ -77,8 +83,14 @@ function Initialize-GitRepository {
         [string]$Path,
         [switch]$Force
     )
-    $target = if ($Path) { (Resolve-Path -LiteralPath $Path -ErrorAction SilentlyContinue).Path } else { (Get-Location).Path }
-    if (-not $target) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.targetPathMissing' -MessageArgs @($Path)); return $false }
+    # git init/fetch/checkout write hints and warnings to stderr. On PS 5.1
+    # with ErrorActionPreference=Stop those become exceptions; they are not
+    # failures here. The explicit $LASTEXITCODE checks below are the verdict.
+    $prevPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'SilentlyContinue'
+
+    try {    $target = if ($Path) { (Resolve-Path -LiteralPath $Path -ErrorAction SilentlyContinue).Path } else { (Get-Location).Path }
+    if (-not $target) { $ErrorActionPreference = $prevPreference; Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.targetPathMissing' -MessageArgs @($Path)); return $false }
 
     if (-not $Force -and -not (Test-GitProjectRoot -Path $target)) {
         Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.refuseInitRepo' -MessageArgs @($target))
@@ -104,6 +116,7 @@ function Initialize-GitRepository {
     & git -C $target branch --set-upstream-to="origin/$branch" $branch
     Write-Log (Get-LocaleMessage -Key 'gsync.msg.git.synced') -Level Success
     return $true
+    } finally { $ErrorActionPreference = $prevPreference }
 }
 
 function Clear-GitLock {

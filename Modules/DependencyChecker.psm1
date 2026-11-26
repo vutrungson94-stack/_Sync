@@ -85,8 +85,14 @@ function Get-GSyncDependencyReport {
     $sshDetail = 'Not found - SSH client required for remote operations'
     try {
         $null = Get-Command ssh -ErrorAction Stop
-        $sshOut = & ssh -V 2>&1
-        $sshOk = ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 1)
+        # ssh -V writes its version to stderr; PS 5.1 turns that into an
+        # ErrorRecord when the caller set ErrorActionPreference=Stop.
+        $prevPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'SilentlyContinue'
+            $sshOut = & ssh -V 2>&1
+            $sshOk = ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq 1)
+        } finally { $ErrorActionPreference = $prevPreference }
         if ($sshOk) { $sshDetail = if ($sshOut -match 'OpenSSH') { $matches[0] } else { 'Found' } }
     } catch { }
     & $add 'SSH' $true $sshOk $sshDetail 'Runtime'
