@@ -262,7 +262,9 @@
     "pluginPaths": [],
     "failurePolicy": "continue",
     "isolation": "none",
-    "settings": {}
+    "settings": {},
+    "requireSignature": false,
+    "trustedPublicKeys": []
   },
   "tenancy": {
     "tenantId": "${env:GSYNC_TENANT_ID}",

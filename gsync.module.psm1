@@ -58,6 +58,7 @@ $script:GSyncModules = @(
     'Messages.psm1'
     'Alerting.psm1'
     'PluginRegistry.psm1'
+    'PluginSecurity.psm1'
     'AiCommit.psm1'
     'DependencyChecker.psm1'
     'Locale.psm1'
@@ -277,6 +278,7 @@ function Invoke-EnabledSyncPlugins {
     if (Test-Path -LiteralPath $pluginRoot) { $pluginRoots.Add($pluginRoot) }
 
     $enabled = @(); $disabled = @(); $failurePolicy = 'continue'; $isolation = 'none'
+    $requireSignature = $false; $trustedKeys = @()
     try {
         if ($Config -and $Config.plugins) {
             if ($null -ne $Config.plugins.enabledPlugins) { $enabled = @($Config.plugins.enabledPlugins) }
@@ -292,6 +294,8 @@ function Invoke-EnabledSyncPlugins {
             }
             if ($Config.plugins.failurePolicy) { $failurePolicy = [string]$Config.plugins.failurePolicy }
             if ($Config.plugins.isolation) { $isolation = [string]$Config.plugins.isolation }
+            if ($Config.plugins.requireSignature) { $requireSignature = [bool]$Config.plugins.requireSignature }
+            if ($Config.plugins.trustedPublicKeys) { $trustedKeys = @($Config.plugins.trustedPublicKeys) }
         }
     } catch { }
     $script:GSyncPluginFailures = 0
@@ -305,6 +309,17 @@ function Invoke-EnabledSyncPlugins {
     if (-not (Get-Command Get-RegisteredPlugins -ErrorAction SilentlyContinue)) { return }
 
     $registered = @(Get-RegisteredPlugins)
+    # A signature gate is fail-closed: when required, a plugin without a valid
+    # RSA signature is never executed, even if it passed the contract check.
+    if ($requireSignature -and (Get-Command Test-GSyncPluginSignatures -ErrorAction SilentlyContinue)) {
+        $sigCfg = @{ plugins = @{ trustedPublicKeys = @($trustedKeys) } }
+        $sigResult = Test-GSyncPluginSignatures -Plugins $registered -Config $sigCfg -RequireSignature
+        foreach ($issue in @($sigResult.Findings)) {
+            Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @('signature', $issue)) -Level Warn
+            $script:GSyncPluginFailures++
+        }
+        if (-not $sigResult.Passed) { $registered = @() }
+    }
     $order = Get-SyncPluginExecutionOrder -Plugins $registered
     foreach ($issue in @($order.Issues)) {
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @('dependency-graph', $issue)) -Level Warn
@@ -329,8 +344,12 @@ function Invoke-EnabledSyncPlugins {
             $resolved = Resolve-PluginCommand -PluginName $p.Name -CommandName $command
             if (-not $resolved) { continue }
         }
+        # Third-party plugins are ALWAYS isolated, even when the operator left
+        # plugins.isolation at 'none': they are arbitrary code from outside the
+        # tool root and can otherwise read secrets from this process.
+        $pluginIsolation = if ($p.External) { 'job' } else { $isolation }
         try {
-            $null = Invoke-PluginCommand -PluginName $p.Name -CommandName $command -WorkingDir $WorkingDir -Isolation $isolation
+            $null = Invoke-PluginCommand -PluginName $p.Name -CommandName $command -WorkingDir $WorkingDir -Isolation $pluginIsolation
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.completed' -MessageArgs @($($p.Name))) -Level Info
         } catch {
             $script:GSyncPluginFailures++

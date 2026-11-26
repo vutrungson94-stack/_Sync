@@ -146,10 +146,13 @@ function Register-Plugins {
     # pluginPaths. Later roots override earlier ones by plugin name, so an
     # external plugin can replace a shipped one without editing the tool.
     $available = @()
+    $shippedRoot = Join-Path (Split-Path -Parent $PSScriptRoot) 'Plugins'
     foreach ($pluginRoot in @($Root)) {
         $resolved = Resolve-GSyncPluginPath -Path ([string]$pluginRoot)
         if (-not $resolved -or -not (Test-Path -LiteralPath $resolved -PathType Container)) { continue }
+        $isExternal = -not ([string]$resolved).StartsWith([string]$shippedRoot, [StringComparison]::OrdinalIgnoreCase)
         foreach ($p in @(Get-AvailablePlugins -Root $resolved)) {
+            $p | Add-Member -NotePropertyName External -NotePropertyValue $isExternal -Force
             $existing = -1
             for ($i = 0; $i -lt $available.Count; $i++) {
                 if ($available[$i].Name -eq $p.Name) { $existing = $i; break }
@@ -186,6 +189,7 @@ function Register-Plugins {
                 Path       = $p.Path
                 Dir        = $p.Dir
                 Exported   = $exported
+                External   = [bool]$p.External
                 Info       = $info
                 Contract   = (Test-SyncPluginContract -Exported $exported)
                 ApiVersion = $apiVersion
@@ -383,7 +387,9 @@ function Invoke-SyncPluginGate {
     param(
         [string]$Root = (Join-Path $PSScriptRoot 'Plugins'),
         [string[]]$Enabled = @(),
-        [string[]]$Disabled = @()
+        [string[]]$Disabled = @(),
+        [switch]$RequireSignature,
+        [string[]]$TrustedPublicKeys = @()
     )
     $available = @(Get-AvailablePlugins -Root $Root)
     $registered = @(Register-Plugins -Root $Root -Enabled $Enabled -Disabled $Disabled)
@@ -404,6 +410,13 @@ function Invoke-SyncPluginGate {
         $checks += [PSCustomObject]@{ Plugin = $p.Name; Passed = $ok; Reason = $reason; Contract = $reg.Contract; ApiVersion = $reg.ApiVersion }
         if (-not $ok) {
             $findings += [PSCustomObject]@{ Plugin = $p.Name; Severity = 'error'; Detail = $reason }
+        }
+    }
+    if ($RequireSignature -and (Get-Command Test-GSyncPluginSignatures -ErrorAction SilentlyContinue)) {
+        $sigCfg = @{ plugins = @{ trustedPublicKeys = @($TrustedPublicKeys) } }
+        $sigGate = Test-GSyncPluginSignatures -Plugins $registered -Config $sigCfg -RequireSignature
+        foreach ($issue in @($sigGate.Findings)) {
+            $findings += [PSCustomObject]@{ Plugin = 'signature'; Severity = 'error'; Detail = $issue }
         }
     }
     $order = Get-SyncPluginExecutionOrder -Plugins @($registered | Where-Object { $_.Contract })

@@ -972,6 +972,15 @@
         "settings": {
           "type": "object",
           "additionalProperties": true
+        },
+        "requireSignature": {
+          "type": "boolean"
+        },
+        "trustedPublicKeys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       }
     },
