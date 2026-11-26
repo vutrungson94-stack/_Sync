@@ -95,8 +95,17 @@ if ($gateEnabled) {
         $gateTextExt = @($contentGateCfg.textExtensions)
     }
 
-    $pushRangeFiles = @(& git diff --name-only '@{push}..HEAD' 2>$null)
-    if ($LASTEXITCODE -ne 0) { $pushRangeFiles = @() }   # nothing to compare against yet
+    # @{push} resolves to origin/<default branch> on a branch without an
+    # upstream (often 'master'), which throws on Windows PowerShell 5.1 under
+    # ErrorActionPreference=Stop. Ask git for the real upstream first.
+    $pushRangeFiles = @()
+    $upstreamRef = ''
+    try {
+        $prevPreference = $ErrorActionPreference
+        $ErrorActionPreference = 'SilentlyContinue'
+        $upstreamRef = [string](& git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null | Select-Object -First 1)
+        if ($upstreamRef) { $pushRangeFiles = @(& git diff --name-only "$upstreamRef..HEAD" 2>$null) }
+    } finally { $ErrorActionPreference = $prevPreference }
     $stagedFiles = @(& git diff --cached --name-only 2>$null)
     $dirtyFiles  = @(& git diff --name-only HEAD 2>$null)
     $candidates  = @(@($pushRangeFiles) + @($stagedFiles) + @($dirtyFiles) | Where-Object { $_ } | Select-Object -Unique)

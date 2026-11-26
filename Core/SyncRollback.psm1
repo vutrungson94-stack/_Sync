@@ -123,13 +123,19 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
                 }
             }
 
-            if ($snapshot.Branch) {
-                $checkoutErr = & git checkout $snapshot.Branch 2>&1
-                if ($LASTEXITCODE -ne 0) {
-                    if ($logger) { $logger.Warn((Format-Message -Category Rollback -Key BranchFail -Arguments $checkoutErr)) }
-                } else {
-                    if ($logger) { $logger.Info((Format-Message -Category Rollback -Key BranchDone -Arguments $snapshot.Branch)) }
-                }
+            $currentBranch = [string](& git rev-parse --abbrev-ref HEAD 2>$null)
+            $checkoutErr = ''
+            $checkoutCode = 0
+            if ($snapshot.Branch -and $snapshot.Branch -ne $currentBranch) {
+                # A class method cannot read $ErrorActionPreference; redirect
+                # stderr instead of changing the preference.
+                $checkoutErr = [string](& git checkout $snapshot.Branch 2>&1)
+                $checkoutCode = $LASTEXITCODE
+            }
+            if ($checkoutCode -ne 0) {
+                if ($logger) { $logger.Warn((Format-Message -Category Rollback -Key BranchFail -Arguments $checkoutErr)) }
+            } elseif ($snapshot.Branch) {
+                if ($logger) { $logger.Info((Format-Message -Category Rollback -Key BranchDone -Arguments $snapshot.Branch)) }
             }
 
             # Remove the untracked files that appeared AFTER the snapshot.
@@ -351,13 +357,21 @@ function Restore-SyncSnapshot {
             if ($Logger) { $Logger.Info("Working diff applied") }
         }
     }
-    if ($snapshot.Branch) {
-        $checkoutErr = & git checkout $snapshot.Branch 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            if ($Logger) { $Logger.Warn("git checkout failed: $checkoutErr") }
-        } else {
-            if ($Logger) { $Logger.Info("Checked out branch $($snapshot.Branch)") }
-        }
+    $currentBranch = [string](& git rev-parse --abbrev-ref HEAD 2>$null)
+    $checkoutErr = ''
+    $checkoutCode = 0
+    if ($snapshot.Branch -and $snapshot.Branch -ne $currentBranch) {
+        $prevPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'SilentlyContinue'
+            $checkoutErr = & git checkout $snapshot.Branch 2>&1
+            $checkoutCode = $LASTEXITCODE
+        } finally { $ErrorActionPreference = $prevPreference }
+    }
+    if ($checkoutCode -ne 0) {
+        if ($Logger) { $Logger.Warn("git checkout failed: $checkoutErr") }
+    } elseif ($snapshot.Branch) {
+        if ($Logger) { $Logger.Info("Checked out branch $($snapshot.Branch)") }
     }
     # Remove the untracked files that appeared AFTER the snapshot.
     $null = Remove-GSyncPostSnapshotUntracked -SnapshotDir $snapshotDir -WorkingDir ([string]$snapshot.WorkingDir)
@@ -476,5 +490,4 @@ function Prune-SyncSnapshots {
 }
 
 Export-ModuleMember -Function @('New-SyncSnapshot', 'Restore-SyncSnapshot', 'Get-SyncSnapshots', 'Remove-SyncSnapshot', 'Prune-SyncSnapshots', 'Remove-GSyncPostSnapshotUntracked')
-
 

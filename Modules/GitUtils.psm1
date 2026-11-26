@@ -282,8 +282,15 @@ function Invoke-GitPush {
             }
             # Fetch the latest remote tip first; this is what a concurrent
             # push from another machine would have advanced.
-            & git fetch $RemoteName $Upstream 2>&1 | Out-Null
-            & git pull --rebase $RemoteName $Upstream
+            # Native stderr becomes an ErrorRecord on PS 5.1 when the caller
+            # set ErrorActionPreference=Stop (Run-Tests.ps1 does). A failed
+            # fetch is a retry condition, not an exception that kills sync.
+            $prevPreference = $ErrorActionPreference
+            try {
+                $ErrorActionPreference = 'SilentlyContinue'
+                & git fetch $RemoteName $Upstream 2>$null | Out-Null
+                & git pull --rebase $RemoteName $Upstream 2>$null
+            } finally { $ErrorActionPreference = $prevPreference }
             if ($LASTEXITCODE -ne 0) {
                 # Leave the tree clean: abort the in-flight rebase if any.
                 & git rebase --abort 2>$null | Out-Null
