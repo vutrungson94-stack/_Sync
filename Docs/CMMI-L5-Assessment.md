@@ -190,5 +190,9 @@ is **L4 with several L5 mechanisms, fully measured** — reached on this date.
 
 Bản đánh giá cuối, số liệu mới nhất và điều kiện nâng verdict được gộp tại
 [`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md). Verdict không đổi:
-**L4 + L5-local**; 371 test/56 file, 11/11 job CI xanh (run #86), SCAMPI và
+**L4 + L5-local**; 371 test/56 file, 11/11 job CI xanh (run #87), SCAMPI và
 dữ liệu incident vẫn là khoảng cách tổ chức.
+
+## Evidence index
+
+Practice-to-evidence mapping: [`Appraisal-Traceability.md`](Appraisal-Traceability.md). It is self-assembled, not a SCAMPI result.

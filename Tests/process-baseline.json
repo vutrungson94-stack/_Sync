@@ -34,7 +34,7 @@
     "scopes": 1,
     "scopeMap": "flat Pester batch (one call per Tests/*.Tests.ps1); deliberate isolation-free design - see Docs/ADRs/ADR-0001-flat-batch-runner.md",
 "testsTotal": 371,
-"passed": 317,
+"passed": 371,
     "skipped": 0,
     "skippedMaxAllowed": 0
   }
