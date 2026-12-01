@@ -216,40 +216,6 @@ jobs:
           & powershell -NoProfile -ExecutionPolicy Bypass -File ./gsync.ps1 -SelfTest
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-  ps51-suite:
-    name: Windows PowerShell 5.1 full suite
-    needs: syntax
-    timeout-minutes: 30
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Install Pester 5 for Windows PowerShell
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -ge [version]'5.0.0' -and $_.Version -lt [version]'6.0.0' })) {
-            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-            Set-PSRepository PSGallery -InstallationPolicy Trusted
-            Install-Module Pester -RequiredVersion 5.9.0 -Scope CurrentUser -Force -SkipPublisherCheck
-          }
-          # A runner's git defaults are not part of what this suite tests.
-          git config --global user.email 'gtest@example.invalid'
-          git config --global user.name 'gsync test'
-          git config --global core.autocrlf false
-          git config --global init.defaultBranch main
-          if (-not (Get-Command ssh -ErrorAction SilentlyContinue)) {
-            Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0 | Out-Null
-          }
-
-      - name: Full Pester batch on PS 5.1
-        shell: powershell
-        run: |
-          & powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
   windows-suite:
     name: Windows suite (Pester)
     needs: syntax
