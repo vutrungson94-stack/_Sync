@@ -89,34 +89,55 @@ function Invoke-AiCommitProviderOpenAi {
     param(
         [Parameter(Mandatory)][string[]]$Files,
         [string]$Locale = 'en',
-        [int]$TimeoutSec = 15
+        [int]$TimeoutSec = 15,
+        [string]$Endpoint = '',
+        [string]$Model = '',
+        [string]$Token = '',
+        [string]$Provider = ''
     )
     $fileList = ($Files -join "`n")
     $system = 'You are a commit-message generator. Reply with ONLY a conventional commit message: a subject line (max 72 chars), optionally a blank line and a short bullet body. No markdown fences, no explanation, no quotes.'
     $user = "Locale: $Locale`nChanged files:`n$fileList`nGenerate a concise conventional commit message."
-    $customProvider = $env:GSYNC_AI_PROVIDER
-    if ($customProvider -and ($customProvider -match 'openai|custom|azure')) {
-        $endpoint = $env:GSYNC_AI_ENDPOINT
-        if (-not $endpoint) { $endpoint = 'https://opencode.ai/api/v1/chat/completions' }
-        $model = $env:GSYNC_AI_MODEL
-        if (-not $model) { $model = 'big pickle' }
-        if ($endpoint -and $model) {
-            try {
-                $body = @{
-                    model       = $model
-                    messages    = @(
-                        @{ role = 'system'; content = $system }
-                        @{ role = 'user'; content = $user }
-                    )
-                    temperature = 0.3
-                    max_tokens  = 200
-                } | ConvertTo-Json -Depth 6
-                $resp = Invoke-RestMethod -Uri $endpoint -Method Post -Headers @{ Authorization = "Bearer $customProvider" } -Body $body -ContentType 'application/json' -TimeoutSec $TimeoutSec -ErrorAction Stop
-                $text = [string]$resp.choices[0].message.content
-                if (-not [string]::IsNullOrWhiteSpace($text)) { return $text.Trim() }
-            } catch { }
+
+    $providerType = $Provider
+    if ([string]::IsNullOrWhiteSpace($providerType)) { $providerType = $env:GSYNC_AI_PROVIDER }
+    $resolvedEndpoint = $Endpoint
+    if ([string]::IsNullOrWhiteSpace($resolvedEndpoint)) { $resolvedEndpoint = $env:GSYNC_AI_ENDPOINT }
+    if ([string]::IsNullOrWhiteSpace($resolvedEndpoint)) { $resolvedEndpoint = 'https://opencode.ai/api/v1/chat/completions' }
+    $resolvedModel = $Model
+    if ([string]::IsNullOrWhiteSpace($resolvedModel)) { $resolvedModel = $env:GSYNC_AI_MODEL }
+    if ([string]::IsNullOrWhiteSpace($resolvedModel)) { $resolvedModel = 'big pickle' }
+    $resolvedToken = $Token
+    if ([string]::IsNullOrWhiteSpace($resolvedToken)) { $resolvedToken = $env:GSYNC_AI_TOKEN }
+    if ([string]::IsNullOrWhiteSpace($resolvedToken) -and -not [string]::IsNullOrWhiteSpace($providerType) -and ($providerType -match '^(sk-|ghp_|github_pat_|xai-|AIza)')) {
+        $resolvedToken = $providerType
+    }
+
+    $providerOk = $true
+    if (-not [string]::IsNullOrWhiteSpace($providerType)) {
+        if ($providerType -notmatch 'openai|custom|azure' -and [string]::IsNullOrWhiteSpace($Endpoint)) {
+            $providerOk = $false
         }
     }
+    if (-not $providerOk) { return $null }
+    if ([string]::IsNullOrWhiteSpace($resolvedEndpoint) -or [string]::IsNullOrWhiteSpace($resolvedModel)) { return $null }
+
+    try {
+        $headers = @{ 'Content-Type' = 'application/json' }
+        if (-not [string]::IsNullOrWhiteSpace($resolvedToken)) { $headers['Authorization'] = "Bearer $resolvedToken" }
+        $body = @{
+            model       = $resolvedModel
+            messages    = @(
+                @{ role = 'system'; content = $system }
+                @{ role = 'user'; content = $user }
+            )
+            temperature = 0.3
+            max_tokens  = 200
+        } | ConvertTo-Json -Depth 6
+        $resp = Invoke-RestMethod -Uri $resolvedEndpoint -Method Post -Headers $headers -Body $body -ContentType 'application/json' -TimeoutSec $TimeoutSec -ErrorAction Stop
+        $text = [string]$resp.choices[0].message.content
+        if (-not [string]::IsNullOrWhiteSpace($text)) { return $text.Trim() }
+    } catch { }
     return $null
 }
 
@@ -205,13 +226,30 @@ function Invoke-AiCommitProviderGemini {
 function Get-HeuristicCommitMessage {
     param(
         [Parameter(Mandatory)][string[]]$Files,
-        [string]$Locale = 'en'
+        [string]$Locale = 'en',
+        [string]$Diff = ''
     )
     $files = @($Files | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_ -replace '\\', '/' })
     $count = $files.Count
     if ($count -eq 0) { return 'chore: empty sync' }
 
-    $testCount = @($files | Where-Object { $_ -match 'Tests?/' -or $_ -match '\.Tests\.ps1$' }).Count
+    if ([string]::IsNullOrWhiteSpace($Diff)) {
+        try { $Diff = (@(& git diff --cached 2>$null) -join "`n") } catch { $Diff = '' }
+    }
+    $diffType = ''
+    if (-not [string]::IsNullOrWhiteSpace($Diff)) {
+        $added = @($Diff -split "`r?`n" | Where-Object { $_ -match '^\+' -and $_ -notmatch '^\+\+\+' }) -join "`n"
+        if ($added -match '(?i)\b(fix|bug|error|issue|patch|hotfix|crash)\b') { $diffType = 'fix' }
+        elseif ($added -match '(?i)\b(refactor|rename|reorganiz|restructur|move)\b') { $diffType = 'refactor' }
+        elseif ($added -match '(?i)\b(perf|optimiz|speed|cache|bottleneck)\b') { $diffType = 'perf' }
+        elseif ($added -match '(?i)\b(remove|delete|drop|deprecat)\b') { $diffType = 'refactor' }
+    }
+    try {
+        $statuses = @(& git diff --cached --name-status 2>$null)
+        if ($statuses -match '(?m)^A\s') {
+            if ([string]::IsNullOrWhiteSpace($diffType)) { $diffType = 'feat' }
+        }
+    } catch { }
     $ciCount   = @($files | Where-Object { $_ -match '\.github/' }).Count
     $docCount  = @($files | Where-Object { $_ -match '\.md$' -or $_ -match '(^|/)docs/' }).Count
     $codeCount = @($files | Where-Object { $_ -match '\.(ps1|psm1|py|js|ts|tsx|go|java|cs|rs)$' }).Count
@@ -220,7 +258,7 @@ function Get-HeuristicCommitMessage {
     if ($testCount -gt 0 -and $testCount -eq $count) { $type = 'test' }
     elseif ($ciCount -gt 0 -and $ciCount -eq $count) { $type = 'ci' }
     elseif ($docCount -gt 0 -and $docCount -eq $count) { $type = 'docs' }
-    elseif ($codeCount -gt 0) { $type = 'feat' }
+    elseif ($codeCount -gt 0) { $type = if ($diffType) { $diffType } else { 'feat' } }
 
     # scope: common stem across changed files
     $stems = $files | ForEach-Object {
@@ -352,8 +390,15 @@ function New-AiCommitSummary {
     if ([string]::IsNullOrWhiteSpace($eff)) { $eff = 'en' }
     $eff = $eff.ToLowerInvariant()
 
-    # Try a free AI provider first
     $aiText = $null
+    # Try configured AI provider (config.aiCommit) first when present.
+    $aiCfg = $null
+    if ($Config -and ($Config.PSObject.Properties.Name -contains 'aiCommit')) { $aiCfg = $Config.aiCommit }
+    if ($aiCfg) {
+        try { $aiText = Invoke-AiCommitProviderOpenAi -Files $files -Locale $eff -Endpoint ([string]$aiCfg.endpoint) -Model ([string]$aiCfg.model) -Provider ([string]$aiCfg.provider) } catch { $aiText = $null }
+    }
+
+    # Try a free AI provider first
     $aiErrors = @()
     $attemptedModels = @()
     
@@ -375,16 +420,18 @@ function New-AiCommitSummary {
     }
     
     # Try each model, skip on limit (429/403)
-    foreach ($model in $modelList) {
-        try {
-            $aiText = Invoke-AiCommitProvider -Files $files -Locale $eff -Model $model
-            if ($aiText) { break }
-        } catch {
-            $errorCode = $_.Exception.Response.StatusCode.value__
-            if ($errorCode -in @(429, 403)) {
-                Write-Log (Get-LocaleMessage -Key 'gsync.msg.aiCommit.modelLimit' -MessageArgs @($model, $errorCode)) -Level Warn
-                $aiErrors += "${model}:$errorCode"
-                continue
+    if ([string]::IsNullOrWhiteSpace($aiText)) {
+        foreach ($model in $modelList) {
+            try {
+                $aiText = Invoke-AiCommitProvider -Files $files -Locale $eff -Model $model
+                if ($aiText) { break }
+            } catch {
+                $errorCode = $_.Exception.Response.StatusCode.value__
+                if ($errorCode -in @(429, 403)) {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.aiCommit.modelLimit' -MessageArgs @($model, $errorCode)) -Level Warn
+                    $aiErrors += "${model}:$errorCode"
+                    continue
+                }
             }
         }
     }
@@ -435,4 +482,4 @@ function New-AiCommitSummary {
     return $result
 }
 
-Export-ModuleMember -Function @('New-AiCommitSummary', 'Get-AiCommitAvailableModels')
+Export-ModuleMember -Function @('New-AiCommitSummary', 'Get-AiCommitAvailableModels', 'Get-HeuristicCommitMessage')

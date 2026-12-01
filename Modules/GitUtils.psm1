@@ -383,12 +383,27 @@ function New-CommitMessageSuggestion {
     $hasWorkflow = $StagedFiles | Where-Object { $_ -match '\.ya?ml$|\.github[/\\]' }
     $hasProj = $StagedFiles | Where-Object { $_ -match '\.(csproj|sln|gradle|pom\.xml)$' }
     $hasCode = $StagedFiles | Where-Object { $_ -match '\.(cs|js|ts|py|go|java|kt|swift|rs|ps1|sh)$' }
+
+    $diffType = ''
+    try {
+        $diff = (@(& git diff --cached 2>$null) -join "`n")
+        $added = @($diff -split "`r?`n" | Where-Object { $_ -match '^\+' -and $_ -notmatch '^\+\+\+' }) -join "`n"
+        if ($added -match '(?i)\b(fix|bug|error|issue|patch|hotfix|crash)\b') { $diffType = 'fix' }
+        elseif ($added -match '(?i)\b(refactor|rename|reorganiz|restructur|move)\b') { $diffType = 'refactor' }
+        elseif ($added -match '(?i)\b(perf|optimiz|speed|cache|bottleneck)\b') { $diffType = 'perf' }
+        elseif ($added -match '(?i)\b(remove|delete|drop|deprecat)\b') { $diffType = 'refactor' }
+    } catch { }
+
     if ($hasWorkflow) { return "ci: update workflows" }
     if ($hasProj) { return "build: update project files" }
     if ($AnalyzeDiff -and $StagedFiles.Count -eq 1 -and $hasCode) {
-        return 'feat: ' + ([System.IO.Path]::GetFileName($StagedFiles[0]))
+        $type = if ($diffType) { $diffType } else { 'feat' }
+        return "${type}: " + ([System.IO.Path]::GetFileName($StagedFiles[0]))
     }
-    if ($hasCode) { return 'feat: update ' + $hasCode.Count + ' code files' }
+    if ($hasCode) {
+        $type = if ($diffType) { $diffType } else { 'feat' }
+        return "${type}: update " + $hasCode.Count + " code files"
+    }
     return "chore: update at $(Get-Date -Format 'HH:mm dd/MM/yyyy')"
 }
 

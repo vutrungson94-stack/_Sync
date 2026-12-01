@@ -48,9 +48,11 @@ Set-StrictMode -Version 1.0
     
     # Rule 3: Check sensitive patterns (filename blocklist).
     # Canonical filename list: Core/SyncTypes.psm1 SyncConstants.DefaultBlockedPatterns.
-    $sensitivePatterns = $Config.sensitive.blockedPatterns
-    if ((-not $sensitivePatterns -or @($sensitivePatterns).Count -eq 0) -and $global:SyncConstants -and $global:SyncConstants.DefaultBlockedPatterns) {
-        $sensitivePatterns = @($global:SyncConstants.DefaultBlockedPatterns)
+    $sensitivePatterns = $null
+    if ($Config -and $Config.sensitive) { $sensitivePatterns = $Config.sensitive.blockedPatterns }
+    $syncConstants = Get-Variable -Name SyncConstants -Scope Global -ErrorAction SilentlyContinue
+    if ((-not $sensitivePatterns -or @($sensitivePatterns).Count -eq 0) -and $syncConstants -and $syncConstants.Value -and $syncConstants.Value.DefaultBlockedPatterns) {
+        $sensitivePatterns = @($syncConstants.Value.DefaultBlockedPatterns)
     }
     if ($sensitivePatterns) {
         foreach ($pattern in $sensitivePatterns) {
