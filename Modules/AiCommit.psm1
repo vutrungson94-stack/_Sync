@@ -279,7 +279,14 @@ function Get-HeuristicCommitMessage {
         if ($i -ge 4) { $scope = $first.Substring(0, $i) }
     }
 
-    $subjectCore = if ($count -eq 1) { "update $([System.IO.Path]::GetFileName($files[0]))" } else { "update $count files" }
+    $subjectCore = if ($count -eq 1) {
+        "update $([System.IO.Path]::GetFileName($files[0]))"
+    } elseif ($count -le 3) {
+        $names = @($files | ForEach-Object { [System.IO.Path]::GetFileName($_) }) -join ', '
+        if ($names.Length -le 60) { "update $names" } else { "update $count files" }
+    } else {
+        "update $count files"
+    }
     $subject = if ($scope) { "$type($scope): $subjectCore" } else { "${type}: $subjectCore" }
     if ($subject.Length -gt 72) { $subject = $subject.Substring(0, 69) + '...' }
 

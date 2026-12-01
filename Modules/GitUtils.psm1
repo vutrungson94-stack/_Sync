@@ -402,6 +402,13 @@ function New-CommitMessageSuggestion {
     }
     if ($hasCode) {
         $type = if ($diffType) { $diffType } else { 'feat' }
+        if ($hasCode.Count -eq 1) {
+            return "${type}: update " + ([System.IO.Path]::GetFileName($hasCode[0]))
+        }
+        if ($hasCode.Count -le 3) {
+            $names = @($hasCode | ForEach-Object { [System.IO.Path]::GetFileName($_) }) -join ', '
+            if ($names.Length -le 60) { return "${type}: update $names" }
+        }
         return "${type}: update " + $hasCode.Count + " code files"
     }
     return "chore: update at $(Get-Date -Format 'HH:mm dd/MM/yyyy')"
