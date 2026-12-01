@@ -250,6 +250,7 @@ function Get-HeuristicCommitMessage {
             if ([string]::IsNullOrWhiteSpace($diffType)) { $diffType = 'feat' }
         }
     } catch { }
+    $testCount = @($files | Where-Object { $_ -match 'Tests?/' -or $_ -match '\.Tests\.ps1$' }).Count
     $ciCount   = @($files | Where-Object { $_ -match '\.github/' }).Count
     $docCount  = @($files | Where-Object { $_ -match '\.md$' -or $_ -match '(^|/)docs/' }).Count
     $codeCount = @($files | Where-Object { $_ -match '\.(ps1|psm1|py|js|ts|tsx|go|java|cs|rs)$' }).Count

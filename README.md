@@ -106,3 +106,4 @@ _Sync/
 â”‚   â”œâ”€â”€ Cleanup.psm1       # Junk file removal, large file detection
 â”‚   â””â”€â”€ UI.psm1            # Console UI (header, prompts, colors)
 â””â”€â”€ README.md
+
