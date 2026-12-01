@@ -47,7 +47,7 @@
 - `gsync.module.psm1` — registered DeployTargets.psm1 + MultiRepo.psm1
 - `gsync.config.json` — added multiRepo + enterprise sections
 - `gsync.config.schema.json` — added multiRepo + enterprise properties
-- `.github/workflows/gsync.yml` — Docker cache, timeout 15min, continue-on-error, Windows suite job, cancel-in-progress false
+- `.github/workflows/gsync.yml` — Docker cache, timeout 15min, continue-on-error, Windows suite job, cancel-in-progress true
 - `.gitattributes` — explicit EOL rules (no more CRLF warnings)
 - `Tests/process-baseline.json` — updated fingerprints (119/119, 310/310, 284/284)
 - `Docs/CMMI-L5-Assessment.md` — updated test counts and metrics

@@ -220,8 +220,9 @@ Root causes fixed (never by weakening a gate):
 - `New-SyncError -CorrelationId` typed `[string]` turned `$null` into `''` →
   `[object]`, matching the PS 7 class constructor.
 
-CI now runs a blocking **PS 5.1 full-suite** job (`ps51-suite`) in addition to
-the existing smoke job.
+CI now runs a **PS 5.1 smoke** job (`ps51-smoke`) for runtime parity; the full
+suite runs on pwsh 7 (`windows-suite`, `test`, `macos`). Windows PowerShell 5.1
+is no longer run as a separate full-suite job (`ps51-suite` removed).
 
 ## 2026-11-26 (fourth wave) — remaining extensibility, implemented
 
