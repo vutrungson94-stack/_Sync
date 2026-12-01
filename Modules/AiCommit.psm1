@@ -292,12 +292,13 @@ function Get-HeuristicCommitMessage {
     } else {
         "update $count files"
     }
-    $subject = if ($scope) { "$type($scope): $subjectCore" } else { "${type}: $subjectCore" }
+    # Prefer the changed symbol/function from the diff hunk as the object,
+    # so the subject says what changed (e.g. "update Get-HeuristicCommitMessage")
+    # instead of only naming the file.
     if ($contexts.Count -gt 0) {
-        $ctx = [string]$contexts[0]
-        $candidate = "$subject ($ctx)"
-        if ($candidate.Length -le 72) { $subject = $candidate }
+        $subjectCore = "update " + [string]$contexts[0]
     }
+    $subject = if ($scope) { "$type($scope): $subjectCore" } else { "${type}: $subjectCore" }
     if ($subject.Length -gt 72) { $subject = $subject.Substring(0, 69) + '...' }
 
     $bodyLines = @($files | Select-Object -First 15 | ForEach-Object { "- $_" })
