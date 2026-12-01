@@ -281,7 +281,7 @@ function Get-HeuristicCommitMessage {
 
     $contexts = @()
     if (-not [string]::IsNullOrWhiteSpace($Diff)) {
-        $contexts = @($Diff -split "`r?`n" | Where-Object { $_ -match '^@@' } | ForEach-Object { (($_ -replace '^@@[^@]*@@\s*', '').Trim() -replace '\s*\{\s*$', '' -replace '^(function|def|class|private|public|static|async|export)\s+', '') } | Where-Object { $_ } | Select-Object -Unique)
+        $contexts = @($Diff -split "`r?`n" | Where-Object { $_ -match '^@@' } | ForEach-Object { (($_ -replace '^@@[^@]*@@\s*', '').Trim() -replace '\s*\{\s*$', '' -replace '^(function|def|class|private|public|static|async|export)\s+', '' -replace ':$', '').Trim() } | Where-Object { $_ -and $_.Length -ge 4 -and $_ -notmatch '^[a-z0-9_.-]+$' } | Select-Object -Unique)
     }
 
     $subjectCore = if ($count -eq 1) {
