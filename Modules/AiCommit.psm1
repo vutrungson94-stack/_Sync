@@ -279,6 +279,11 @@ function Get-HeuristicCommitMessage {
         if ($i -ge 4) { $scope = $first.Substring(0, $i) }
     }
 
+    $contexts = @()
+    if (-not [string]::IsNullOrWhiteSpace($Diff)) {
+        $contexts = @($Diff -split "`r?`n" | Where-Object { $_ -match '^@@' } | ForEach-Object { ($_ -replace '^@@[^@]*@@\s*', '').Trim() } | Where-Object { $_ } | Select-Object -Unique)
+    }
+
     $subjectCore = if ($count -eq 1) {
         "update $([System.IO.Path]::GetFileName($files[0]))"
     } elseif ($count -le 3) {
@@ -288,10 +293,20 @@ function Get-HeuristicCommitMessage {
         "update $count files"
     }
     $subject = if ($scope) { "$type($scope): $subjectCore" } else { "${type}: $subjectCore" }
+    if ($contexts.Count -gt 0) {
+        $ctx = [string]$contexts[0]
+        $candidate = "$subject ($ctx)"
+        if ($candidate.Length -le 72) { $subject = $candidate }
+    }
     if ($subject.Length -gt 72) { $subject = $subject.Substring(0, 69) + '...' }
 
     $bodyLines = @($files | Select-Object -First 15 | ForEach-Object { "- $_" })
     if ($files.Count -gt 15) { $bodyLines += "- ... and $($files.Count - 15) more" }
+    if ($contexts.Count -gt 0) {
+        $bodyLines += ''
+        $bodyLines += 'Changed sections:'
+        $bodyLines += @($contexts | ForEach-Object { "- $_" })
+    }
     $body = $bodyLines -join "`n"
 
     if ([string]::IsNullOrWhiteSpace($body)) { return $subject }
