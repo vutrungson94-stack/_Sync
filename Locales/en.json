@@ -287,6 +287,8 @@
   "gsync.step.healthModulesMissing": "Core modules missing: {0} -- skipping health check",
   "gsync.step.healthGitUnavailable": "Git is not available -- skipping health check",
   "gsync.step.healthOk": "Health check passed: config and modules are usable",
+  "gsync.metric.hookExecutionRate": "Hook execution success rate: {0}% ({1}/{2} hooks passed)",
+  "gsync.metric.deploySuccessRate": "Deploy success rate: {0}% ({1}/{2} targets passed)",
   "gsync.step.remoteNotGitRepo": "Not a git repository -- skipping remote check",
   "gsync.step.remoteMissing": "Remote '{0}' not found -- skipping remote check",
   "gsync.step.remoteNoUrl": "Remote '{0}' has no URL -- skipping remote check",

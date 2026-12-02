@@ -285,6 +285,8 @@
   "gsync.step.healthModulesMissing": "핵심 모듈 누락: {0} -- 상태 검사 건너뜀",
   "gsync.step.healthGitUnavailable": "Git을 사용할 수 없음 -- 상태 검사 건너뜀",
   "gsync.step.healthOk": "상태 검사 통과: 구성 및 모듈 사용 가능",
+  "gsync.metric.hookExecutionRate": "훅 실행 성공률: {0}% ({1}/{2}개 훅 통과)",
+  "gsync.metric.deploySuccessRate": "배포 성공률: {0}% ({1}/{2}개 대상 통과)",
   "gsync.step.remoteNotGitRepo": "깃 저장소가 아님 -- 원격 검사 건너뜀",
   "gsync.step.remoteMissing": "원격 '{0}'을(를) 찾을 수 없음 -- 원격 검사 건너뜀",
   "gsync.step.remoteNoUrl": "원격 '{0}'에 URL이 없음 -- 원격 검사 건너뜀",

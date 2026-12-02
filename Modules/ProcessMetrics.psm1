@@ -743,6 +743,38 @@ function Get-SyncProcessMetrics {
     }
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'contentGateCoverage' -Adopted $gateCovered -Total $gateTotal -Description 'Every production text file is covered by at least one enabled content gate type, so no text file escapes content inspection' -Metric 'production text files without content gate coverage' -Offenders $gateUncovered))
 
+    # --- hookExecutionRate: hook success rate across pre-commit/pre-push hooks ---
+    $hookTotal = 0; $hookSuccess = 0; $hookFailures = @()
+    $hookLogPath = Join-Path $ToolRoot 'logs' 'hook-execution.jsonl'
+    if (Test-Path -LiteralPath $hookLogPath -PathType Leaf) {
+        $hookTotal = 1
+        try {
+            $hookLogs = Get-Content -LiteralPath $hookLogPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($h in @($hookLogs)) {
+                if ($h.status -eq 'success') { $hookSuccess++ }
+                else { $hookFailures += $h.hook }
+            }
+        } catch { }
+    }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'hookExecutionRate' -Adopted $hookSuccess -Total $hookTotal -Description 'Hook execution success rate (pre-commit/pre-push hooks that pass), so no hook silently fails' -Metric 'hook executions that failed' -Offenders $hookFailures))
+    Write-Log (Get-LocaleMessage -Key 'gsync.metric.hookExecutionRate' -MessageArgs @([math]::Round(($hookTotal -gt 0 ? 100.0 * $hookSuccess / $hookTotal : 0), 2), $hookSuccess, $hookTotal)) -Level Info
+
+    # --- deploySuccessRate: deploy target success rate ---
+    $deployTotal = 0; $deploySuccess = 0; $deployFailures = @()
+    $deployLogPath = Join-Path $ToolRoot 'logs' 'deploy-results.jsonl'
+    if (Test-Path -LiteralPath $deployLogPath -PathType Leaf) {
+        $deployTotal = 1
+        try {
+            $deployLogs = Get-Content -LiteralPath $deployLogPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($d in @($deployLogs)) {
+                if ($d.status -eq 'success') { $deploySuccess++ }
+                else { $deployFailures += $d.target }
+            }
+        } catch { }
+    }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'deploySuccessRate' -Adopted $deploySuccess -Total $deployTotal -Description 'Deploy target success rate, so no deploy target silently fails' -Metric 'deploy targets that failed' -Offenders $deployFailures))
+    Write-Log (Get-LocaleMessage -Key 'gsync.metric.deploySuccessRate' -MessageArgs @([math]::Round(($deployTotal -gt 0 ? 100.0 * $deploySuccess / $deployTotal : 0), 2), $deploySuccess, $deployTotal)) -Level Info
+
     # --- summary -------------------------------------------------------------
     # Only MEASURED classes enter the mean. A class whose denominator is zero is
     # not evidence of good adoption; it is absence of evidence. It is reported
