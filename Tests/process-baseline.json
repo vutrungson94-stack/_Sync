@@ -11,7 +11,7 @@
     },
     "localeKeyWiring": {
       "minAdoption": 1.0,
-      "measured": "310/310",
+      "measured": "350/350",
       "metric": "unreferenced locale keys",
       "why": "Every shipped locale key is reachable from code (no translated strings nobody reads)"
     },

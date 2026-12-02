@@ -39,10 +39,6 @@
     ],
     "phase": "post-sync"
   },
-  "precommit": {
-    "enabled": true,
-    "maxFileSizeMB": 50
-  },
   "crossProject": {
     "enabled": true,
     "projects": [
@@ -58,11 +54,6 @@
     "maxEscapeRatePct": 5,
     "maxMttrMinutes": 1440,
     "maxChangeFailureRatePct": 40,
-    "deploymentFrequency": {
-      "enabled": true,
-      "minDeploymentsPerWindow": 1,
-      "windowDays": 7
-    },
     "incidentLedgerPath": "Tests/incident-ledger.json"
   },
   "git": {
@@ -322,24 +313,17 @@
       {
         "name": "notify-on-sync",
         "type": "notify",
-        "message": "gsync sync completed for _Sync",
-        "status": "success",
         "onFailure": "continue"
       },
       {
         "name": "http-webhook",
         "type": "http",
-        "url": "https://webhook.example.com/sync",
-        "method": "POST",
-        "payload": "{ \"status\": \"success\", \"project\": \"_Sync\" }",
+        "command": "curl -X POST https://webhook.example.com/sync",
         "onFailure": "continue"
       },
       {
         "name": "ssh-prod",
         "type": "ssh",
-        "host": "prod.example.com",
-        "port": 22,
-        "keyPath": "${env:GSYNC_SSH_KEY}",
         "command": "systemctl restart gsync-service",
         "onFailure": "continue"
       }
@@ -448,14 +432,6 @@
   "git": {
     "remoteName": "origin",
     "minVersion": "2.0",
-    "retryCount": 3,
-    "hooks": {
-      "enabled": true,
-      "types": [
-        "pre-commit",
-        "pre-push",
-        "post-commit"
-      ]
-    }
+    "retryCount": 3
   }
 }

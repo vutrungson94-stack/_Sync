@@ -27,7 +27,7 @@ organizational, not technical.
 | Configuration management | **L4** | `gsync.config.json` + schema, pre-push branch-protection rule, git tags + release provenance |
 | Portability | **L5** | macOS + Linux + Windows CI jobs, native arm64 native self-test job, container build gate |
 | Supply chain | **L5-local** | SBOM policy gate (`sbom` job), CycloneDX 1.5 |
-| Multilingual / i18n | **L5** | 8 locales at key parity, `localeKeyWiring` 350/350, `i18nProseCoverage` 350/350 (floors 1.0) |
+| Multilingual / i18n | **L5** | 8 locales at key parity, `localeKeyWiring` 350/350, `i18nProseCoverage` 284/284 (floors 1.0) |
 | Code reuse / DRY | **L5** | platform-neutral paths, shared functions owned once, governed duplication |
 
 ## What is genuinely L5-shaped
@@ -38,7 +38,7 @@ organizational, not technical.
    fixtures — they demonstrably fail when they should.
 2. **The floors are real and ratcheted.** This tool measures adoption classes
    at full parity: platformPathLiterals, localeKeyWiring **350/350**,
-   i18nProseCoverage **350/350**; all floors are at 1.0. A gate that passes by
+   i18nProseCoverage **284/284**; all floors are at 1.0. A gate that passes by
    construction is no gate — and on 2026-11-16 these gates caught their own
    engine inflating its denominator (73 reported sites for 45 real ones) and
    hiding one hardcoded error message behind a literal-pair bug. The floors
@@ -117,7 +117,7 @@ is that the gauge was calibrated before the reading:
 All 42 real offender sites were localized across **all 8 locales** with
 new keys key parity 350/350. The committed
 `i18nProseCoverage` floor was raised from 0.80 to **1.0** and the measured
-value is now **350/350**. Full suite **371 passed** (56 test files,
+value is now **284/284**. Full suite **371 passed** (56 test files,
 including 17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup and the
 6-test CAR closure-effectiveness gate);
 `gsync.ps1 -SelfTest` 3/9 classes at parity (process-metrics expanded to 9
