@@ -38,6 +38,15 @@ BeforeAll {
     # out, so the falsifiability fixture can reuse the same logic.
     $script:FindMissingCommands = {
         param([string]$Source, [hashtable]$Defined)
+        # Strip comments before scanning. A command name that appears only in a
+        # comment (e.g. the locale-key map at the top of gsync.module.psm1:
+        #   #   gsync.metric.hookExecutionRate -> ProcessMetrics/Get-SyncProcessMetrics)
+        # is documentation, not an invocation, and charging it as a missing
+        # import is a false positive that turns the gate red on a doc edit.
+        # Block comments first, then line comments. This mirrors the
+        # comment-aware scan in Modules/ProcessMetrics.psm1.
+        $Source = [regex]::Replace($Source, '(?s)<#.*?#>', ' ')
+        $Source = [regex]::Replace($Source, '(?m)#.*$', ' ')
         $missing = New-Object System.Collections.Generic.List[string]
         foreach ($m in [regex]::Matches($Source, '\b[A-Z][a-z]+-[A-Z][A-Za-z0-9]+\b')) {
             $name = $m.Value
