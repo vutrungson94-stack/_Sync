@@ -320,6 +320,14 @@
         "message": "gsync sync completed for _Sync",
         "status": "success",
         "onFailure": "continue"
+      },
+      {
+        "name": "http-webhook",
+        "type": "http",
+        "url": "https://webhook.example.com/sync",
+        "method": "POST",
+        "payload": "{ \"status\": \"success\", \"project\": \"_Sync\" }",
+        "onFailure": "continue"
       }
     ]
   },

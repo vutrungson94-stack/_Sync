@@ -170,6 +170,13 @@ function Stop-GSyncRun {
                 }
             } catch { }
         }
+        if ($Code -ne 0 -and (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue)) {
+            Send-BuildEvent -Name $script:EventConstants.SyncFailed -Data @{
+                CorrelationId = $script:GSync.CorrelationId
+                ExitCode      = $Code
+                TenantId      = [string]$script:GSync.TenantId
+            } -Source 'gsync'
+        }
         $script:GSyncOutcomeRecorded = $true
     }
     try { Stop-Log } catch { }
@@ -395,6 +402,36 @@ function Start-GSync {
     [string]$CommitMessage = ''
 )
 
+    # Register EventBus subscribers for sync lifecycle events - demonstrates
+    # the pub/sub pattern. Subscribers log when lifecycle events fire.
+    if (Get-Command Add-BuildEvent -ErrorAction SilentlyContinue) {
+        $script:EventConstants = Get-GSyncEventConstants
+        Add-BuildEvent -Name $script:EventConstants.SyncStart -Handler {
+            param($Data) Write-Log (Get-LocaleMessage -Key 'gsync.event.syncStarted' -MessageArgs @($Data.CorrelationId, $Data.TenantId)) -Level Info
+        } -Label 'sync-start-logger'
+        Add-BuildEvent -Name $script:EventConstants.SyncComplete -Handler {
+            param($Data) Write-Log (Get-LocaleMessage -Key 'gsync.event.syncComplete' -MessageArgs @($Data.CorrelationId, $Data.DurationSec, $Data.Success)) -Level Info
+        } -Label 'sync-complete-logger'
+        Add-BuildEvent -Name $script:EventConstants.SyncFailed -Handler {
+            param($Data) Write-Log (Get-LocaleMessage -Key 'gsync.event.syncFailed' -MessageArgs @($Data.CorrelationId, $Data.ExitCode)) -Level Warn
+        } -Label 'sync-failed-logger'
+        Add-BuildEvent -Name $script:EventConstants.CommitStarted -Handler {
+            param($Data) Write-Log (Get-LocaleMessage -Key 'gsync.event.commitStarted' -MessageArgs @($Data.CorrelationId, $Data.StagedFiles)) -Level Info
+        } -Label 'commit-started-logger'
+        Add-BuildEvent -Name $script:EventConstants.CommitSuccess -Handler {
+            param($Data) Write-Log (Get-LocaleMessage -Key 'gsync.event.commitSuccess' -MessageArgs @($Data.CorrelationId, $Data.Message)) -Level Info
+        } -Label 'commit-success-logger'
+        Add-BuildEvent -Name $script:EventConstants.CommitFailed -Handler {
+            param($Data) Write-Log (Get-LocaleMessage -Key 'gsync.event.commitFailed' -MessageArgs @($Data.CorrelationId, $Data.ExitCode)) -Level Warn
+        } -Label 'commit-failed-logger'
+        Add-BuildEvent -Name $script:EventConstants.PushStart -Handler {
+            param($Data) Write-Log (Get-LocaleMessage -Key 'gsync.event.pushStart' -MessageArgs @($Data.CorrelationId, $Data.RemoteName, $Data.Branch)) -Level Info
+        } -Label 'push-start-logger'
+        Add-BuildEvent -Name $script:EventConstants.PushComplete -Handler {
+            param($Data) Write-Log (Get-LocaleMessage -Key 'gsync.event.pushComplete' -MessageArgs @($Data.CorrelationId, $Data.Success)) -Level Info
+        } -Label 'push-complete-logger'
+    }
+
     # Run state. The CorrelationId, TenantId, SessionId and the state/log
     # paths come from the Core SyncContext (New-SyncContext) - the module
     # that owns tenant isolation and the state file. It used to be imported
@@ -428,7 +465,18 @@ function Start-GSync {
         } catch { }
     }
 
-    # Multi-language support (de, en, es, fr, ja, vi, zh)
+    # Emit sync start event on the EventBus
+    if (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue) {
+        $script:EventConstants = Get-GSyncEventConstants
+        Send-BuildEvent -Name $script:EventConstants.SyncStart -Data @{
+            CorrelationId = $script:GSync.CorrelationId
+            TenantId      = $script:GSync.TenantId
+            SessionId     = $script:GSync.SessionId
+            Locale        = $Locale
+            DryRun        = [bool]$DryRun
+            StartTime     = $script:GSync.StartTime
+        } -Source 'gsync'
+    }
     # The module lives in Modules/, not at the tool root. The previous path
     # ('$PSScriptRoot\Locale.psm1') did not exist, so the Test-Path guard
     # always failed, Set-CurrentLocale was never called and the -Locale
@@ -906,8 +954,29 @@ function Start-GSync {
         }
     }
     if ($PSCmdlet.ShouldProcess("local repository", "Commit changes")) {
+        if (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue) {
+            Send-BuildEvent -Name $script:EventConstants.CommitStarted -Data @{
+                CorrelationId = $script:GSync.CorrelationId
+                StagedFiles   = @($staged | Measure-Object).Count
+                CommitMessage = $msg
+            } -Source 'gsync'
+        }
         & git commit -m "$msg"
-        if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.commitFailed'); Invoke-GSyncFailureRecovery -Reason 'git commit failed'; Stop-GSyncRun -Code 1 }
+        if ($LASTEXITCODE -ne 0) {
+            if (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue) {
+                Send-BuildEvent -Name $script:EventConstants.CommitFailed -Data @{
+                    CorrelationId = $script:GSync.CorrelationId
+                    ExitCode      = $LASTEXITCODE
+                } -Source 'gsync'
+            }
+            Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.commitFailed'); Invoke-GSyncFailureRecovery -Reason 'git commit failed'; Stop-GSyncRun -Code 1
+        }
+        if (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue) {
+            Send-BuildEvent -Name $script:EventConstants.CommitSuccess -Data @{
+                CorrelationId = $script:GSync.CorrelationId
+                Message       = $msg
+            } -Source 'gsync'
+        }
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.commit') "Success" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     }
 
@@ -923,12 +992,31 @@ function Start-GSync {
         Write-Progress -Activity "Pushing to remote..." -Completed
         Write-Log (Get-LocaleMessage -Key 'gsync.msg.dryRun.skipPush' -MessageArgs @("$remoteName/$localBranch")) -Level Info
     } elseif ($PSCmdlet.ShouldProcess("remote repository", "Push changes")) {
+        if (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue) {
+            Send-BuildEvent -Name $script:EventConstants.PushStart -Data @{
+                CorrelationId = $script:GSync.CorrelationId
+                RemoteName    = $remoteName
+                Branch        = $localBranch
+            } -Source 'gsync'
+        }
         $pushSuccess = Invoke-GitPush -RemoteName $remoteName -Branch $localBranch -Upstream $upstream -RemoteExists $remoteExists -Retry $cfg.git.retryCount
         if (-not $pushSuccess) {
+            if (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue) {
+                Send-BuildEvent -Name $script:EventConstants.PushComplete -Data @{
+                    CorrelationId = $script:GSync.CorrelationId
+                    Success       = $false
+                } -Source 'gsync'
+            }
             Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.pushFailedMultipleAttempts')
             Send-GSyncNotification -Config $cfg -Status "failure" -Message "Push failed"
             Invoke-GSyncFailureRecovery -Reason 'push failed'
             Stop-GSyncRun -Code 1
+        }
+        if (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue) {
+            Send-BuildEvent -Name $script:EventConstants.PushComplete -Data @{
+                CorrelationId = $script:GSync.CorrelationId
+                Success       = $true
+            } -Source 'gsync'
         }
     }
     Write-Progress -Activity "Pushing to remote..." -Completed
@@ -969,6 +1057,13 @@ function Start-GSync {
     $null = Write-GSyncReleaseInfo -Root (Split-Path -Parent $PSScriptRoot)
     Write-StepTitle (Get-LocaleMessage -Key 'gsync.step.completedSeconds' -MessageArgs @($duration.TotalSeconds.ToString('F1'))) (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     Send-GSyncNotification -Config $cfg -Status "success" -Message "Sync completed"
+    if (Get-Command Send-BuildEvent -ErrorAction SilentlyContinue) {
+        Send-BuildEvent -Name $script:EventConstants.SyncComplete -Data @{
+            CorrelationId = $script:GSync.CorrelationId
+            DurationSec   = [math]::Round($duration.TotalSeconds, 2)
+            Success       = $true
+        } -Source 'gsync'
+    }
     Stop-Log
 
     # Cleanup environment variables
