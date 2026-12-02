@@ -771,7 +771,7 @@ function Start-GSync {
                 Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.pushFailed')
                 Send-GSyncNotification -Config $cfg -Status "failure" -Message "Push failed"
                 Restore-GSyncStash -Config $cfg
-                Invoke-GSyncFailureRecovery -Reason 'push of pending commits failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir
+                Invoke-GSyncFailureRecovery -Reason 'push of pending commits failed'
                 Stop-GSyncRun -Code 1
             }
             Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.push') "Success" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
@@ -805,26 +805,13 @@ function Start-GSync {
         Stop-GSyncRun -Code 0
     }
 
-    # Take a working-tree snapshot before the first mutating step and
-    # register it as a rollback action, so a failure below can put the
-    # operator's tree back the way it was.
-    $script:GSyncSnapshotId = $null
-    $script:GSyncSnapshotDir = Join-Path $moduleRoot '.sync_snapshots'
-    if (Get-Command New-SyncSnapshot -ErrorAction SilentlyContinue) {
-        try {
-            $snap = New-SyncSnapshot -Label 'pre-commit' -SnapshotsDir $script:GSyncSnapshotDir
-            if ($snap -and $snap.Id) {
-                $script:GSyncSnapshotId = $snap.Id
-                if (Get-Command Register-GSyncRollbackAction -ErrorAction SilentlyContinue) {
-                    Register-GSyncRollbackAction -Label 'restore pre-commit snapshot' -Action {
-                        if ($script:GSyncSnapshotId -and (Get-Command Restore-SyncSnapshot -ErrorAction SilentlyContinue)) {
-                            $null = Restore-SyncSnapshot -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir
-                        }
-                    }.GetNewClosure()
-                }
-            }
-        } catch { Write-Log (Get-LocaleMessage -Key 'gsync.msg.snapshot.failed' -MessageArgs @($_)) -Level Warn }
-    }
+    # NOTE: No working-tree snapshot is taken before commit. A failed pre-commit
+    # hook must NOT destroy the operator's uncommitted changes — `git reset
+    # --hard` (used by Restore-SyncSnapshot) wipes both gsync's own changes and
+    # the user's pre-existing staged/unstaged work. If commit fails, the tree is
+    # left exactly as the operator left it; they fix the hook issue and retry.
+    # Plugins and pre-commit steps that mutate the tree are responsible for
+    # their own rollback; gsync does not auto-revert them destructively.
 
     # The shipped plugins (Git, GPG, LFS, Node, Python, Dotnet, Go) run here,
     # between the pull and the commit.
@@ -838,7 +825,7 @@ function Start-GSync {
     }
 
     & git add -A
-    if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.addFailed'); Invoke-GSyncFailureRecovery -Reason 'git add failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir; Stop-GSyncRun -Code 1 }
+    if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.addFailed'); Invoke-GSyncFailureRecovery -Reason 'git add failed'; Stop-GSyncRun -Code 1 }
 
     if ($cfg.artifactUnstage.enabled) {
         Undo-Artifacts -Patterns $cfg.artifactUnstage.patterns -ExtraPatterns $cfg.artifactUnstage.extraPatterns
@@ -902,7 +889,7 @@ function Start-GSync {
     }
     if ($PSCmdlet.ShouldProcess("local repository", "Commit changes")) {
         & git commit -m "$msg"
-        if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.commitFailed'); Invoke-GSyncFailureRecovery -Reason 'git commit failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir; Stop-GSyncRun -Code 1 }
+        if ($LASTEXITCODE -ne 0) { Write-GSyncError (Get-LocaleMessage -Key 'gsync.strategy.commitFailed'); Invoke-GSyncFailureRecovery -Reason 'git commit failed'; Stop-GSyncRun -Code 1 }
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.commit') "Success" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     }
 
@@ -922,7 +909,7 @@ function Start-GSync {
         if (-not $pushSuccess) {
             Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.pushFailedMultipleAttempts')
             Send-GSyncNotification -Config $cfg -Status "failure" -Message "Push failed"
-            Invoke-GSyncFailureRecovery -Reason 'push failed' -SnapshotId $script:GSyncSnapshotId -SnapshotsDir $script:GSyncSnapshotDir
+            Invoke-GSyncFailureRecovery -Reason 'push failed'
             Stop-GSyncRun -Code 1
         }
     }
@@ -952,7 +939,7 @@ function Start-GSync {
     # Retention: the snapshot directory was unbounded because Remove-SyncSnapshot
     # had no caller. Keep the newest 20 and drop anything older than 14 days.
     if (Get-Command Prune-SyncSnapshots -ErrorAction SilentlyContinue) {
-        try { $null = Prune-SyncSnapshots -MaxSnapshots 20 -RetentionDays 14 -SnapshotsDir $script:GSyncSnapshotDir } catch { }
+        try { $null = Prune-SyncSnapshots -MaxSnapshots 20 -RetentionDays 14 -SnapshotsDir (Join-Path $moduleRoot '.sync_snapshots') } catch { }
     }
     # Deploy targets: run configured post-sync targets (best-effort, errors do not fail sync)
     if (Invoke-SyncDeployTargets -Config $cfg) {
