@@ -868,6 +868,44 @@ function Compare-SyncProcessTrend {
     }
 }
 
+function Get-SloDeploymentFrequency {
+    <#
+    .SYNOPSIS
+        Compute deployment frequency SLO metric from the CI run history.
+    .DESCRIPTION
+        Counts successful sync runs (commits) within a time window and returns
+        deployments per day. Used by the SLO enforcement gate.
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [string]$ToolRoot,
+        [int]$WindowDays = 7
+    )
+    if (-not $ToolRoot) { $ToolRoot = Split-Path -Parent $PSScriptRoot }
+    $ciPath = Join-Path $ToolRoot 'Tests/TestResults/ci-run-history.json'
+    $deployments = 0
+    if (Test-Path -LiteralPath $ciPath -PathType Leaf) {
+        try {
+            $history = Get-Content -LiteralPath $ciPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $cutoff = (Get-Date).ToUniversalTime().AddDays(-$WindowDays)
+            $deployments = @($history | Where-Object {
+                try { ([datetime]$_.timestamp).ToUniversalTime() -ge $cutoff -and $_.status -eq 'success' } catch { $false }
+            }).Count
+        } catch { $deployments = 0 }
+    }
+    $rate = [math]::Round($deployments / [math]::Max(1, $WindowDays), 2)
+    Write-Log (Get-LocaleMessage -Key 'gsync.msg.slo.deploymentFrequency' -MessageArgs @($deployments, $WindowDays)) -Level Info
+    return [PSCustomObject]@{
+        Schema             = 'gsync.slo.deploymentFrequency.v1'
+        ComputedAtUtc      = (Get-Date).ToString('o')
+        WindowDays         = $WindowDays
+        Deployments        = $deployments
+        DeploymentsPerDay  = $rate
+        MeetsMinimum       = ($deployments -ge 1)
+    }
+}
+
 Export-ModuleMember -Function @(
     'Get-SyncProcessMetrics',
     'Get-SyncProcessTrendPath',
@@ -877,7 +915,8 @@ Export-ModuleMember -Function @(
     'Record-GSyncDefectPrevention',
     'Get-GSyncDefectPrevention',
     'Export-GSyncDefectPrevention',
-    'Invoke-SyncProcessRatchet'
+    'Invoke-SyncProcessRatchet',
+    'Get-SloDeploymentFrequency'
 )
 
 function Record-GSyncDefectPrevention {

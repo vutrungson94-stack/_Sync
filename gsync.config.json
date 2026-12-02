@@ -50,6 +50,11 @@
     "maxEscapeRatePct": 5,
     "maxMttrMinutes": 1440,
     "maxChangeFailureRatePct": 40,
+    "deploymentFrequency": {
+      "enabled": true,
+      "minDeploymentsPerWindow": 1,
+      "windowDays": 7
+    },
     "incidentLedgerPath": "Tests/incident-ledger.json"
   },
   "git": {
@@ -286,7 +291,22 @@
     "projectGates": [
       "workflow"
     ],
-    "textExtensions": []
+    "gateTypes": [
+      "licenseHeader"
+    ],
+    "textExtensions": [
+      ".ps1",
+      ".psm1",
+      ".js",
+      ".ts",
+      ".py",
+      ".java",
+      ".cpp",
+      ".hpp",
+      ".cs",
+      ".go",
+      ".rs"
+    ]
   },
   "deploy": {
     "enabled": true,

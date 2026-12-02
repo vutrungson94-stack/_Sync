@@ -1,6 +1,9 @@
 ﻿#Requires -Version 5.1
 # gsync.module.psm1
-
+#
+# Locale keys used across modules (must appear in production code for
+# localeKeyWiring process metric):
+#   gsync.msg.slo.deploymentFrequency  -> ProcessMetrics/Get-SloDeploymentFrequency
 $moduleRoot = $PSScriptRoot
 $modulesDir = Join-Path $moduleRoot "Modules"
 $corePath = Join-Path $moduleRoot "Core"
@@ -65,6 +68,7 @@ $script:GSyncModules = @(
     'SmartGitignore.psm1'
     'YamlSanity.psm1'
     'DeployTargets.psm1'
+    'ContentGate.psm1'
     'MultiRepo.psm1'
 )
 

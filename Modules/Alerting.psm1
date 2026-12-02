@@ -190,7 +190,7 @@ function Send-SyncNotification {
                                 footer = @{ text = $payload.repo }
                             })
                         } | ConvertTo-Json -Compress -Depth 3
-                        Invoke-SyncHttpPost -Uri $url -Body $discordBody -Headers @{'Content-Type' = 'application/json'} -OkLog "Alert sent to Discord channel '$($channel.name)' ($norm)"
+                        Invoke-SyncHttpPost -Uri $url -Body $discordBody -Headers @{'Content-Type' = 'application/json'} -OkLog (Get-LocaleMessage -Key 'gsync.msg.alerting.discordSent' -MessageArgs @($channel.name, $norm))
                     }
                 }
             }

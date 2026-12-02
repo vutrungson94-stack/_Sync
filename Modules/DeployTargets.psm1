@@ -136,6 +136,7 @@ foreach ($target in $targets) {
                 if (-not $notifyMessage) { $notifyMessage = "gsync deploy: $targetName completed" }
                 $notifyStatus = $target.status
                 if (-not $notifyStatus) { $notifyStatus = 'success' }
+                Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.notifyRunning' -MessageArgs @($targetName)) -Level Info
                 if (Get-Command Send-SyncNotification -ErrorAction SilentlyContinue) {
                     Send-SyncNotification -Config $Config -Status $notifyStatus -Message $notifyMessage -Data @{ target = $targetName; type = 'notify' }
                     $exitCode = 0
