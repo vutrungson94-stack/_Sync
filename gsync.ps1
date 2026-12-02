@@ -26,6 +26,7 @@ param(
     [switch]$No,
     [switch]$DryRun,
     [switch]$MultiRepo,
+    [switch]$CreateSnapshot,
     [string]$ConfigPath = 'gsync.config.json',
     [string]$RepoUrl    = '',
     [string]$RemoteName = '',
@@ -69,7 +70,11 @@ Options:
   -NonInteractive       use defaults without prompts
   -Yes                 auto-approve prompts
   -No                   auto-decline prompts
-  -DryRun              simulate, no changes
+  -DryRun               simulate, no changes
+  -CreateSnapshot       take a working-tree snapshot before commit (opt-in);
+                        snapshot is stored under .sync_snapshots and can be
+                        restored manually with Restore-SyncSnapshot if a later
+                        commit/push fails
   -ConfigPath <json>    custom config file
   -RepoUrl <url>       clone/init repo if missing
   -RemoteName <name>    override remote
@@ -444,6 +449,7 @@ $params = @{
     Yes            = $Yes
     No             = $No
     DryRun         = $DryRun
+    CreateSnapshot = $CreateSnapshot
     ConfigPath     = $ConfigPath
     WhatIf         = $WhatIfPreference
 }

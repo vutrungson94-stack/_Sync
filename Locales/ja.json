@@ -310,3 +310,4 @@
   "gsync.msg.config.overlayInvalid": "設定オーバーレイ '{0}' をスキップしました: {1}",
   "gsync.err.enterpriseDenied": "Enterprise RBAC が現在のロール (GSYNC_ROLE) で sync:run を拒否しました。"
 }
+

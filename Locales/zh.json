@@ -310,3 +310,4 @@
   "gsync.msg.config.overlayInvalid": "已跳过配置覆盖 '{0}': {1}",
   "gsync.err.enterpriseDenied": "企业 RBAC 已拒绝当前角色 (GSYNC_ROLE) 执行 sync:run。"
 }
+

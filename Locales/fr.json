@@ -310,3 +310,4 @@
   "gsync.msg.config.overlayInvalid": "Surcouche de configuration '{0}' ignorée : {1}",
   "gsync.err.enterpriseDenied": "Le RBAC d'entreprise a refusé sync:run pour le rôle courant (GSYNC_ROLE)."
 }
+

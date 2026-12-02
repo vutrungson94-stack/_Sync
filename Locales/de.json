@@ -310,3 +310,4 @@
   "gsync.msg.config.overlayInvalid": "Konfigurations-Overlay '{0}' wurde übersprungen: {1}",
   "gsync.err.enterpriseDenied": "Enterprise-RBAC hat sync:run für die aktuelle Rolle verweigert (GSYNC_ROLE)."
 }
+

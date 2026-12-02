@@ -384,6 +384,7 @@ function Start-GSync {
         [string]$RepoUrl,
         [string]$RemoteName,
     [switch]$DryRun,
+    [switch]$CreateSnapshot,
     [string]$Locale = 'en',
     [string]$CommitMessage = ''
 )
@@ -805,13 +806,24 @@ function Start-GSync {
         Stop-GSyncRun -Code 0
     }
 
-    # NOTE: No working-tree snapshot is taken before commit. A failed pre-commit
-    # hook must NOT destroy the operator's uncommitted changes — `git reset
-    # --hard` (used by Restore-SyncSnapshot) wipes both gsync's own changes and
-    # the user's pre-existing staged/unstaged work. If commit fails, the tree is
-    # left exactly as the operator left it; they fix the hook issue and retry.
-    # Plugins and pre-commit steps that mutate the tree are responsible for
-    # their own rollback; gsync does not auto-revert them destructively.
+    # Opt-in working-tree snapshot: only created when -CreateSnapshot is used.
+    # A failed pre-commit hook must NOT destroy the operator's uncommitted
+    # changes — snapshot restore is manual, never automatic.
+    $script:GSyncSnapshotId = $null
+    $script:GSyncSnapshotDir = Join-Path $moduleRoot '.sync_snapshots'
+    if ($CreateSnapshot -and (Get-Command New-SyncSnapshot -ErrorAction SilentlyContinue)) {
+        try {
+            $snap = New-SyncSnapshot -Label 'pre-commit' -SnapshotsDir $script:GSyncSnapshotDir
+            if ($snap -and $snap.Id) {
+                $script:GSyncSnapshotId = $snap.Id
+                $msg = Format-Message -Category Rollback -Key SnapshotCreated -Arguments @($snap.Id, $snap.Label)
+                Write-Host $msg -ForegroundColor Cyan
+            }
+        } catch {
+            $msg = Format-Message -Category Rollback -Key SnapshotFailed -Arguments @($_)
+            Write-Log $msg -Level Warn
+        }
+    }
 
     # The shipped plugins (Git, GPG, LFS, Node, Python, Dotnet, Go) run here,
     # between the pull and the commit.

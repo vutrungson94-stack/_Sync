@@ -56,6 +56,7 @@ $script:MessageKeys = @{
         BranchDone      = 'gsync.rollback.branchDone'
         Restored        = 'gsync.rollback.restored'
         SnapshotCreated = 'gsync.rollback.snapshotCreated'
+        SnapshotFailed  = 'gsync.rollback.snapshotFailed'
         SnapshotList    = 'gsync.rollback.snapshotList'
     }
 }
