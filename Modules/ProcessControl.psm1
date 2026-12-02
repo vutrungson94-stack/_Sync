@@ -176,7 +176,119 @@ function Test-GSyncChangeFailureControl {
     return [PSCustomObject]@{ Status = $status; Findings = @($findings); Control = $control }
 }
 
+function Record-GSyncCiFailure {
+    <#
+    .SYNOPSIS
+        Record a CI gate failure by type for the change-failure-by-type metric.
+    .DESCRIPTION
+        Appends a failure record to Tests/ci-failure-by-type.json. Each record
+        carries the run id, conclusion, failure type, and the failing gate name
+        so the rate can be recomputed per type. Called by gsync when a gate
+        trips during a sync run.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$RunId,
+        [string]$FailureType = 'other',
+        [string]$GateName = '',
+        [string]$Branch = 'main'
+    )
+    $validTypes = @('syntax', 'secret', 'sbom', 'hook', 'test', 'config', 'supply-chain', 'platform', 'other')
+    if ($FailureType -notin $validTypes) { $FailureType = 'other' }
+
+    $doc = @{
+        schema      = 'gsync.ci-failure-by-type.v1'
+        repo        = '_Sync'
+        windowDays  = 90
+        generatedAt = (Get-Date).ToString('o')
+        source      = 'gsync gate classification'
+        runId       = $RunId
+        branch      = $Branch
+        failureType = $FailureType
+        gateName    = $GateName
+        conclusion  = 'failure'
+    }
+
+    $existing = @()
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+        try { $existing = @(Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { $existing = @() }
+    }
+    $existing = @($existing) + @([pscustomobject]$doc)
+    $dir = Split-Path -Parent $Path
+    if ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $existing | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $Path -Encoding UTF8
+    return [PSCustomObject]@{ Recorded = $true; FailureType = $FailureType; GateName = $GateName }
+}
+
+function Get-GSyncChangeFailureByType {
+    <#
+    .SYNOPSIS
+        Compute change-failure rate broken down by failure type.
+    .DESCRIPTION
+        Reads Tests/ci-failure-by-type.json (or a custom path) and computes per-type
+        failure rates over the configured window. Each type's rate is independent;
+        a run can fail on multiple types so the aggregate is NOT the sum of types.
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [int]$WindowDays = 90
+    )
+    $empty = [PSCustomObject]@{ TotalRuns = 0; Types = @(); AggregateRatePct = $null; GeneratedAt = $null }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $empty }
+
+    $raw = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $cutoff = (Get-Date).ToUniversalTime().AddDays(-$WindowDays)
+    $records = @($raw | Where-Object {
+        try { ([datetime]$_.generatedAt).ToUniversalTime() -ge $cutoff } catch { $false }
+    })
+
+    $types = @('syntax', 'secret', 'sbom', 'hook', 'test', 'config', 'supply-chain', 'platform', 'other')
+    $typeResults = @()
+    foreach ($t in $types) {
+        $tr = @($records | Where-Object { $_.failureType -eq $t })
+        $total = @($records | Where-Object { $_.totalRuns -ne $null }).Count
+        if ($total -eq 0) { $total = @($records | Group-Object runId).Count }
+        $rate = if ($total -gt 0) { [math]::Round((100.0 * $tr.Count / $total), 2) } else { 0.0 }
+        $typeResults += [PSCustomObject]@{ Type = $t; Failures = $tr.Count; TotalRuns = $total; RatePct = $rate }
+    }
+
+    $agg = if ($typeResults.Count -gt 0) { [math]::Round((@($typeResults | ForEach-Object { $_.RatePct }) | Measure-Object -Average).Average, 2) } else { 0.0 }
+    return [PSCustomObject]@{
+        Schema        = 'gsync.ci-failure-by-type.compute.v1'
+        ComputedAtUtc = (Get-Date).ToString('o')
+        WindowDays    = $WindowDays
+        TotalRuns     = @($records | Group-Object runId).Count
+        Types         = @($typeResults | Sort-Object RatePct -Descending)
+        AggregateRatePct = $agg
+        GeneratedAt   = $raw.generatedAt
+    }
+}
+
+function Export-GSyncCiFailureByType {
+    <#
+    .SYNOPSIS
+        Export change-failure-by-type data to a JSON report.
+    .DESCRIPTION
+        Reads the raw failure records and writes a computed report JSON file.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$InputPath,
+        [Parameter(Mandatory)][string]$OutputPath,
+        [int]$WindowDays = 90
+    )
+    $result = Get-GSyncChangeFailureByType -Path $InputPath -WindowDays $WindowDays
+    $dir = Split-Path -Parent $OutputPath
+    if ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $result | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $OutputPath -Encoding UTF8
+    return $result
+}
+
 Export-ModuleMember -Function @(
     'Import-GSyncIncidentFeed', 'Get-GSyncIncidentStats', 'Test-GSyncIncidentSlo',
-    'Get-GSyncChangeFailureControl', 'Test-GSyncChangeFailureControl'
+    'Get-GSyncChangeFailureControl', 'Test-GSyncChangeFailureControl',
+    'Record-GSyncCiFailure', 'Get-GSyncChangeFailureByType', 'Export-GSyncCiFailureByType'
 )

@@ -82,4 +82,71 @@ function Export-GSyncCrossProjectReport {
     return $report
 }
 
-Export-ModuleMember -Function @('Get-GSyncProjectAdoption', 'Export-GSyncCrossProjectReport')
+Export-ModuleMember -Function @('Get-GSyncProjectAdoption', 'Export-GSyncCrossProjectReport', 'Test-GSyncCrossProjectValidation')
+
+function Test-GSyncCrossProjectValidation {
+    <#
+    .SYNOPSIS
+        Validate cross-project sync references in gsync.config.json.
+    .DESCRIPTION
+        Checks the crossProject section of gsync.config.json: every referenced
+        project path must exist on disk, must contain a gsync.ps1 entry point,
+        and its process-baseline.json (if present) must have at least one
+        adoption floor class. Returns findings for any invalid reference.
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [Parameter(Mandatory)][string]$ConfigPath,
+        [string]$ToolRoot = ''
+    )
+    if (-not $ToolRoot) { $ToolRoot = Split-Path -Parent $PSScriptRoot }
+    $config = Get-Content -LiteralPath $ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $cp = $config.crossProject
+    if (-not $cp -or -not $cp.enabled) {
+        return [PSCustomObject]@{ Schema = 'gsync.cross-project-validation.v1'; Enabled = $false; Findings = @(); Valid = $true; ProjectsChecked = 0 }
+    }
+    $projects = @($cp.projects)
+    $findings = @()
+    $checked = 0
+
+    foreach ($p in $projects) {
+        $resolved = [string]$p
+        if ($ToolRoot -and -not [System.IO.Path]::IsPathRooted($resolved)) { $resolved = Join-Path $ToolRoot $resolved }
+        $checked++
+
+        if (-not (Test-Path -LiteralPath $resolved -PathType Container)) {
+            $findings += [PSCustomObject]@{ Project = $p; ResolvedPath = $resolved; Issue = 'project directory does not exist'; Severity = 'error' }
+            continue
+        }
+
+        $gsyncPs1 = Join-Path $resolved 'gsync.ps1'
+        if (-not (Test-Path -LiteralPath $gsyncPs1 -PathType Leaf)) {
+            $findings += [PSCustomObject]@{ Project = $p; ResolvedPath = $resolved; Issue = 'no gsync.ps1 entry point'; Severity = 'error' }
+            continue
+        }
+
+        $baselinePath = Join-Path $resolved 'Tests/process-baseline.json'
+        if (Test-Path -LiteralPath $baselinePath -PathType Leaf) {
+            try {
+                $b = Get-Content -LiteralPath $baselinePath -Raw -Encoding UTF8 | ConvertFrom-Json
+                if (-not $b.adoptionFloor -or $b.adoptionFloor.PSObject.Properties.Count -eq 0) {
+                    $findings += [PSCustomObject]@{ Project = $p; ResolvedPath = $resolved; Issue = 'baseline has no adoptionFloor classes'; Severity = 'warning' }
+                }
+            } catch {
+                $findings += [PSCustomObject]@{ Project = $p; ResolvedPath = $resolved; Issue = 'baseline is not valid JSON'; Severity = 'warning' }
+            }
+        } else {
+            $findings += [PSCustomObject]@{ Project = $p; ResolvedPath = $resolved; Issue = 'no process-baseline.json'; Severity = 'info' }
+        }
+    }
+
+    return [PSCustomObject]@{
+        Schema        = 'gsync.cross-project-validation.v1'
+        ComputedAtUtc = (Get-Date).ToString('o')
+        Enabled       = $true
+        ProjectsChecked = $checked
+        Findings      = @($findings)
+        Valid         = ($findings | Where-Object { $_.Severity -eq 'error' }).Count -eq 0
+    }
+}

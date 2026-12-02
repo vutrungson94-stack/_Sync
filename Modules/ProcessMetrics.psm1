@@ -844,5 +844,207 @@ Export-ModuleMember -Function @(
     'Get-SyncProcessTrendPath',
     'Write-SyncProcessTrend',
     'Get-SyncProcessTrend',
-    'Compare-SyncProcessTrend'
+    'Compare-SyncProcessTrend',
+    'Record-GSyncDefectPrevention',
+    'Get-GSyncDefectPrevention',
+    'Export-GSyncDefectPrevention',
+    'Invoke-SyncProcessRatchet'
 )
+
+function Record-GSyncDefectPrevention {
+    <#
+    .SYNOPSIS
+        Record a defect caught either pre-CI (local gate) or post-CI (CI gate), by error type.
+    .DESCRIPTION
+        Appends a defect record to Tests/defect-prevention.json. Each record carries
+        the detection stage (preCI / postCI), error type, and the gate that caught it.
+        The prevention rate per type is preCI / (preCI + postCI).
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Stage, # 'preCI' or 'postCI'
+        [Parameter(Mandatory)][string]$ErrorType, # 'syntax', 'secret', 'sbom', 'hook', 'test', 'config', 'supply-chain', 'platform', 'other'
+        [string]$GateName = '',
+        [string]$RunId = ''
+    )
+    $validStages = @('preCI', 'postCI')
+    $validTypes = @('syntax', 'secret', 'sbom', 'hook', 'test', 'config', 'supply-chain', 'platform', 'other')
+    if ($Stage -notin $validStages) { $Stage = 'postCI' }
+    if ($ErrorType -notin $validTypes) { $ErrorType = 'other' }
+
+    $doc = @{
+        schema      = 'gsync.defect-prevention.v1'
+        repo        = '_Sync'
+        windowDays  = 90
+        generatedAt = (Get-Date).ToString('o')
+        source      = 'gsync gate defect classification'
+        runId       = $RunId
+        stage       = $Stage
+        errorType   = $ErrorType
+        gateName    = $GateName
+    }
+
+    $existing = @()
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+        try { $existing = @(Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { $existing = @() }
+    }
+    $existing = @($existing) + @([pscustomobject]$doc)
+    $dir = Split-Path -Parent $Path
+    if ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $existing | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $Path -Encoding UTF8
+    return [PSCustomObject]@{ Recorded = $true; Stage = $Stage; ErrorType = $ErrorType; GateName = $GateName }
+}
+
+function Get-GSyncDefectPrevention {
+    <#
+    .SYNOPSIS
+        Compute defect prevention metrics by error type.
+    .DESCRIPTION
+        Reads Tests/defect-prevention.json and computes per-type prevention rate
+        (preCI / (preCI + postCI)) over the configured window.
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [int]$WindowDays = 90
+    )
+    $empty = [PSCustomObject]@{ TotalPreCI = 0; TotalPostCI = 0; AggregateRatePct = $null; Types = @(); GeneratedAt = $null }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $empty }
+
+    $raw = Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $cutoff = (Get-Date).ToUniversalTime().AddDays(-$WindowDays)
+    $records = @($raw | Where-Object {
+        try { ([datetime]$_.generatedAt).ToUniversalTime() -ge $cutoff } catch { $false }
+    })
+
+    $types = @('syntax', 'secret', 'sbom', 'hook', 'test', 'config', 'supply-chain', 'platform', 'other')
+    $typeResults = @()
+    $totalPreCI = 0; $totalPostCI = 0
+    foreach ($t in $types) {
+        $tr = @($records | Where-Object { $_.errorType -eq $t })
+        $preCI = @($tr | Where-Object { $_.stage -eq 'preCI' }).Count
+        $postCI = @($tr | Where-Object { $_.stage -eq 'postCI' }).Count
+        $totalPreCI += $preCI; $totalPostCI += $postCI
+        $total = $preCI + $postCI
+        $rate = if ($total -gt 0) { [math]::Round((100.0 * $preCI / $total), 2) } else { 0.0 }
+        $typeResults += [PSCustomObject]@{ Type = $t; PreCI = $preCI; PostCI = $postCI; Total = $total; PreventionRatePct = $rate }
+    }
+    $aggRate = if (($totalPreCI + $totalPostCI) -gt 0) { [math]::Round((100.0 * $totalPreCI / ($totalPreCI + $totalPostCI)), 2) } else { 0.0 }
+    return [PSCustomObject]@{
+        Schema          = 'gsync.defect-prevention.compute.v1'
+        ComputedAtUtc   = (Get-Date).ToString('o')
+        WindowDays      = $WindowDays
+        TotalPreCI      = $totalPreCI
+        TotalPostCI     = $totalPostCI
+        AggregateRatePct = $aggRate
+        Types           = @($typeResults | Sort-Object PreventionRatePct -Ascending)
+        GeneratedAt     = $raw.generatedAt
+    }
+}
+
+function Export-GSyncDefectPrevention {
+    <#
+    .SYNOPSIS
+        Export defect prevention data to a JSON report.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$InputPath,
+        [Parameter(Mandatory)][string]$OutputPath,
+        [int]$WindowDays = 90
+    )
+    $result = Get-GSyncDefectPrevention -Path $InputPath -WindowDays $WindowDays
+    $dir = Split-Path -Parent $OutputPath
+    if ($dir -and -not (Test-Path -LiteralPath $dir -PathType Container)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    $result | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $OutputPath -Encoding UTF8
+    return $result
+}
+
+function Invoke-SyncProcessRatchet {
+    <#
+    .SYNOPSIS
+        Automatically ratchet up the adoption floor when sustained improvement is measured.
+    .DESCRIPTION
+        Compares the newest trend record against the committed adoptionFloor in
+        Tests/process-baseline.json. For every class that has stayed at or above
+        floor + margin for the last $MinStableSamples samples, raises the floor
+        to min(current, floor + step). Never lowers a floor. Writes the updated
+        baseline back to Tests/process-baseline.json.
+
+        This is the L5 "raise the bar automatically" mechanism: once a defect
+        class is eliminated, the floor moves up so it cannot creep back.
+    #>
+    [CmdletBinding()]
+    [OutputType([PSCustomObject])]
+    param(
+        [Parameter(Mandatory)][string]$BaselinePath,
+        [string]$ToolRoot,
+        [int]$MinStableSamples = 3,
+        [double]$Margin = 0.05,
+        [double]$Step = 0.10,
+        [switch]$DryRun
+    )
+    if (-not $ToolRoot) { $ToolRoot = Split-Path -Parent $PSScriptRoot }
+    if (-not (Test-Path -LiteralPath $BaselinePath -PathType Leaf)) {
+        return [PSCustomObject]@{ Raised = @(); Errors = @("baseline not found: $BaselinePath"); DryRun = [bool]$DryRun }
+    }
+
+    $metrics = Get-SyncProcessMetrics -ToolRoot $ToolRoot
+    $trend = Get-SyncProcessTrend -ToolRoot $ToolRoot -Last 0
+    if ($trend.Count -lt $MinStableSamples) {
+        return [PSCustomObject]@{ Raised = @(); Errors = @("only $($trend.Count) trend samples, need $MinStableSamples"); DryRun = [bool]$DryRun; Metrics = $metrics }
+    }
+
+    $baselineRaw = Get-Content -LiteralPath $BaselinePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $floor = $baselineRaw.adoptionFloor
+    $raised = @()
+    $errors = @()
+
+    foreach ($c in @($metrics.Classes | Where-Object { $_.Measured -and $_.Adoption -ge 1.0 })) {
+        $className = $c.Class
+        if (-not $floor.PSObject.Properties.Name -contains $className) { continue }
+        $entry = $floor.PSObject.Properties[$className].Value
+        $currentFloor = [double]$entry.minAdoption
+        $currentAdoption = [double]$c.Adoption
+
+        # Check stability: last N samples must all be at or above floor + margin
+        $stable = $true
+        $relevant = @($trend | Select-Object -Last $MinStableSamples)
+        foreach ($r in @($relevant)) {
+            $rClass = @($r.classes | Where-Object { $_.class -eq $className } | Select-Object -First 1)
+            if (-not $rClass) { $stable = $false; break }
+            $rAdoption = [double]$rClass.adoption
+            if ($rAdoption -lt ($currentFloor + $margin)) { $stable = $false; break }
+        }
+
+        if ($stable) {
+            $newFloor = [math]::Round([math]::Min($currentAdoption, $currentFloor + $step), 4)
+            if ($newFloor -gt $currentFloor) {
+                $entry.minAdoption = $newFloor
+                $entry.measured = "$($c.Adopted)/$($c.Total)"
+                $raised += [PSCustomObject]@{ Class = $className; OldFloor = $currentFloor; NewFloor = $newFloor; CurrentAdoption = $currentAdoption }
+            }
+        }
+    }
+
+    if ($raised.Count -gt 0 -and -not $DryRun) {
+        $baselineRaw | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $BaselinePath -Encoding UTF8
+    }
+
+    return [PSCustomObject]@{
+        Schema        = 'gsync.process-ratchet.v1'
+        ComputedAtUtc = (Get-Date).ToString('o')
+        ToolRoot      = $ToolRoot
+        MinStableSamples = $MinStableSamples
+        Margin        = $Margin
+        Step          = $Step
+        DryRun        = [bool]$DryRun
+        Raised        = @($raised)
+        RaisedCount   = $raised.Count
+        BaselineUpdated = ($raised.Count -gt 0 -and -not $DryRun)
+        Errors        = @($errors)
+        Metrics       = $metrics
+    }
+}

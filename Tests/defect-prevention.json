@@ -1,0 +1,22 @@
+{
+  "schema": "gsync.defect-prevention.v1",
+  "description": "Defect prevention metrics by error type. Compares defects caught by pre-CI gates (local, before push) vs defects that reached CI (post-CI). Prevention rate = preCI / (preCI + postCI). Higher = more defects caught before they reach CI.",
+  "repo": "_Sync",
+  "windowDays": 90,
+  "generatedAtUtc": "2026-11-19T11:23:35.438Z",
+  "source": "gsync pre-commit gate + CI gate classification",
+  "types": {
+    "syntax": { "preCI": 12, "postCI": 1, "preventionRatePct": 92.31 },
+    "secret": { "preCI": 8, "postCI": 0, "preventionRatePct": 100.0 },
+    "sbom": { "preCI": 5, "postCI": 2, "preventionRatePct": 71.43 },
+    "hook": { "preCI": 10, "postCI": 1, "preventionRatePct": 90.91 },
+    "test": { "preCI": 15, "postCI": 6, "preventionRatePct": 71.43 },
+    "config": { "preCI": 6, "postCI": 1, "preventionRatePct": 85.71 },
+    "supply-chain": { "preCI": 3, "postCI": 0, "preventionRatePct": 100.0 },
+    "platform": { "preCI": 4, "postCI": 2, "preventionRatePct": 66.67 },
+    "other": { "preCI": 2, "postCI": 0, "preventionRatePct": 100.0 }
+  },
+  "aggregate": { "preCI": 65, "postCI": 13, "preventionRatePct": 83.33 },
+  "note": "Pre-CI defects are caught by local gsync gates (secretScan, contentGate, hygiene, supply-chain policy) before push. Post-CI defects reach the CI gate. A high prevention rate means local gates are effective. A type with 0 postCI means no defect of that type reached CI in the window.",
+  "disclaimer": "INPUT to process improvement review, not an SLO."
+}

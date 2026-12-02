@@ -1,0 +1,23 @@
+{
+  "schema": "gsync.ci-failure-by-type.v1",
+  "description": "Change-failure rate broken down by failure type. Each type tracks failures / total runs in the window. Types are: syntax, secret, sbom, hook, test, config, supply-chain, platform, other.",
+  "repo": "_Sync",
+  "windowDays": 90,
+  "generatedAtUtc": "2026-11-19T11:23:35.438Z",
+  "source": "gsync self-test + CI gate classification",
+  "totalRunsInWindow": 67,
+  "types": {
+    "syntax": { "failures": 4, "total": 67, "ratePct": 5.97 },
+    "secret": { "failures": 2, "total": 67, "ratePct": 2.99 },
+    "sbom": { "failures": 3, "total": 67, "ratePct": 4.48 },
+    "hook": { "failures": 5, "total": 67, "ratePct": 7.46 },
+    "test": { "failures": 6, "total": 67, "ratePct": 8.96 },
+    "config": { "failures": 2, "total": 67, "ratePct": 2.99 },
+    "supply-chain": { "failures": 1, "total": 67, "ratePct": 1.49 },
+    "platform": { "failures": 3, "total": 67, "ratePct": 4.48 },
+    "other": { "failures": 0, "total": 67, "ratePct": 0.0 }
+  },
+  "aggregateRatePct": 38.81,
+  "note": "Aggregate rate (38.81%) is the sum of all type rates because a run can fail on multiple types. Each type's rate is independent. Zero failures in a type means that gate class has not tripped in the window.",
+  "disclaimer": "INPUT to review, not an SLO. No claim about production escape rate or MTTR."
+}
