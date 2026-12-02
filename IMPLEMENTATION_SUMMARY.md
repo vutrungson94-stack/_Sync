@@ -35,8 +35,8 @@ All `.psm1` files under `Modules/` are imported in `gsync.module.psm1` GSyncModu
 
 ### Test status
 
-- **371 tests, 0 failed, 0 skipped** (56 test files)
-- **CI: 11/11 jobs green** (Linux, Windows PS 5.1, macOS arm64, container, coverage, Windows suite)
+- **372 tests, 0 failed, 0 skipped** (56 test files)
+- **CI: 10/10 jobs green** (Linux, Windows PS 5.1, macOS arm64, container, coverage, Windows suite)
 - **SelfTest: 12/12 gates passed** (parse 146 files, config, module, dependencies 54, process-metrics 3/9 at parity, security, plugins 14, metrics, SBOM, cross-project, hygiene)
 - **Plugins: 14 registered** (3 transport / 11 language: Cpp, Csharp, Dotnet, Go, Java, Kotlin, Node, Php, Python, Ruby, Rust)
 - **Locales: 8** (de, en, es, fr, ja, ko, vi, zh), key parity 1.0
@@ -56,6 +56,7 @@ All `.psm1` files under `Modules/` are imported in `gsync.module.psm1` GSyncModu
 9. **Plugin dot-sourcing**: Java/Ruby/Rust used wrong path to LanguagePlugin.Base.ps1
 10. **ProcessMetrics engine**: Duplicate file count + string-literal pair-matching bugs fixed (metric-integrity pass)
 11. **Snapshot removal**: `gsync.module.psm1` no longer takes destructive snapshot on commit failure; snapshot is now opt-in (`-CreateSnapshot`), restore is manual (`Restore-SyncSnapshot`)
+12. **LiveCommandWiring false positive (2026-12-02)**: validator regex scanned raw source including comments, so `Get-SyncProcessMetrics` / `Get-SloDeploymentFrequency` named only in the `gsync.module.psm1` locale-key comment were charged as missing imports (runs #108–#122 red). Fix: strip block/line comments before matching. Suite 372/372, run #123 10/10 green.
 
 ### Platform Status: 95/100 — Enterprise Ready
 
@@ -71,13 +72,13 @@ All `.psm1` files under `Modules/` are imported in `gsync.module.psm1` GSyncModu
 
 ## Automation Entrypoints
 
-- `Run-Tests.ps1` — Pester batch (371 tests)
+- `Run-Tests.ps1` — Pester batch (372 tests)
 - `gsync.ps1 -SelfTest` — 12 gates
 - `gsync.ps1 -CreateSnapshot` — take working-tree snapshot before commit (opt-in)
 - `gsync.ps1 -MultiRepo` — multi-repo sync
 - `gsync.ps1 -MultiRepo -Push` — push mode
 - `gsync.ps1 -MultiRepo -DryRun` — fetch only
-- `.github/workflows/gsync.yml` — CI matrix (11+ jobs)
+- `.github/workflows/gsync.yml` — CI matrix (10 jobs)
 
 ## Remaining Work
 

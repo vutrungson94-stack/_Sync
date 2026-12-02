@@ -8,7 +8,7 @@ _Sync has reached L4 + L5-local quality and is being positioned for
 enterprise customers. Enterprise concerns (auth, audit, RBAC, tenancy,
 licensing, secrets, HTTP API) are large, require real infrastructure
 (IdP, license server, database), and must not destabilise the sync live
-path or its 371-test gate.
+path or its 372-test gate.
 
 ## Decision
 Ship the enterprise capabilities as a **separate, opt-in skeleton** under

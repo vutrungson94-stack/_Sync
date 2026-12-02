@@ -183,8 +183,8 @@ _Sync/
 ├── Steps/
 ├── Locales/               # 8 locales (de, en, es, fr, ja, ko, vi, zh)
 ├── Enterprise/            # 6 adapters + 6 contracts (Auth, Audit, Secrets, Licensing, Tenancy, API)
-├── Tests/                 # 56 test files, 371 tests, 0 failed
-├── .github/workflows/gsync.yml   # CI matrix (11+ jobs)
+├── Tests/                 # 56 test files, 372 tests, 0 failed
+├── .github/workflows/gsync.yml   # CI matrix (10 jobs)
 ├── README.md
 ├── Sync.psd1
 └── PSScriptAnalyzerSettings.psd1

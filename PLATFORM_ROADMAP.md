@@ -69,7 +69,7 @@
 ## Test Status
 
 ```
-Failed=0 Passed=371 Skipped=0 Total=371
+Failed=0 Passed=372 Skipped=0 Total=372
 ```
 
 Skipped tests are PS 7+ only (class-based tests on PS < 7).

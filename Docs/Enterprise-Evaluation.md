@@ -20,9 +20,9 @@ Date: 2026-11-20. Status: team-level operational; enterprise skeleton dormant.
 
 ## Test status
 
-- Full Pester suite: 371+ passed, 0 failed (56 test files).
+- Full Pester suite: 372+ passed, 0 failed (56 test files).
 - Self-test: parse gate, config, module, dependencies, process-metrics 3/3 at parity mean 1.0, security, plugins, metrics, SBOM policy, trend sample.
-- CI: 11 jobs green across Linux / Windows PS 5.1 / macOS Apple Silicon / arm64 / container.
+- CI: 10 jobs green across Linux / Windows PS 5.1 / macOS Apple Silicon / arm64 / container.
 
 ## PS 5.1 compatibility
 

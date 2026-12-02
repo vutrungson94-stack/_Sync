@@ -17,7 +17,7 @@
 | 2 | Enterprise Alignment | `Modules/EventBus.psm1`, `Modules/Config.psm1` | ✅ Complete | 20 event constants, error-isolated dispatch, config-driven hooks, plugin contract validation |
 | 3 | Observability & Security | `Modules/Metrics.psm1`, `Modules/Security.psm1`, `Modules/Alerting.psm1` | ✅ Complete | Metrics wired + OTLP + HTTP server; DPAPI/AES stubs; Alerting (webhook/Slack/Teams/SMTP) |
 | 4 | Extensibility | `Modules/PluginRegistry.psm1`, `Modules/DeployTargets.psm1`, `Modules/MultiRepo.psm1` | ✅ Complete | Plugin registry, deploy targets (script/http/SSH), multi-repo (git + pipeline mode), 11 plugins |
-| 5 | CI/CD & Verification | `.github/workflows/gsync.yml`, `Run-Tests.ps1` | ✅ Complete | CI 11 jobs; Pester 371 tests; container cache; Windows suite job |
+| 5 | CI/CD & Verification | `.github/workflows/gsync.yml`, `Run-Tests.ps1` | ✅ Complete | CI 10 jobs; Pester 372 tests; container cache; Windows suite job |
 | 6 | Final Polish | `Docs/*`, `Enterprise/*` | ✅ Complete | Enterprise skeleton (ADR-0005), CMMI L4 + L5-local, all docs updated |
 
 ---
@@ -62,19 +62,19 @@
 ## Test Status
 
 ```
-Tests Passed: 371, Failed: 0, Skipped: 0
+Tests Passed: 372, Failed: 0, Skipped: 0
 ```
 
-CI: 11/11 jobs green (run #86, 4 min 10 sec).
+CI: 10/10 jobs green (run #123, 2026-12-02).
 
 ---
 
 ## Automation Entrypoints
 
-- `Run-Tests.ps1` — Pester batch (371 tests)
+- `Run-Tests.ps1` — Pester batch (372 tests)
 - `gsync.ps1 -SelfTest` — 11 gates, all passing
 - `gsync.ps1 -MultiRepo` — multi-repo sync
-- `.github/workflows/gsync.yml` — CI matrix (11 jobs)
+- `.github/workflows/gsync.yml` — CI matrix (10 jobs)
 
 ---
 
@@ -84,7 +84,7 @@ CI: 11/11 jobs green (run #86, 4 min 10 sec).
 |------|------------|
 | PS 7 classes in plugins break PS 5.1 | Plugins use function-based (not class-based) design |
 | DPAPI not available on Linux/macOS | AES-256-GCM fallback with configurable key |
-| CI matrix bloat | 11 jobs covering Linux/Windows/macOS/arm64/container |
+| CI matrix bloat | 10 jobs covering Linux/Windows/macOS/arm64/container |
 | Enterprise skeleton is not a product | Clearly documented as skeleton; ADR-0005 |
 | CMMI L5 not achievable in-repo | ADR-0003 forbids self-certification |
 
