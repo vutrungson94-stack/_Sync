@@ -719,6 +719,30 @@ function Get-SyncProcessMetrics {
     }
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'secretScanCoverage' -Adopted $secretScanned -Total $secretTotal -Description 'Every production text file is scanned for secret patterns (password, api key, token, private key), so no secret-bearing file escapes detection' -Metric 'production files without secret scan coverage' -Offenders $secretUnscanned))
 
+    # --- contentGateCoverage: every text file is covered by content gate ---
+    $gateTotal = 0; $gateCovered = 0; $gateUncovered = @()
+    $gateTypes = @()
+    if ($config.PSObject.Properties.Name -contains 'contentGate') {
+        $gateTypes = @($config.contentGate.gateTypes)
+    }
+    foreach ($f in @($files | Where-Object { $_.Kind -eq 'production' })) {
+        if ($f.Extension -notin @('.ps1','.psm1','.psd1','.js','.ts','.py','.java','.cpp','.hpp','.cs','.go','.rs','.json','.yaml','.yml','.txt','.md')) { continue }
+        $gateTotal++
+        # A file is "covered" if at least one gate type is enabled and the file
+        # extension is in textExtensions (meaning the gate would scan it).
+        if ($gateTypes.Count -gt 0 -and $config.contentGate.textExtensions) {
+            $exts = @($config.contentGate.textExtensions)
+            if ($exts -contains $f.Extension) {
+                $gateCovered++
+            } else {
+                $gateUncovered += $f.Name
+            }
+        } else {
+            $gateUncovered += $f.Name
+        }
+    }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'contentGateCoverage' -Adopted $gateCovered -Total $gateTotal -Description 'Every production text file is covered by at least one enabled content gate type, so no text file escapes content inspection' -Metric 'production text files without content gate coverage' -Offenders $gateUncovered))
+
     # --- summary -------------------------------------------------------------
     # Only MEASURED classes enter the mean. A class whose denominator is zero is
     # not evidence of good adoption; it is absence of evidence. It is reported
