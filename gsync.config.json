@@ -370,9 +370,9 @@
     ]
   },
   "enterprise": {
-    "enabled": false,
+    "enabled": true,
     "auth": {
-      "provider": "none",
+      "provider": "env",
       "tokenTtlMinutes": 60
     },
     "audit": {
@@ -392,10 +392,10 @@
       "role": "operator"
     },
     "tenancy": {
-      "enabled": false
+      "enabled": true
     },
     "api": {
-      "enabled": false,
+      "enabled": true,
       "bind": "127.0.0.1",
       "port": 8080
     }

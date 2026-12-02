@@ -1001,7 +1001,8 @@
                 "none",
                 "saml",
                 "oidc",
-                "ldap"
+                "ldap",
+                "env"
               ],
               "default": "none"
             },

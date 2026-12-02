@@ -8,6 +8,12 @@ Set-StrictMode -Version 1.0
 function Get-GSyncEnterpriseActor {
     [CmdletBinding()]
     param($Config = $null)
+    # Prefer the enterprise AuthProvider (Get-CurrentUser) when enterprise is
+    # enabled, falling back to environment variables otherwise.
+    if (Get-Command Get-CurrentUser -ErrorAction SilentlyContinue) {
+        $user = Get-CurrentUser
+        if ($user -and $user.Id) { return [string]$user.Id }
+    }
     $actor = [string][Environment]::GetEnvironmentVariable('GSYNC_USER')
     if (-not $actor) { $actor = [string][Environment]::GetEnvironmentVariable('USERNAME') }
     if (-not $actor) { $actor = 'anonymous' }

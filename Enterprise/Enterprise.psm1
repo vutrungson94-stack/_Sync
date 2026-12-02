@@ -34,7 +34,10 @@ foreach ($f in @(
 foreach ($f in @(
         'EnvSecretsProvider.psm1',
         'FileAuditStore.psm1',
-        'LocalLicenseProvider.psm1'
+        'LocalLicenseProvider.psm1',
+        'AuthProvider.psm1',
+        'TenancyProvider.psm1',
+        'ApiProvider.psm1'
     )) {
     $p = Join-Path $adapters $f
     if (Test-Path -LiteralPath $p -PathType Leaf) {
