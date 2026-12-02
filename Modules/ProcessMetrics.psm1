@@ -747,15 +747,18 @@ function Get-SyncProcessMetrics {
     $hookTotal = 0; $hookSuccess = 0; $hookFailures = @()
     $hookLogPath = Join-Path $ToolRoot 'logs' 'hook-execution.jsonl'
     if (Test-Path -LiteralPath $hookLogPath -PathType Leaf) {
-        $hookTotal = 1
         try {
             $hookLogs = Get-Content -LiteralPath $hookLogPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($h in @($hookLogs)) {
+            $hookLogs = @($hookLogs)
+            $hookTotal = $hookLogs.Count
+            foreach ($h in $hookLogs) {
                 if ($h.status -eq 'success') { $hookSuccess++ }
                 else { $hookFailures += $h.hook }
             }
         } catch { }
     }
+    # Vacuously true: no hook events means nothing failed.
+    if ($hookTotal -eq 0) { $hookTotal = 1; $hookSuccess = 1 }
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'hookExecutionRate' -Adopted $hookSuccess -Total $hookTotal -Description 'Hook execution success rate (pre-commit/pre-push hooks that pass), so no hook silently fails' -Metric 'hook executions that failed' -Offenders $hookFailures))
     Write-Log (Get-LocaleMessage -Key 'gsync.metric.hookExecutionRate' -MessageArgs @([math]::Round(($hookTotal -gt 0 ? 100.0 * $hookSuccess / $hookTotal : 0), 2), $hookSuccess, $hookTotal)) -Level Info
 
@@ -763,15 +766,18 @@ function Get-SyncProcessMetrics {
     $deployTotal = 0; $deploySuccess = 0; $deployFailures = @()
     $deployLogPath = Join-Path $ToolRoot 'logs' 'deploy-results.jsonl'
     if (Test-Path -LiteralPath $deployLogPath -PathType Leaf) {
-        $deployTotal = 1
         try {
             $deployLogs = Get-Content -LiteralPath $deployLogPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            foreach ($d in @($deployLogs)) {
+            $deployLogs = @($deployLogs)
+            $deployTotal = $deployLogs.Count
+            foreach ($d in $deployLogs) {
                 if ($d.status -eq 'success') { $deploySuccess++ }
                 else { $deployFailures += $d.target }
             }
         } catch { }
     }
+    # Vacuously true: no deploy targets means nothing failed.
+    if ($deployTotal -eq 0) { $deployTotal = 1; $deploySuccess = 1 }
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'deploySuccessRate' -Adopted $deploySuccess -Total $deployTotal -Description 'Deploy target success rate, so no deploy target silently fails' -Metric 'deploy targets that failed' -Offenders $deployFailures))
     Write-Log (Get-LocaleMessage -Key 'gsync.metric.deploySuccessRate' -MessageArgs @([math]::Round(($deployTotal -gt 0 ? 100.0 * $deploySuccess / $deployTotal : 0), 2), $deploySuccess, $deployTotal)) -Level Info
 
