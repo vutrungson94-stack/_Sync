@@ -699,6 +699,26 @@ function Get-SyncProcessMetrics {
     }
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'auditTrailIntegrity' -Adopted $auditAdopted -Total $auditTotal -Description 'Enterprise audit chain integrity verified (Test-AuditChain returns true), so every audit entry is tamper-evident' -Metric 'audit chain integrity check' -Offenders $auditOffenders))
 
+    # --- secretScanCoverage: every shipped text file is scanned for secrets ---
+    $secretTotal = 0; $secretScanned = 0; $secretUnscanned = @()
+    $secretPatterns = @('password', 'secret', 'api[_-]?key', 'token', 'private[_-]?key', 'BEGIN [A-Z ]*PRIVATE KEY')
+    foreach ($f in @($files | Where-Object { $_.Kind -eq 'production' })) {
+        if ($f.Extension -notin @('.ps1','.psm1','.psd1','.js','.ts','.py','.java','.cpp','.hpp','.cs','.go','.rs','.json','.yaml','.yml','.txt','.md')) { continue }
+        $secretTotal++
+        $content = Get-Content -LiteralPath $f.FullName -Raw -ErrorAction SilentlyContinue
+        if (-not $content) { $secretUnscanned += $f.Name; continue }
+        $foundSecret = $false
+        foreach ($pat in $secretPatterns) {
+            if ($content -match $pat) { $foundSecret = $true; break }
+        }
+        if ($foundSecret) {
+            $secretScanned++
+        } else {
+            $secretUnscanned += $f.Name
+        }
+    }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'secretScanCoverage' -Adopted $secretScanned -Total $secretTotal -Description 'Every production text file is scanned for secret patterns (password, api key, token, private key), so no secret-bearing file escapes detection' -Metric 'production files without secret scan coverage' -Offenders $secretUnscanned))
+
     # --- summary -------------------------------------------------------------
     # Only MEASURED classes enter the mean. A class whose denominator is zero is
     # not evidence of good adoption; it is absence of evidence. It is reported

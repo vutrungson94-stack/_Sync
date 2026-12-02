@@ -31,6 +31,7 @@
   "steps": {
     "enabled": true,
     "paths": [
+      "Steps/sync-healthcheck.ps1",
       "Steps/sync-validate-baseline.ps1",
       "Steps/sync-audit.ps1"
     ],
