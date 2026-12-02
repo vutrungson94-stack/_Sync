@@ -37,7 +37,7 @@ organizational, not technical.
    action queue (`Tests/CarGate.Tests.ps1`) each have planted-violation
    fixtures — they demonstrably fail when they should.
 2. **The floors are real and ratcheted.** This tool measures adoption classes
-   at full parity: platformPathLiterals, localeKeyWiring **350/350**,
+   at full parity: platformPathLiterals **119/119**, localeKeyWiring **350/350**,
    i18nProseCoverage **284/284**; all floors are at 1.0. A gate that passes by
    construction is no gate — and on 2026-11-16 these gates caught their own
    engine inflating its denominator (73 reported sites for 45 real ones) and

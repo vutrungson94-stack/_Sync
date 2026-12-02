@@ -623,6 +623,12 @@
             "type": "string"
           }
         },
+        "gateTypes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "maxFileMB": {
           "type": "integer",
           "minimum": 1,
