@@ -60,7 +60,6 @@ $script:GSyncModules = @(
     'ProcessControl.psm1'
     'CrossProject.psm1'
     'EnterpriseBridge.psm1'
-    'Enterprise.psm1'
     'Messages.psm1'
     'Alerting.psm1'
     'PluginRegistry.psm1'
