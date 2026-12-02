@@ -444,5 +444,18 @@
       "bind": "127.0.0.1",
       "port": 8080
     }
+  },
+  "git": {
+    "remoteName": "origin",
+    "minVersion": "2.0",
+    "retryCount": 3,
+    "hooks": {
+      "enabled": true,
+      "types": [
+        "pre-commit",
+        "pre-push",
+        "post-commit"
+      ]
+    }
   }
 }

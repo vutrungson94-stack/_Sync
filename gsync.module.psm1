@@ -493,6 +493,17 @@ function Start-GSync {
         if (Get-Command Set-CurrentLocale -ErrorAction SilentlyContinue) { Set-CurrentLocale -Locale $Locale }
     } catch { }
 
+    # Auto-install git hooks when enabled in config. The launcher+body pair is
+    # written to .git/hooks so every commit/push runs gsync validation.
+    if ($cfg -and $cfg.git -and $cfg.git.hooks -and $cfg.git.hooks.enabled) {
+        try {
+            if (Get-Command Install-GSyncHooks -ErrorAction SilentlyContinue) {
+                Install-GSyncHooks -RepoPath (Get-Location) -HookTypes @($cfg.git.hooks.types)
+                Write-Host (Get-LocaleMessage -Key 'gsync.event.hookInstalled' -MessageArgs @($cfg.git.hooks.types -join ',')) -ForegroundColor Green
+            }
+        } catch { Write-Debug (Get-LocaleMessage -Key 'gsync.event.hookInstallFailed' -MessageArgs @($_)) }
+    }
+
     if ($Yes -and $No) {
         Write-GSyncError (Get-LocaleMessage -Key 'gsync.msg.cli.yesAndNo')
         Stop-GSyncRun -Code 1

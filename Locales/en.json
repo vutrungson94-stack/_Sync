@@ -299,6 +299,8 @@
   "gsync.event.commitFailed": "Commit failed: correlationId={0} exitCode={1}",
   "gsync.event.pushStart": "Push start: correlationId={0} remote={1} branch={2}",
   "gsync.event.pushComplete": "Push complete: correlationId={0} success={1}",
+  "gsync.event.hookInstalled": "Git hook installed: {0}",
+  "gsync.event.hookInstallFailed": "Git hook install failed: {0}",
   "gsync.metric.hookExecutionRate": "Hook execution success rate: {0}% ({1}/{2} hooks passed)",
   "gsync.metric.deploySuccessRate": "Deploy success rate: {0}% ({1}/{2} targets passed)",
   "gsync.step.remoteNotGitRepo": "Not a git repository -- skipping remote check",

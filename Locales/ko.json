@@ -297,6 +297,8 @@
   "gsync.event.commitFailed": "커밋 실패: correlationId={0} exitCode={1}",
   "gsync.event.pushStart": "푸시 시작: correlationId={0} remote={1} branch={2}",
   "gsync.event.pushComplete": "푸시 완료: correlationId={0} success={1}",
+  "gsync.event.hookInstalled": "깃 훅 설치됨: {0}",
+  "gsync.event.hookInstallFailed": "깃 훅 설치 실패: {0}",
   "gsync.metric.hookExecutionRate": "훅 실행 성공률: {0}% ({1}/{2}개 훅 통과)",
   "gsync.metric.deploySuccessRate": "배포 성공률: {0}% ({1}/{2}개 대상 통과)",
   "gsync.step.remoteNotGitRepo": "깃 저장소가 아님 -- 원격 검사 건너뜀",
