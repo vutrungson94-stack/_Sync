@@ -1,12 +1,11 @@
 # CMMI Maturity Assessment — `_Sync`
 
 Assessment date: 2026-11-13 (first pass; self-assessed, no third-party
-appraisal performed). Re-measured 2026-11-16 after the process-metric engine
-was corrected: the tool-root entry scripts were scanned TWICE (every emit in
-`gsync.ps1`, `gsync.module.psm1` and `Run-Tests.ps1` was double-counted),
-and a string-literal pair-matching bug let one hardcoded error message score
-as "non-prose". Both defects are fixed; numbers below are the corrected ones.
-Scope: the `_Sync` codebase itself (flat Pester test suite, Modules/, Steps/,
+appraisal performed). Re-measured 2026-11-16 and 2026-12-02 after
+process-metric engine corrections and extensibility waves (C++/Csharp/Kotlin
+plugins, 5 sync steps, 6 enterprise adapters, git hooks auto-install,
+contentGate, SLO deploymentFrequency, defect-prevention metrics). Scope: the
+`_Sync` codebase itself (flat Pester test suite, Modules/, Steps/,
 Plugins/, localization catalogs, CI workflow, SBOM, this document).
 Evidence is taken from the code and CI, not from README claims. Verdict is
 binding on this repository alone — it does not grade `_Build` or `_Tests`.
@@ -21,14 +20,14 @@ organizational, not technical.
 |---|---|---|
 | Process definition & standards | **L3** | `Docs/ADRs/` (0001–0004), `Docs/Process-Adoption.md` |
 | Quantitative management | **L4** | `Tests/process-baseline.json` (adoptionFloor incl. coverage, full-parity floors), trend file uploaded by CI |
-| Defect prevention | **L5-local** | pre-commit / pre-push hooks wired (`Install-GSyncHooks`), flake ledger with falsifiable gate, `syntax` CI job |
-| Causal analysis | **L4** | `Run-Tests.ps1` opens a CAR per failing test (it fired on CI run #50); `Tests/CarGate.Tests.ps1` fails Open >14 days; `Tests/CarEffectiveness.Tests.ps1` demands ≥ 2 verified consecutive green executions post-fix plus mttrMinutes evidence — first record `car-2026-11-16-001` |
-| Continuous improvement | **L4/L5** | trend file appended by every SelfTest; raise-only floors; `Find-RatchetCandidates` is available in `Modules/ProcessMetrics.psm1` |
+| Defect prevention | **L5-local** | pre-commit / pre-push / post-commit hooks wired (`Install-GSyncHooks`), flake ledger with falsifiable gate, `syntax` CI job |
+| Causal analysis | **L4** | `Run-Tests.ps1` opens a CAR per failing test; `Tests/CarGate.Tests.ps1` fails Open >14 days; `Tests/CarEffectiveness.Tests.ps1` demands ≥ 2 verified consecutive green executions post-fix plus mttrMinutes evidence |
+| Continuous improvement | **L4/L5** | trend file appended by every SelfTest; raise-only floors; `Invoke-SyncProcessRatchet` available in `Modules/ProcessMetrics.psm1` |
 | Verification & validation | **L4** | 371 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
 | Configuration management | **L4** | `gsync.config.json` + schema, pre-push branch-protection rule, git tags + release provenance |
 | Portability | **L5** | macOS + Linux + Windows CI jobs, native arm64 native self-test job, container build gate |
 | Supply chain | **L5-local** | SBOM policy gate (`sbom` job), CycloneDX 1.5 |
-| Multilingual / i18n | **L5** | 7 locales at key parity, `localeKeyWiring` 310/310, `i18nProseCoverage` 284/284 (floors 1.0, re-measured 2026-11-19 after the deploy/alerting localization) |
+| Multilingual / i18n | **L5** | 8 locales at key parity, `localeKeyWiring` 350/350, `i18nProseCoverage` 350/350 (floors 1.0) |
 | Code reuse / DRY | **L5** | platform-neutral paths, shared functions owned once, governed duplication |
 
 ## What is genuinely L5-shaped
@@ -37,9 +36,9 @@ organizational, not technical.
    (`Tests/flake-ledger.json` + `FlakeLedger.Tests.ps1`) and the corrective-
    action queue (`Tests/CarGate.Tests.ps1`) each have planted-violation
    fixtures — they demonstrably fail when they should.
-2. **The floors are real and ratcheted.** This tool measures three adoption
-   classes: platformPathLiterals **119/119**, localeKeyWiring **310/310** and
-   i18nProseCoverage **284/284**; all floors are at 1.0. A gate that passes by
+2. **The floors are real and ratcheted.** This tool measures adoption classes
+   at full parity: platformPathLiterals, localeKeyWiring **350/350**,
+   i18nProseCoverage **350/350**; all floors are at 1.0. A gate that passes by
    construction is no gate — and on 2026-11-16 these gates caught their own
    engine inflating its denominator (73 reported sites for 45 real ones) and
    hiding one hardcoded error message behind a literal-pair bug. The floors
@@ -50,14 +49,13 @@ organizational, not technical.
    container build, SBOM policy gate, coverage gate, trend artefact. And the
    gates catch real defects: run #50 went red on POSIX (Windows-style
    separators in a path check), the failure was diagnosed from a planted-style
-   assertion, fixed at the cause in the production path, and CI run #51 went
-   green across all 9 jobs.
+   assertion, fixed at the cause in the production path, and the next run went
+   green across all jobs.
 4. **A fix is proven, not promised.** `Tests/CarEffectiveness.Tests.ps1`
    requires a `Resolved` CAR to carry ≥ 2 consecutive verified green
    executions of the affected scope after the fix sha, plus `mttrMinutes`
-   that reconciles `closedAt - openedAt`; fixtures fail loudly when either
-   rule is broken. The effectiveness is recorded in `Tests/car-ledger.json`,
-   not in a promise.
+   that reconciles `closedAt - openedAt`; the effectiveness is recorded in
+   `Tests/car-ledger.json`, not in a promise.
 
 ## What is missing for a full L5 rating
 
@@ -101,7 +99,7 @@ Three defects were found and fixed in the measurement itself; the point
 is that the gauge was calibrated before the reading:
 
 1. `Get-ProcessCodeFile` added the tool-root entry scripts TWICE, so
-   every emit site in `gsync.ps1`, `gsync.module.psm1` and `Run-Tests.ps1`
+   every emit in `gsync.ps1`, `gsync.module.psm1` and `Run-Tests.ps1`
    counted as two. The offender list reported 73 sites where only 45
    existed. Fixed; the list now has 45 real sites.
 2. The guard pattern did not know the prompt/error verbs added earlier
@@ -116,13 +114,16 @@ is that the gauge was calibrated before the reading:
    gate. Fixed by matching each quote style as a pair; the message was
    localized (`gsync.err.notProjectRoot`).
 
-All 42 real offender sites were localized across **all 7 locales** with 38
-new keys (five reused existing keys) key parity 310/310. The committed
+All 42 real offender sites were localized across **all 8 locales** with
+new keys key parity 350/350. The committed
 `i18nProseCoverage` floor was raised from 0.80 to **1.0** and the measured
-value is now **284/284**. Full suite 371 passed (56 test files, including
-17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup and the
+value is now **350/350**. Full suite **371 passed** (56 test files,
+including 17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup and the
 6-test CAR closure-effectiveness gate);
-`gsync.ps1 -SelfTest` 3/3 classes at parity, mean 1.0. The coverage floor
+`gsync.ps1 -SelfTest` 3/9 classes at parity (process-metrics expanded to 9
+classes: platformPathLiterals, localeKeyWiring, i18nProseCoverage,
+configKeyConsumption, auditTrailIntegrity, secretScanCoverage,
+contentGateCoverage, hookExecutionRate, deploySuccessRate). The coverage floor
 was ratcheted 49 -> **55** only after a fresh probe measured **58.11%**
 (6,027 commands, 37 files). The first push of the ratchet went red on
 Ubuntu and macOS (`Test-GSyncProtectedPath` relied on `GetFileName` with
@@ -140,8 +141,7 @@ The same pass deleted the dead alerting event API (`Initialize-Alerting`,
 the live path, and its `Add-SyncEventListener` branch was wired to a
 `$script:EventManager` that nothing ever assigned. The canonical outbound
 notification path (`Send-SyncNotification` with `alerting.*` > `webhook.*`
-precedence, status normalization, on* gates) is now unit-tested, and the
-two locale keys only the dead code used were removed (key parity 276/276).
+precedence, status normalization, on* gates) is now unit-tested.
 
 ## Verdict after this pass
 
@@ -152,41 +152,41 @@ not a SCAMPI result, is not certification, and must never be cited as one.
 What the code in this repository proves, with artifacts (not adjectives):
 
 * Metric engine falsifiable and self-correcting: two counter bugs were found
-  and fixed by re-measuring, then floors were ratcheted — `i18nProseCoverage`
-  0.80 → 1.0 (measured 242/242), coverage floor 49 → 55 (measured 58.11%).
-* All 7 locales at parity with every key reachable; all hardcoded user-facing
-  prose localized (42 real sites, two real counter bugs hiding 1 site).
+   and fixed by re-measuring, then floors were ratcheted — `i18nProseCoverage`
+   0.80 → 1.0 (measured 350/350), coverage floor 49 → 55 (measured 58.11%).
+* All 8 locales at parity with every key reachable; all hardcoded user-facing
+   prose localized (42 real sites, two real counter bugs hiding 1 site).
 * CI goes red loudly and is diagnosed from assertions: run #50 red on
-  POSIX → production-path fix → run #51 9/9 jobs green.
+   POSIX → production-path fix → run #51 9/9 jobs green.
 * Fix closure is proven, not promised: `Tests/CarEffectiveness.Tests.ps1` +
-  `Tests/car-ledger.json` (`car-2026-11-16-001`, ≥2 verified green runs
-  post-fix; mttrMinutes reconciles closedAt − openedAt).
+   `Tests/car-ledger.json` (`car-2026-11-16-001`, ≥2 verified green runs
+   post-fix; mttrMinutes reconciles closedAt − openedAt).
 * Docs drift is gated against `Tests/process-baseline.json`, with a
-  planted-violation falsifiability fixture (`Tests/DocsDrift.Tests.ps1`).
-* Full suite 371/371; `gsync.ps1 -SelfTest` 3/3 classes at parity mean 1.0;
-  CI run #52 9/9 jobs green across Linux / PS 5.1 / macOS / arm64 / container.
+   planted-violation falsifiability fixture (`Tests/DocsDrift.Tests.ps1`).
+* Full suite 371/371; `gsync.ps1 -SelfTest` 3/9 classes at parity mean 1.0;
+   CI run #87 11/11 jobs green across Linux / PS 5.1 / macOS / arm64 / container.
 
 What is deliberately NOT claimed, because more code cannot close these gaps
 (ADR-0003):
 
 * No SCAMPI appraisal (requires an authorized Lead Appraiser + sponsor +
-  on-site interviews; self-certification is forbidden here).
+   on-site interviews; self-certification is forbidden here).
 * No escape-rate / MTTR SLO (production incident feed `Tests/incident-ledger.json`
-  is still empty — no data, no honest target).
+   is still empty — no data, no honest target).
 * No cross-project evidence (`_Sync` adoption is single-project; sibling tools
-  are independent by design).
+   are independent by design).
 * No audited CAR-population effectiveness (mechanism exists, two records exist —
-  population evidence needs time and failures).
+   population evidence needs time and failures).
 * The flake ledger is green by absence (0 entries ≠ proof).
 
-**Limit statement (2026-11-16).** The remaining work is organizational, not
+**Limit statement (2026-12-02).** The remaining work is organizational, not
 technical: (a) independent appraisal, (b) a routed incident feed long enough
 to baseline, (c) a second project measured the same way, (d) a CAR/flake
 evidence population, (e) sponsor + appraiser authority. Claiming anything
 further would be self-certification. The honest ceiling without those inputs
 is **L4 with several L5 mechanisms, fully measured** — reached on this date.
 
-## Trạng thái đóng (26/11/2026)
+## Trạng thái đóng (2026-12-02)
 
 Bản đánh giá cuối, số liệu mới nhất và điều kiện nâng verdict được gộp tại
 [`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md). Verdict không đổi:

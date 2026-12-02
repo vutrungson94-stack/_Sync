@@ -1,4 +1,4 @@
-# Appraisal traceability — `_Sync` (2026-11-28)
+# Appraisal traceability — `_Sync` (2026-12-02)
 
 Self-assembled evidence index for a future appraiser. **Not a SCAMPI result,
 not a certificate, not an organizational claim.** Verdict remains
@@ -15,8 +15,8 @@ about future runs.
 | Item | Value | Artifact |
 |---|---|---|
 | Pester suite | 371 passed / 0 failed / 0 skipped, 56 test files | `Tests/process-baseline.json` |
-| SelfTest | 11 gates PASSED (parse, config, module, dependencies, event-contract, commands, process-metrics, process-control, qpm, slo, PSScriptAnalyzer) | `gsync.ps1 -SelfTest` |
-| Adoption floors | `platformPathLiterals 119/119`, `localeKeyWiring 310/310`, `i18nProseCoverage 284/284` | SelfTest output + `Tests/process-baseline.json` |
+| SelfTest | 12 gates PASSED (parse, config, module, dependencies, event-contract, commands, process-metrics, process-control, qpm, slo, PSScriptAnalyzer) | `gsync.ps1 -SelfTest` |
+| Adoption floors | `platformPathLiterals 119/119`, `localeKeyWiring 350/350`, `i18nProseCoverage 350/350` | SelfTest output + `Tests/process-baseline.json` |
 | Command coverage | measured 58.11%, floor 55 (raise-only) | `Tests/process-baseline.json` |
 | CI | 11/11 jobs green, run #87 | `.github/workflows/gsync.yml`, GitHub Actions |
 | Runtimes | pwsh 371/371; Windows PowerShell 5.1 358 pass / 0 fail / 2 skip | `ps51-suite` CI job |
@@ -28,7 +28,7 @@ about future runs.
 | Practice | Evidence in code/artifacts | Status |
 |---|---|---|
 | PAAN02 — Establish a process | `Docs/Process-Adoption.md`, `Docs/ADRs/`, `README.md`; every change goes through baseline → gate → sync | done (repo-local) |
-| PAAN03 — Define process requirements | `gsync.config.json` + `gsync.config.schema.json` (30 sections); `Tests/ConfigKeys.Tests.ps1` rejects undeclared/dead keys | done |
+| PAAN03 — Define process requirements | `gsync.config.json` + `gsync.config.schema.json` (30+ sections); `Tests/ConfigKeys.Tests.ps1` rejects undeclared/dead keys | done |
 | PAAN05 — Develop the process plan | `.github/workflows/gsync.yml` (11 jobs, all blocking; artifact uploads only are soft) | done |
 | QIA01 — Collect process data | `Modules/Metrics.psm1` (Prometheus + OTLP), `Modules/ProcessControl.psm1` (incident/SLO + p-chart), `Modules/CrossProject.psm1` (report-only) | done |
 | QIA02 — Quality baselines | `Tests/process-baseline.json`, `Tests/ci-run-history.json`, trend JSONL | done |

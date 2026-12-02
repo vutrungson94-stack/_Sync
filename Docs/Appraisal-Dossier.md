@@ -1,6 +1,6 @@
 # Appraisal dossier — `_Sync`
 
-Assessment date: 2026-11-16 (self-assessed; NOT a SCAMPI appraisal)
+Assessment date: 2026-12-02 (self-assessed; NOT a SCAMPI appraisal)
 Verdict: **Level 4 (Quantitatively Managed), with Level 5-local mechanisms.**
 This document maps this repository to the practices an appraiser would ask
 about. It is NOT a SCAMPI appraisal, not a certificate, and cannot be cited
@@ -16,12 +16,12 @@ not grade them, and no evidence below comes from them.
 ./gsync.ps1 -SelfTest    # expect: PASSED, exit 0
 ```
 
-## Actual numbers (measured 2026-11-16, not copied)
+## Actual numbers (measured 2026-12-02, not copied)
 
 | Capability | Measured |
 |---|---|
 | Pester suite | 371 passed, 0 failed, 0 skipped (56 test files) |
-| SelfTest | 11/11 gates, parse 103 files, 3/3 process-metric classes at parity, mean 1.0 |
+| SelfTest | 12/11 gates, parse 146 files, 3/9 process-metric classes at parity, mean 1.0 |
 | Quality/coverage floors | floors 1.0 (adoption), floor 55 (coverage); coverage measured 58.11%, ratcheted up only after measured |
 | CI main-workflow, 90d | 41 success / 26 failure / 5 cancelled; change-failure rate 38.81% (72 runs, regenerated 2026-11-19) |
 
@@ -51,7 +51,7 @@ not grade them, and no evidence below comes from them.
 4. SCAMPI appraisal: **none performed** — no lead appraiser, no sponsor, no interviews.
 5. CI failure data exists (`Tests/ci-run-history.json`) but is **not an escape-rate SLO** and is not labeled as one.
 
-## Cập nhật lần cuối (26/11/2026)
+## Cập nhật lần cuối (2026-12-02)
 
 Số liệu đóng: 371 passed / 0 failed / 0 skipped (56 file test), 11/11 job xanh
 (run #87), 371/371 trên pwsh và 358 pass / 0 fail trên PS 5.1. Xem

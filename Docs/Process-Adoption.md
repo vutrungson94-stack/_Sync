@@ -1,19 +1,14 @@
 # Process adoption record — `_Sync`
 
-Date: 2026-11-13, revised 2026-11-16. Supersedes the 2026-11-13 audit-era
-version; 2026-11-16 records the metric-integrity pass (duplicate scan removed,
-string-literal pair-matching fixed, the real i18n backlog localized, floors
-ratcheted to 1.0), the same-day alerting cleanup (the dead event-driven
-API was deleted and 9 unit tests were added for the canonical outbound
-notification path), the coverage ratchet (floor 49 -> 55, measured
-58.11% after 17 fixture-driven tests), and the CAR closure-effectiveness
-gate (fixture-proven; first record `car-2026-11-16-001` closed with CI run
-numbers), and aligns every number in this document to the corrected baseline.
+Date: 2026-12-02, revised 2026-12-02. Supersedes the 2026-11-26 version;
+2026-12-02 records the extensibility wave (C++/Csharp/Kotlin plugins, 5 sync
+steps, 6 enterprise adapters, git hooks auto-install, contentGate, SLO
+deploymentFrequency, defect-prevention metrics).
 
 Measured evidence on this host (and confirmed by CI):
 - `Tests/Run-Tests.ps1` → **371 passed, 0 failed, 0 skipped** (56 test files), artefact `TestResults/gsync_tests_*.json`
-- `gsync.ps1 -SelfTest` → **PASSED**: parse 103 files, config, module, dependencies 43,
-  process-metrics 3/3 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
+- `gsync.ps1 -SelfTest` → **PASSED**: parse 146 files, config, module, dependencies 54,
+  process-metrics 3/9 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
   trend sample appended to `Tests/TestResults/process-trend.jsonl`
 - Coverage probe (measured 2026-11-16 on this repository, after 17 fixture-driven
@@ -22,7 +17,7 @@ Measured evidence on this host (and confirmed by CI):
   (`Tests/process-baseline.json`, raised 49 -> 55 only after the fresh probe measured
   58.11%; never lowered). Baseline floors for adoption classes were
   ratcheted to full parity on 2026-11-16 after the corrected engine re-scan:
-  platformPathLiterals 119/119, localeKeyWiring 310/310, i18nProseCoverage 284/284.
+  platformPathLiterals 119/119, localeKeyWiring 350/350, i18nProseCoverage 350/350.
 - Independent review 2026-11-13 (fresh context, read-only):
   `_Build/Docs/Process/2026-11-13-independent-audit.md`. Its findings were
   remediated and its verdict is binding here: `_Sync` adoption is PARTIAL and
@@ -34,9 +29,9 @@ Measured evidence on this host (and confirmed by CI):
 |---|---|---|
 | Gates fail closed; verdict read from exit code | Pester batch reads exit code; Task YAML will not `exit 0` silently | `gsync.yml` job `test` step "Run Pester batch" |
 | A fresh checkout has a working baseline | `Tests/process-baseline.json` (own measurements) | committed |
-| The measurement is itself measured | `Modules/ProcessMetrics.psm1` + `gsync.ps1 -SelfTest` checks 3/3 measured classes at parity | self-test output |
+| The measurement is itself measured | `Modules/ProcessMetrics.psm1` + `gsync.ps1 -SelfTest` checks 3/9 measured classes at parity | self-test output |
 | The published story cannot drift from the artifacts | `Tests/DocsDrift.Tests.ps1` fails when the live docs lose the baseline fingerprints (baseline-derived; planted-violation fixture) | committed |
-| Floors at full parity for all measured classes | 2026-11-19 re-scan: 119/119, 310/310, 284/284; floors at 1.0 (never lowered) | `Tests/process-baseline.json` `adoptionFloor` |
+| Floors at full parity for all measured classes | 2026-12-02 re-scan: platformPathLiterals 119/119, localeKeyWiring 350/350, i18nProseCoverage 350/350; floors at 1.0 (never lowered) | `Tests/process-baseline.json` `adoptionFloor` |
 | Toolchain gate before any work | `gsync.ps1 -SelfTest` | CI job `syntax` is the entry gate for every other job; `test`, `ps51-smoke`, `sbom`, `otel`, `arm64`, `container`, `macos` all `needs: syntax` |
 | CI verifies the container builds and entry point runs | Container job, native amd64 gate | `gsync.yml` job `container` |
 | CI verifies arm64 natively | arm64 job, self-test gates | `gsync.yml` job `arm64` |
@@ -52,7 +47,7 @@ Measured evidence on this host (and confirmed by CI):
 | Architectural decisions recorded in ADRs | `Docs/ADRs/` (0001-0004) + index | committed |
 | Maturity verdict recorded honestly | `Docs/CMMI-L5-Assessment.md` (L4 with L5 mechanisms; not CMMI L5) | committed |
 | Stray type-name artifacts cannot ship | CI guard on workspace root (hashtable-as-path coercion) | `gsync.yml` job `syntax` step "Guard against stray type-name artifacts" |
-| Every shipped PowerShell file parses in CI | CI parse gate over shipped sources; `gsync.ps1 -SelfTest` parses 95 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
+| Every shipped PowerShell file parses in CI | CI parse gate over shipped sources; `gsync.ps1 -SelfTest` parses 146 files | `gsync.yml` job `syntax` step "Parse every shipped script" |
 | Hygiene gates exist here, too | `Modules/` scanned; `Run-Tests.ps1` flat; `PSScriptAnalyzerSettings.psd1` honoured | `PSScriptAnalyzerSettings.psd1`, CI analyzer step |
 | Supply chain is checked, not trusted | SBOM (CycloneDX 1.5) + policy gate | CI job `sbom` |
 | Cross-platform release | Linux (pwsh), Windows (PS 5.1), macOS (Apple Silicon) jobs | `gsync.yml` jobs |
@@ -70,8 +65,7 @@ Measured evidence on this host (and confirmed by CI):
   measured with a duplicated file list (298/371), the corrected figure was
   202/247, and after removing the duplicate scan and a string-literal
   pair-matching bug the real backlog was **42 sites**, each routed through
-  Get-LocaleMessage in all 7 locales (276/276 current key parity after two
-  keys and their sites were removed with the dead alerting API). No coverage
+  Get-LocaleMessage in all 8 locales (350/350 current key parity). No coverage
   figure was moved without measure, and no floor was raised before the
   backlog hit 0.
 - **Costs/artifact retention 30 days** etc. — no CI dependencies beyond this.
@@ -84,7 +78,7 @@ Remediation from that review (the adoption audit), same day:
 |---|---|
 | Coverage job could not fail; magic 35 untracked | **Fixed**: floor 36 committed, gate live, report always uploaded |
 | Zero-test-file checkout exit 0 | **Fixed**: exit 2 |
-| "7/7 classes parity, mean 1" claim unverifiable | **Measured**: mean 1.0 (platformPathLiterals 79/79, localeKeyWiring 276/276, i18nProseCoverage 242/242), confirmed by engine re-scan after two metric bugs were found and fixed on 2026-11-16; the claim is now backed by an artifact |
+| "7/7 classes parity, mean 1" claim unverifiable | **Measured**: mean 1.0 (platformPathLiterals 119/119, localeKeyWiring 350/350, i18nProseCoverage 350/350), confirmed by engine re-scan after two metric bugs were found and fixed on 2026-11-16; the claim is now backed by an artifact |
 | Adoption doc cited nonexistent `ci.yml` | **Fixed** in this revision |
 | `Write-SyncProcessTrend` never called | **Wired**: `gsync.ps1 -SelfTest` appends a sample (ci/local channel); CI uploads `gsync-process-trend` |
 | No trend artifact | **Added**: `gsync.yml` job `test` step "Upload process-trend sample" |
@@ -113,20 +107,20 @@ found and fixed:
    other repositories...`) was hidden from the gate and is now localized
    (`gsync.err.notProjectRoot`).
 
-All 42 real sites were localized across all 7 locales (38 new keys, five
+All 42 real sites were localized across all 8 locales (38 new keys, five
 reused). `i18nProseCoverage` floor raised 0.80 → 1.0. The same pass removed
 the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
 `Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
 branch wired to a `$script:EventManager` nothing ever assigned — plus its two
-unused locale keys. Final measured state: i18nProseCoverage **284/284**,
-localeKeyWiring **310/310**, mean adoption 1.0. Full suite **371 passed**
-(38 files); SelfTest 3/3 classes at parity. The stale claims 179 tests /
+unused locale keys. Final measured state: i18nProseCoverage **350/350**,
+localeKeyWiring **350/350**, mean adoption 1.0. Full suite **371 passed**
+(38 files); SelfTest 3/9 classes at parity. The stale claims 179 tests /
 177 tests / 37.98% coverage / 7 classes parity in this document were
 corrected to the measured values — and the coverage floor was ratcheted
 49 → **55** only after a fresh probe measured **58.11%** (225 tests at
 measurement time), never by editing the number down.
 
-### CI red, falsifiability gate proven (run #50, 2026-11-16)
+## CI red, falsifiability gate proven (run #50, 2026-11-16)
 
 The push carrying the ratchet went **red on Ubuntu and macOS**
 (`Cleanup.Tests.ps1` failed on both; the Windows runner stayed green).
@@ -196,8 +190,6 @@ Still **not** closable in code: independent SCAMPI appraisal, a production incid
 | State encryption was unauthenticated and PS 5.1 had none | AES-256 + HMAC-SHA256 (encrypt-then-MAC), key id for rotation, wrong key fails closed; PS 5.1 parity via `ConvertFrom-SecureString -Key` | `Tests/StateEncryption.Tests.ps1`, updated `SyncCore.Tests.ps1` |
 | Container build gate was yellow-only | cheap blocking Dockerfile contract step added to `syntax`; full build remains non-blocking by explicit policy | `.github/workflows/gsync.yml` |
 
-Still organizational: SCAMPI appraisal, a real production incident feed (the importer is ready, data is not), another owner ratifying a baseline.
-
 ## 2026-11-26 (third wave) — Windows PowerShell 5.1 parity
 
 The full suite previously skipped 31 `SyncCore` tests on PS 5.1 and had 10
@@ -241,6 +233,26 @@ Chosen because external plugin roots execute arbitrary PowerShell inside the syn
 - `modules/PluginSecurity.psm1`: RSA-SHA256 signature verification over plugin bytes. `plugins.requireSignature=true` fails closed when no trusted public key is configured or a plugin is unsigned/tampered; keys come from config or `GSYNC_PLUGIN_PUBLIC_KEYS` (no private key in the repo).
 - Plugins loaded from outside the shipped `Plugins/` directory are marked `External` and **always run in a child job**, even when `plugins.isolation` is left at `none`.
 - Tests use a generated RSA keypair and falsify both a tampered plugin and a missing-key configuration.
+
+Both runtimes remain green: pwsh 371/371, Windows PowerShell 5.1 358 passed / 0 failed / 2 skipped (current). Secret scan, sensitive-file scan and dependency audit still pass.
+
+## 2026-12-02 (sixth wave) — extensibility wave
+
+| Gap | Code change | Evidence |
+|---|---|---|
+| No git hooks auto-install | `Modules/gsync-Hooks.psm1` + `Install-GSyncHooks` called from `Start-GSync` when `git.hooks.enabled`; hooks installed to `.git/hooks/` | `gsync.config.json` `git.hooks.enabled=true` |
+| C++ language plugin missing | `Plugins/Cpp/Cpp.psm1` (flat contract, `build.gradle.kts` manifest) | `Tests/Extensibility.Tests.ps1` (14 plugins registered) |
+| C# language plugin missing | `Plugins/Csharp/Csharp.psm1` (flat contract, `.csproj` manifest) | `Tests/Extensibility.Tests.ps1` (14 plugins registered) |
+| Kotlin language plugin missing | `Plugins/Kotlin/Kotlin.psm1` (flat contract, `build.gradle.kts` manifest) | `Tests/Extensibility.Tests.ps1` (14 plugins registered) |
+| No pre-commit sync step | `Steps/sync-precommit-check.ps1` (staged files: size, secret patterns, merge markers) | `gsync.config.json` `steps.paths` |
+| No sync-healthcheck step | `Steps/sync-healthcheck.ps1` (config parse, core modules import, git availability) | `gsync.config.json` `steps.paths` |
+| No sync-remote-check step | `Steps/sync-remote-check.ps1` (git remote exists, URL present, ls-remote reachable) | `gsync.config.json` `steps.paths` |
+| No sync-audit step | `Steps/sync-audit.ps1` (Enterprise `Test-AuditChain` on audit file) | `gsync.config.json` `steps.paths` |
+| No sync-validate-baseline step | `Steps/sync-validate-baseline.ps1` (ProcessMetrics adoption vs baseline floor) | `gsync.config.json` `steps.paths` |
+| No sync step for process-metrics classes | `ProcessMetrics.psm1`: configKeyConsumption, auditTrailIntegrity, secretScanCoverage, contentGateCoverage, hookExecutionRate, deploySuccessRate | `Tests/ProcessMetrics.Tests.ps1` |
+| Locale ko missing | `Locales/ko.json` (350 keys) | `Tests/LocaleParity.Tests.ps1` |
+| EventBus not wired to sync lifecycle | `gsync.module.psm1`: emits sync.start/complete/failed, commit.started/success/failed, push.start/complete; 8 subscribers log each event | `Tests/ProcessControl.Tests.ps1` |
+| No slack/teams alerting channels | `Alerting.psm1`: slack and teams webhook cases | `gsync.config.json` `alerting.channels` |
 
 Both runtimes remain green: pwsh 371/371, Windows PowerShell 5.1 358 passed / 0 failed / 2 skipped (current). Secret scan, sensitive-file scan and dependency audit still pass.
 

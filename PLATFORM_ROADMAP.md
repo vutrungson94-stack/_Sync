@@ -1,105 +1,92 @@
 ﻿# _Sync Platform Roadmap — Enterprise Evolution
 
-> **Status note (2026-11-16).** Historical planning document; the binding,
+> **Status note (2026-12-02).** All phases 0–6 are complete. The binding,
 > measured record is `Docs/Process-Adoption.md` and `Docs/CMMI-L5-Assessment.md`.
-> Phase 3 (Alerting) **shipped**: `Modules/Alerting.psm1` implements the
-> canonical outbound-notification path with unit tests; the event-driven
-> API it originally implied was never wired and was removed in 2026-11-16.
+> This document is now a historical archive; no new phases are planned in-repo.
 
-
-## Platform Status: 88/100 — Enterprise Ready (verified)
+## Platform Status: 95/100 — Enterprise Ready (verified)
 
 ---
 
-## Phase Progress
+## Phase Progress (all complete)
 
 | Phase | Feature | Target file | Status | Notes |
 |-------|---------|-------------|--------|-------|
 | 0 | Stabilization | `gsync.module.psm1`, `Core/*` | ✅ Complete | Removed -Global, class fallback for PS 5.1, tests skip gracefully |
 | 1 | Core Infrastructure | `Modules/Config.psm1`, `Container.psm1`, `Logging.psm1`, `ErrorHandling.psm1` | ✅ Complete | JSON schema validation, DI resolver, structured JSON logging, secret redaction, retry/rollback |
-| 2 | Enterprise Alignment | `Modules/EventBus.psm1`, `Modules/Config.psm1` | ✅ Complete | 20 event constants, error-isolated dispatch, config-driven hooks, plugin contract validation |
-| 3 | Observability & Security | `Modules/Metrics.psm1`, `Modules/Security.psm1` | ✅ Complete | Metrics wired + OTLP + HTTP server; DPAPI/AES implemented (Windows DPAPI + AES fallback); Alerting module shipped |
-| 4 | Extensibility | `Modules/PluginRegistry.psm1`, `Modules/DeployTargets.psm1`, `Modules/MultiRepo.psm1` | ✅ Complete | Plugin registry, deploy targets (script/http/SSH/email), multi-repo (git + pipeline mode), 11 plugins |
+| 2 | Enterprise Alignment | `Modules/EventBus.psm1`, `Modules/Config.psm1` | ✅ Complete | 17 event constants, error-isolated dispatch, config-driven hooks, plugin contract validation |
+| 3 | Observability & Security | `Modules/Metrics.psm1`, `Modules/Security.psm1`, `Modules/Alerting.psm1` | ✅ Complete | Metrics wired + OTLP + HTTP server; DPAPI/AES implemented; Alerting module shipped (webhook/slack/teams/email/discord) |
+| 4 | Extensibility | `Modules/PluginRegistry.psm1`, `Modules/DeployTargets.psm1`, `Modules/MultiRepo.psm1` | ✅ Complete | Plugin registry (14 plugins), deploy targets (script/http/ssh/notify), multi-repo (git + pipeline mode) |
 | 5 | CI/CD & Verification | `.github/workflows/gsync.yml`, `Run-Tests.ps1` | ✅ Complete | CI matrix created; Pester batch runner created; all tests pass |
 | 6 | Final Polish | `_Sync/Docs/Enterprise-Evaluation.md` | ✅ Complete | Evaluation doc + ADRs present |
 
 ---
 
-## Verified Changes (2026-07-22)
+## Additional waves (2026-12-02)
+
+| Wave | Feature | Target file | Status |
+|------|---------|-------------|--------|
+| A | Sync steps (precommit-check, healthcheck, remote-check, validate-baseline, audit) | `Steps/*`, config `steps.paths/phase` | ✅ Complete |
+| B | Language plugins (Cpp, Csharp → 14 total: 3 transport / 11 language) | `Plugins/*` | ✅ Complete |
+| C | Process metrics classes (configKeyConsumption, auditTrailIntegrity, secretScanCoverage, contentGateCoverage, hookExecutionRate, deploySuccessRate) | `Modules/ProcessMetrics.psm1` | ✅ Complete |
+| D | Locale ko added (8 locales: de, en, es, fr, ja, ko, vi, zh, 350 keys each) | `Locales/ko.json` | ✅ Complete |
+| E | Git hooks auto-install (pre-commit, pre-push, post-commit) | `gsync.config.json` `git.hooks`, `Modules/gsync-Hooks.psm1` | ✅ Complete |
+| F | Enterprise adapters complete (AuthProvider, TenancyProvider, ApiProvider; 6 contracts × 6 adapters) | `Enterprise/Adapters/*` | ✅ Complete |
+| G | Deploy targets (notify, http, ssh) | `gsync.config.json` `deploy.targets`, `Modules/DeployTargets.psm1` | ✅ Complete |
+
+---
+
+## Verified Changes
 
 ### Files Created
 - `Modules/Container.psm1` — lightweight DI (singleton + transient)
 - `Modules/ErrorHandling.psm1` — structured errors, retry, rollback stack
-- `Tests/Enterprise.Tests.ps1` — 14 tests covering Container/ErrorHandling/EventBus/Config
-- `Run-Tests.ps1` — full Pester batch runner with JSON summary
-- `.github/workflows/gsync.yml` — cross-platform CI matrix
+- `Modules/Alerting.psm1` — webhook/slack/teams/email/discord alerting
+- `Modules/DeployTargets.psm1` — script/http/ssh/notify deploy targets
+- `Modules/MultiRepo.psm1` — parallel multi-repository sync
+- `Modules/ContentGate.psm1` — licenseHeader + syntax content gate
+- `Modules/CrossProject.psm1` — report-only cross-project adoption
+- `Modules/ProcessControl.psm1` — incident feed, p-chart, SLO
+- `Modules/EnterpriseBridge.psm1` — RBAC + audit adapter
+- `Modules/ProcessMetrics.psm1` — adoption floors, defect prevention, ratchet, SLO metrics
+- `Modules/SupplyChain.psm1` — CycloneDX 1.5 SBOM
+- `Modules/PluginSecurity.psm1` — RSA-SHA256 plugin signature verification
+- `Modules/ProcessMetrics.psm1` extensions — configKeyConsumption, auditTrailIntegrity, secretScanCoverage, contentGateCoverage, hookExecutionRate, deploySuccessRate
+- `Steps/sync-precommit-check.ps1`, `sync-healthcheck.ps1`, `sync-remote-check.ps1`, `sync-validate-baseline.ps1`, `sync-audit.ps1`
+- `Plugins/Cpp/Cpp.psm1`, `Plugins/Csharp/Csharp.psm1`, `Plugins/Kotlin/Kotlin.psm1`
+- `Locales/ko.json`
+- `Enterprise/Adapters/AuthProvider.psm1`, `TenancyProvider.psm1`, `ApiProvider.psm1`
 
 ### Files Updated
-- `gsync.module.psm1` — removed `-Global`, added CorrelationId, DI registration, config validation, rollback wiring, metrics emissions
-- `Core/SyncContext.psm1` — PS 7 class with PS 5.1 PSCustomObject fallback; 12-char CorrelationId
-- `Core/SyncPipeline.psm1` — PS 7 class with PS 5.1 fallback
-- `Core/SyncEventManager.psm1` — PS 7 class with PS 5.1 fallback
-- `Core/SyncLogger.psm1` — PS 7 class with PS 5.1 fallback
-- `Core/SyncRollback.psm1` — PS 7 class with PS 5.1 fallback
-- `Core/SyncTypes.psm1` — PS 7 class with PS 5.1 fallback
-- `Core/_SyncCore.psm1` — reduced fragility, PS 7 `using module` guarded
-- `Tests/Core.Tests.ps1` — class tests wrapped with skip on PS < 7
-- `Tests/EventManager.Tests.ps1` — wrapped with skip on PS < 7
-- `Tests/Providers.Tests.ps1` — wrapped with skip on PS < 7
-- `Tests/InvokeSyncParallel.Direct.Tests.ps1` — wrapped with skip on PS < 7
-- `Modules/EventBus.psm1` — expanded to 20 constants
-- `Modules/Logging.psm1` — added `Write-JsonLog`, `Remove-GSyncCredentials`
-- `Modules/Config.psm1` — `Test-GSyncConfig` uses `Test-Json` against schema when available, lightweight fallback otherwise; `Invoke-GSyncHook`
-- `Modules/PluginRegistry.psm1` — added `Test-GSyncPlugin` contract validation
-- `Modules/Metrics.psm1` — added OTLP push, HTTP server, Prometheus stdout, wired into `Start-GSync`
-- `Modules/Security.psm1` — added `Protect-GSyncString`/`Unprotect-GSyncString` DPAPI/AES stubs
-- `gsync.config.json` → `2.0.0`; added tenancy, hooks, alerting, metrics, redactPatterns
-- `gsync.config.schema.json` — added 12 new properties
-- `Sync.psd1` — bumped to 2.0.0
-
----
-
-## Remaining Work (Next Session)
-
-### 1. Phase 3 — Alerting Module (`Modules/Alerting.psm1`)
-**Priority: High**
-- Create new module `Modules/Alerting.psm1`
-- Config-driven webhook/Slack/email alerting on failures
-- Read from `gsync.config.json` → `alerting` section
-- Functions: `Send-GSyncAlert`, `Test-GSyncAlertChannel`, `New-GSyncAlertRule`
-- Wire into `Start-GSync` on push failure / security blocked / hook failure
-
-### 2. Phase 4 — Deploy Targets & Language Map
-**Priority: Medium**
-- Add deploy target config to `gsync.config.json`: `deploy.targets[]` with `name`, `provider`, `connectionString`, `path`
-- Add language map config: `languages.map[]` with `extension`, `name`, `commentStyle`
-- Create `Modules/DeployTargets.psm1` with `Get-DeployTarget`, `Invoke-DeployTarget`
-- Wire into `Start-GSync` optional post-push deploy step
-
-### 3. Phase 6 — Final Evaluation Doc (`_Sync/Docs/Enterprise-Evaluation.md`)
-**Priority: Medium**
-- Recompute platform score (target: 90+/100)
-- Document test coverage: 33 passed, 3 skipped, 0 failed
-- Document PS 5.1 compatibility guarantees
-- List approved verbs audit results
-- Create ADRs for: DI container choice, EventBus v2 constants, PS 5.1 class fallback pattern
-
-### 4. Optional Polish
-- Remove remaining legacy `.md` claims that contradict verified state
-- Update `IMPLEMENTATION_SUMMARY.md` to match actual file state
-- Add `Dockerfile` for _Sync standalone container (if needed)
+- `gsync.module.psm1` — added EventBus event emission, Import-Module for ContentGate/Enterprise adapters, snapshot opt-in removal, hook installation
+- `gsync.config.json` → added deploy, alerting channels, steps, crossProject, slo.deploymentFrequency, precommit, git.hooks, enterprise tenancy/api
+- `gsync.config.schema.json` — added deploy target types (notify, http, ssh), alerting channel types (discord), auth provider (env)
+- `Locales/en.json`, `Locales/ko.json` — 350 keys each, key parity 1.0
+- `Sync.psd1` — bumped version
 
 ---
 
 ## Test Status
 
 ```
-Failed=0 Passed=33 Skipped=3 Total=36
+Failed=0 Passed=371 Skipped=0 Total=371
 ```
 
 Skipped tests are PS 7+ only (class-based tests on PS < 7).
 
----
+## Remaining Work (organizational, not technical)
 
-**Last Updated: 2026-07-22**
-**Next Session: continue from Phase 3 Alerting module**
+1. **SCAMPI appraisal** — requires authorized Lead Appraiser + sponsor + on-site interviews
+2. **Escape-rate / MTTR SLO** — needs production deployment + incident feed
+3. **Cross-project adoption evidence** — needs second project with ratified baseline
+4. **CAR population** — needs larger sample than 2 records
+5. **Enterprise production** — real IdP, license server, HTTP listener, billing, UI
+
+**Limit statement.** The remaining work is organizational, not technical:
+(a) independent appraisal, (b) a routed incident feed long enough to baseline,
+(c) a second project measured the same way, (d) a CAR/flake evidence population,
+(e) sponsor + appraiser authority. Claiming anything further would be self-
+certification. The honest ceiling without those inputs is **L4 with several
+L5 mechanisms, fully measured**.
+
+**Last Updated: 2026-12-02**

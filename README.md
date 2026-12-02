@@ -1,4 +1,4 @@
-﻿# gsync â€” Git Sync VIP PRO
+﻿# gsync — Git Sync VIP PRO
 
 A portable, cross-platform Git synchronization tool written in PowerShell.
 Works on Windows, Linux, and macOS with PowerShell 5.1+ / pwsh 7+.
@@ -15,7 +15,14 @@ Works on Windows, Linux, and macOS with PowerShell 5.1+ / pwsh 7+.
 - **Webhook notifications**: supports custom webhook URLs for success/failure
 - **Dry-run mode**: preview changes without making them
 - **CI/CD ready**: `-Yes`, `-No`, `-NonInteractive`, `-LogLevel Debug` flags for automation
-- **Portable**: zero dependencies beyond git and PowerShell â€” copy `_Sync/` anywhere
+- **Portable**: zero dependencies beyond git and PowerShell — copy `_Sync/` anywhere
+- **Enterprise adapters**: Auth, Audit, Secrets, Licensing, Tenancy, API (opt-in via `enterprise.enabled`)
+- **Content gate**: license-header + syntax + SBOM + provenance checks before push
+- **Process metrics**: adoption floors, change-failure by type, defect prevention, SLO
+- **Pre-commit / pre-push / post-commit hooks**: auto-installed from `git.hooks.enabled`
+- **Multi-language plugins**: Cpp, Csharp, Dotnet, Go, Java, Kotlin, Node, Php, Python, Ruby, Rust
+- **Sync steps**: sync-healthcheck, sync-remote-check, sync-validate-baseline, sync-audit, sync-precommit-check
+- **Locales**: de, en, es, fr, ja, ko, vi, zh (key parity 1.0)
 
 ## Quick Start
 
@@ -31,6 +38,9 @@ Works on Windows, Linux, and macOS with PowerShell 5.1+ / pwsh 7+.
 
 # Debug logging
 .\_Sync\gsync.ps1 -LogLevel Debug
+
+# Self-test (all gates)
+.\_Sync\gsync.ps1 -SelfTest
 ```
 
 ## Parameters
@@ -41,11 +51,14 @@ Works on Windows, Linux, and macOS with PowerShell 5.1+ / pwsh 7+.
 | `-Yes`            | Auto "yes" to all prompts (CI/CD mode)              |
 | `-No`             | Auto "no" to all prompts (dry-run)                  |
 | `-DryRun`         | Preview changes, no files modified                  |
-| `-ConfigPath`     | Custom config JSON path (default: `.gitignore.config.json`) |
+| `-ConfigPath`     | Custom config JSON path (default: `gsync.config.json`) |
 | `-RepoUrl`        | Clone/init repository from this URL                 |
 | `-RemoteName`     | Git remote name (default: `origin`)                 |
 | `-LogLevel`       | Logging: `Error`, `Warn`, `Info`, `Debug`           |
 | `-CommitMessage`  | Use this commit message instead of AI/heuristic (skips prompt) |
+| `-SelfTest`       | Run all self-test gates and exit                    |
+| `-CreateSnapshot` | Take a working-tree snapshot before commit (opt-in) |
+| `-CreateSnapshot` | Take a working-tree snapshot before commit (opt-in) |
 
 ## Running From a Parent Folder
 Do not run `gsync` from a folder that only contains `_Build`, `_Sync`, and `_Tests`.
@@ -66,29 +79,66 @@ Point it at the project directory instead:
 ## Troubleshooting
 - `Workspace root` error: you are running from a folder that only holds the platform tools.
 - Stash conflict: the stash entry is preserved; resolve conflicts, then run `gsync` again.
-- Missing config sections: copy `version`, `logging`, `security`, and `git.minVersion` from a valid config.
+- Missing config sections: copy `version`, `logging`, `security`, `git`, `steps`, `deploy`, `alerting`, `enterprise`, `crossProject`, `slo`, `contentGate`, `precommit`, `contentGate` from a valid config.
 
 ## Configuration
 
-Default config is auto-created at `.gitignore.config.json` in the project root. Key sections:
+Default config is auto-created at `gsync.config.json` in the project root. Key sections:
 
 ```json
 {
   "git": {
     "remoteName": "origin",
-    "pullConflictPolicy": "ask",
+    "minVersion": "2.0",
     "retryCount": 3,
-    "retryDelaySeconds": 5,
-    "pushRetryDelaySeconds": 3
+    "hooks": {
+      "enabled": true,
+      "types": ["pre-commit", "pre-push", "post-commit"]
+    }
   },
-  "sensitive": {
+  "contentGate": {
     "enabled": true,
-    "blockedPatterns": [ "\\.keystore$", "\\.env$", "secrets\\.json$" ]
+    "gateTypes": ["licenseHeader"],
+    "textExtensions": [".ps1", ".psm1", ".js", ".ts", ".py", ".java", ".cpp", ".hpp", ".cs", ".go", ".rs"]
   },
-  "webhook": {
-    "enabled": false,
-    "url": ""
-  }
+  "deploy": {
+    "enabled": true,
+    "targets": [
+      { "name": "notify-on-sync", "type": "notify", "message": "gsync sync completed", "status": "success", "onFailure": "continue" },
+      { "name": "http-webhook", "type": "http", "url": "https://webhook.example.com/sync", "method": "POST", "onFailure": "continue" },
+      { "name": "ssh-prod", "type": "ssh", "host": "prod.example.com", "port": 22, "command": "systemctl restart gsync-service", "onFailure": "continue" }
+    ]
+  },
+  "alerting": {
+    "enabled": true,
+    "channels": [
+      { "name": "discord-sync", "type": "discord", "enabled": true }
+    ]
+  },
+  "steps": {
+    "enabled": true,
+    "paths": ["Steps/sync-precommit-check.ps1", "Steps/sync-healthcheck.ps1", "Steps/sync-remote-check.ps1", "Steps/sync-validate-baseline.ps1", "Steps/sync-audit.ps1"],
+    "phase": "post-sync"
+  },
+  "crossProject": {
+    "enabled": true,
+    "projects": ["../_Tests"]
+  },
+  "slo": {
+    "enabled": true,
+    "deploymentFrequency": { "enabled": true, "minDeploymentsPerWindow": 1, "windowDays": 7 }
+  },
+  "enterprise": {
+    "enabled": true,
+    "auth": { "provider": "env" },
+    "audit": { "enabled": true, "store": "file", "path": "logs/enterprise-audit.jsonl" },
+    "secrets": { "provider": "env" },
+    "licensing": { "provider": "local" },
+    "rbac": { "enabled": false, "role": "operator" },
+    "tenancy": { "enabled": true },
+    "api": { "enabled": true, "bind": "127.0.0.1", "port": 8080 }
+  },
+  "precommit": { "enabled": true, "maxFileSizeMB": 50 }
 }
 ```
 
@@ -96,14 +146,56 @@ Default config is auto-created at `.gitignore.config.json` in the project root. 
 
 ```
 _Sync/
-â”œâ”€â”€ gsync.ps1              # Entry point
-â”œâ”€â”€ gsync.module.psm1      # Main module (orchestrator)
-â”œâ”€â”€ Modules/
-â”‚   â”œâ”€â”€ Logging.psm1       # Logging with levels, file output, progress bar
-â”‚   â”œâ”€â”€ Config.psm1        # Config loading, merging, validation
-â”‚   â”œâ”€â”€ GitUtils.psm1      # All git operations (fetch, pull, push, stash, etc.)
-â”‚   â”œâ”€â”€ Security.psm1      # .gitignore management, sensitive file detection
-â”‚   â”œâ”€â”€ Cleanup.psm1       # Junk file removal, large file detection
-â”‚   â””â”€â”€ UI.psm1            # Console UI (header, prompts, colors)
-â””â”€â”€ README.md
+├── gsync.ps1              # Entry point
+├── gsync.module.psm1      # Main module (orchestrator)
+├── gsync.config.json      # Runtime configuration
+├── gsync.config.schema.json   # JSON schema for config validation
+├── Modules/               # 42 modules (all imported, 0 orphan)
+│   ├── Alerting.psm1      # outbound notification (webhook/slack/teams/email/discord)
+│   ├── ContentGate.psm1   # license-header + syntax gate
+│   ├── DeployTargets.psm1 # script/http/ssh/notify targets
+│   ├── EnterpriseBridge.psm1   # RBAC + audit adapter
+│   ├── ProcessMetrics.psm1   # adoption floors, defect prevention, ratchet
+│   ├── ProcessControl.psm1   # incident feed, p-chart, SLO
+│   ├── CrossProject.psm1   # report-only cross-project adoption
+│   ├── PluginRegistry.psm1   # flat + prefixed plugin contracts
+│   ├── ProcessControl.psm1
+│   ├── SupplyChain.psm1    # CycloneDX 1.5 SBOM
+│   └── ... (34 more)
+├── Plugins/               # 14 plugins (3 transport / 11 language)
+│   ├── Cpp/Cpp.psm1
+│   ├── Csharp/Csharp.psm1
+│   ├── Dotnet.psm1
+│   ├── Go.psm1
+│   ├── Java/Java.psm1
+│   ├── Kotlin/Kotlin.psm1
+│   ├── Node.psm1
+│   ├── Php.psm1
+│   ├── Python.psm1
+│   ├── Ruby/Ruby.psm1
+│   └── Rust/Rust.psm1
+├── Steps/                 # 5 sync steps
+│   ├── sync-precommit-check.ps1
+│   ├── sync-healthcheck.ps1
+│   ├── sync-remote-check.ps1
+│   ├── sync-validate-baseline.ps1
+│   └── sync-audit.ps1
+├── Steps/
+├── Locales/               # 8 locales (de, en, es, fr, ja, ko, vi, zh)
+├── Enterprise/            # 6 adapters + 6 contracts (Auth, Audit, Secrets, Licensing, Tenancy, API)
+├── Tests/                 # 56 test files, 371 tests, 0 failed
+├── .github/workflows/gsync.yml   # CI matrix (11+ jobs)
+├── README.md
+├── Sync.psd1
+└── PSScriptAnalyzerSettings.psd1
+```
 
+## Verification
+
+```powershell
+# Full self-test (all gates)
+.\_Sync\gsync.ps1 -SelfTest
+
+# Full Pester suite
+.\_Sync\Run-Tests.ps1
+```
