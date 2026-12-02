@@ -680,6 +680,25 @@ function Get-SyncProcessMetrics {
     }
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'configKeyConsumption' -Adopted $configConsumed -Total $configTotal -Description 'Every top-level key in gsync.config.json is consumed by code (read via $cfg.key / $Config.key / $config.key), so no configuration key is dead weight' -Metric 'config keys not referenced anywhere in code' -Offenders $configUnconsumed))
 
+    # --- auditTrailIntegrity: enterprise audit chain integrity ---
+    $auditTotal = 1; $auditAdopted = 0; $auditOffenders = @()
+    $auditPath = Join-Path $ToolRoot 'logs' 'enterprise-audit.jsonl'
+    if (-not (Test-Path -LiteralPath $auditPath -PathType Leaf)) {
+        $auditPath = (Join-Path ([System.IO.Path]::GetTempPath()) 'gsync-enterprise-audit.jsonl')
+    }
+    if (Test-Path -LiteralPath $auditPath -PathType Leaf) {
+        if (Get-Command Test-AuditChain -ErrorAction SilentlyContinue) {
+            $chainOk = Test-AuditChain
+            if ($chainOk) { $auditAdopted = 1 }
+            else { $auditOffenders += $auditPath }
+        } else {
+            $auditOffenders += 'Test-AuditChain not available'
+        }
+    } else {
+        $auditOffenders += 'No audit file found'
+    }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'auditTrailIntegrity' -Adopted $auditAdopted -Total $auditTotal -Description 'Enterprise audit chain integrity verified (Test-AuditChain returns true), so every audit entry is tamper-evident' -Metric 'audit chain integrity check' -Offenders $auditOffenders))
+
     # --- summary -------------------------------------------------------------
     # Only MEASURED classes enter the mean. A class whose denominator is zero is
     # not evidence of good adoption; it is absence of evidence. It is reported

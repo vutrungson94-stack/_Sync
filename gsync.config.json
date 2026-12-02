@@ -31,7 +31,8 @@
   "steps": {
     "enabled": true,
     "paths": [
-      "Steps/sync-validate-baseline.ps1"
+      "Steps/sync-validate-baseline.ps1",
+      "Steps/sync-audit.ps1"
     ],
     "phase": "post-sync"
   },
