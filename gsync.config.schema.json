@@ -655,7 +655,8 @@
                   "webhook",
                   "slack",
                   "teams",
-                  "email"
+                  "email",
+                  "discord"
                 ]
               },
               "config": {
@@ -748,8 +749,7 @@
             "type": "object",
             "required": [
               "name",
-              "type",
-              "command"
+              "type"
             ],
             "properties": {
               "name": {
@@ -760,7 +760,8 @@
                 "enum": [
                   "script",
                   "http",
-                  "ssh"
+                  "ssh",
+                  "notify"
                 ]
               },
               "command": {

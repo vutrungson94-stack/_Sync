@@ -128,6 +128,24 @@ foreach ($target in $targets) {
                 $exitCode = 0
                 $output = 'Unknown target type'
             }
+            "notify" {
+                # Notify deploy target: sends a status notification via Alerting module
+                # Uses the same payload shape as Send-SyncNotification so it is
+                # consistent with webhook/slack/teams/email channels.
+                $notifyMessage = $target.message
+                if (-not $notifyMessage) { $notifyMessage = "gsync deploy: $targetName completed" }
+                $notifyStatus = $target.status
+                if (-not $notifyStatus) { $notifyStatus = 'success' }
+                if (Get-Command Send-SyncNotification -ErrorAction SilentlyContinue) {
+                    Send-SyncNotification -Config $Config -Status $notifyStatus -Message $notifyMessage -Data @{ target = $targetName; type = 'notify' }
+                    $exitCode = 0
+                    $output = "Notification sent: $notifyMessage"
+                } else {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.notifyUnavailable' -MessageArgs @($targetName)) -Level Warn
+                    $exitCode = 0
+                    $output = 'Send-SyncNotification not available'
+                }
+            }
         }
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.targetCompleted' -MessageArgs @($targetName, $exitCode)) -Level Debug
     }

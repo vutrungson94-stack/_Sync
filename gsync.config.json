@@ -29,13 +29,17 @@
     "reportPath": "build-reports/multi-repo-report.json"
   },
   "steps": {
-    "enabled": false,
-    "paths": [],
+    "enabled": true,
+    "paths": [
+      "Steps/sync-validate-baseline.ps1"
+    ],
     "phase": "post-sync"
   },
   "crossProject": {
-    "enabled": false,
-    "projects": [],
+    "enabled": true,
+    "projects": [
+      "../_Tests"
+    ],
     "reportPath": "build-reports/cross-project-report.json"
   },
   "slo": {
@@ -284,9 +288,31 @@
     ],
     "textExtensions": []
   },
+  "deploy": {
+    "enabled": true,
+    "targets": [
+      {
+        "name": "notify-on-sync",
+        "type": "notify",
+        "message": "gsync sync completed for _Sync",
+        "status": "success",
+        "onFailure": "continue"
+      }
+    ]
+  },
   "alerting": {
-    "enabled": false,
-    "webhookUrl": ""
+    "enabled": true,
+    "webhookUrl": "",
+    "channels": [
+      {
+        "name": "discord-sync",
+        "type": "discord",
+        "enabled": true,
+        "config": {
+          "webhookUrl": ""
+        }
+      }
+    ]
   },
   "aiCommit": {
     "provider": "openai",

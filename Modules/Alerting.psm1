@@ -169,6 +169,30 @@ function Send-SyncNotification {
                         }
                     }
                 }
+                "discord" {
+                    # Discord incoming webhook. Uses the same best-effort HTTP
+                    # transport as webhook/slack/teams.
+                    $url = $chConfig.webhookUrl
+                    if (-not $url) { $url = $cfg.webhookUrl }
+                    if ($url) {
+                        $discordBody = @{
+                            content = "**$($norm)**: $Message"
+                            embeds = @(@{
+                                title = "gsync alert"
+                                description = $Message
+                                color = switch ($norm) {
+                                    'success' { 5763719 }   # green
+                                    'error'   { 15548997 }  # red
+                                    'rollback' { 16776960 } # yellow
+                                    default { 0 }           # default
+                                }
+                                timestamp = $payload.timestamp
+                                footer = @{ text = $payload.repo }
+                            })
+                        } | ConvertTo-Json -Compress -Depth 3
+                        Invoke-SyncHttpPost -Uri $url -Body $discordBody -Headers @{'Content-Type' = 'application/json'} -OkLog "Alert sent to Discord channel '$($channel.name)' ($norm)"
+                    }
+                }
             }
         }
     }

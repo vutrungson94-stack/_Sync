@@ -11,8 +11,8 @@ Describe "Locale parity and fallback" {
         $script:rootPath = $root
     }
 
-    It "Has 7 locale files" {
-        $script:enFiles.Count | Should -Be 7
+    It "Has 8 locale files" {
+        $script:enFiles.Count | Should -Be 8
     }
 
     It "Each locale has the same top-level key count as en.json" {
@@ -34,6 +34,17 @@ Describe "Locale parity and fallback" {
         Import-Module (Join-Path $script:rootPath 'Modules/Locale.psm1') -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue
         if (Get-Command Get-LocaleMessage -ErrorAction SilentlyContinue) {
             Get-LocaleMessage -Key 'zzz.totally.missing' | Should -Be 'zzz.totally.missing'
+        }
+    }
+
+    It "ko.json locale keys resolve (used via -Locale ko)" {
+        $bp = Join-Path $PSScriptRoot '_TestBootstrap.ps1'
+        if (Test-Path $bp) { . $bp }
+        Import-Module (Join-Path $script:rootPath 'Modules/Locale.psm1') -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue
+        if (Get-Command Get-LocaleMessage -ErrorAction SilentlyContinue) {
+            $ko = Get-LocaleMessage -Key 'gsync.msg.selftest.passed' -Locale 'ko'
+            $ko | Should -Not -Be 'gsync.msg.selftest.passed'
+            $ko | Should -Not -BeNullOrEmpty
         }
     }
 }

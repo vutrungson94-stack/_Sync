@@ -272,6 +272,7 @@
   "gsync.msg.deploy.abort": "Target '{0}' set onFailure=abort, skipping remaining",
   "gsync.msg.deploy.succeeded": "Deploy target '{0}' succeeded",
   "gsync.msg.deploy.finished": "Finished running all deploy targets",
+  "gsync.msg.deploy.notifyUnavailable": "Deploy target '{0}': Send-SyncNotification not available",
   "gsync.msg.multiRepo.loadFailed": "multi-repo: Modules/MultiRepo.psm1 could not be loaded",
   "gsync.msg.multiRepo.failed": "multi-repo sync: {0} of {1} repo(s) failed",
   "gsync.msg.multiRepo.done": "multi-repo sync: {0} repo(s) processed",
@@ -285,6 +286,10 @@
   "gsync.step.complete": "COMPLETE",
   "gsync.step.localChanges": "LOCAL CHANGES",
   "gsync.step.completedSeconds": "COMPLETED IN {0} SECONDS",
+  "gsync.step.baselineNotFound": "Baseline not found: {0} -- skipping baseline validation",
+  "gsync.step.baselineMetricsNotFound": "ProcessMetrics.psm1 not found at {0}",
+  "gsync.step.baselineBelowFloor": "Baseline below floor: {0} adoption={1} floor={2} gap={3}",
+  "gsync.step.baselinePassed": "Baseline validation passed: all classes at or above floor",
   "gsync.err.targetPathMissing": "Target path does not exist: {0}",
   "gsync.err.refuseInitRepo": "Refusing to initialise git in '{0}': it contains other repositories and is not itself a project. Pass -Force if that is really what you want.",
   "gsync.err.gitInitFailed": "git init failed",
@@ -312,4 +317,5 @@
   "gsync.msg.config.overlayInvalid": "Config overlay '{0}' was skipped: {1}",
   "gsync.err.enterpriseDenied": "Enterprise RBAC denied sync:run for the current role (GSYNC_ROLE)."
 }
+
 

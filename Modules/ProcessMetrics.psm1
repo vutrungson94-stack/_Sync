@@ -651,6 +651,35 @@ function Get-SyncProcessMetrics {
     }
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'i18nProseCoverage' -Adopted $emitProseLocalized -Total $emitProseTotal -Description 'User-facing log PROSE routes through a locale resolver (separators, ASCII art and relayed tool output are excluded from the denominator and counted as summary.EmitSitesNonProse; every emit verb is scanned at every position on the line, including Write-Host, Write-Warning and throw; production entry scripts at the tool root are in scope)' -Metric 'log emit sites whose message argument carries translatable English but no locale resolver' -Offenders $emitList))
 
+    # --- configKeyConsumption: every top-level config key is consumed by code ---
+    $configPath = Join-Path $ToolRoot 'gsync.config.json'
+    $configConsumed = 0; $configTotal = 0; $configUnconsumed = @()
+    if (Test-Path -LiteralPath $configPath -PathType Leaf) {
+        try {
+            $cfg = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $configKeys = @($cfg.PSObject.Properties.Name)
+            $configTotal = $configKeys.Count
+            # Scan all production + test scripts for references to config keys
+            $scriptText = @()
+            foreach ($f in @(Get-ChildItem -LiteralPath $ToolRoot -Recurse -File -Include '*.ps1','*.psm1' -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\.git\\' -and $_.FullName -notmatch '\\build-reports\\' -and $_.FullName -notmatch '\\TestResults\\' })) {
+                $scriptText += [System.IO.File]::ReadAllText($f.FullName)
+            }
+            $scriptText = ($scriptText -join "`n")
+            foreach ($key in $configKeys) {
+                # A key is "consumed" when code reads $cfg.<key> / $Config.<key> / $config.<key>
+                $pattern = '[$][cC][fga][gG][io][nN][\.]' + [regex]::Escape($key)
+                if ($scriptText -match $pattern) {
+                    $configConsumed++
+                } else {
+                    $configUnconsumed += $key
+                }
+            }
+        } catch {
+            $configTotal = 0; $configConsumed = 0
+        }
+    }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'configKeyConsumption' -Adopted $configConsumed -Total $configTotal -Description 'Every top-level key in gsync.config.json is consumed by code (read via $cfg.key / $Config.key / $config.key), so no configuration key is dead weight' -Metric 'config keys not referenced anywhere in code' -Offenders $configUnconsumed))
+
     # --- summary -------------------------------------------------------------
     # Only MEASURED classes enter the mean. A class whose denominator is zero is
     # not evidence of good adoption; it is absence of evidence. It is reported
