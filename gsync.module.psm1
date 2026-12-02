@@ -496,11 +496,11 @@ function Start-GSync {
 
     # Auto-install git hooks when enabled in config. The launcher+body pair is
     # written to .git/hooks so every commit/push runs gsync validation.
-    if ($cfg -and $cfg.git -and $cfg.git.hooks -and $cfg.git.hooks.enabled) {
+    if ($cfg -and $cfg.hooks -and $cfg.hooks.preCommit -and $cfg.hooks.preCommit.Count -gt 0) {
         try {
             if (Get-Command Install-GSyncHooks -ErrorAction SilentlyContinue) {
-                Install-GSyncHooks -RepoPath (Get-Location) -HookTypes @($cfg.git.hooks.types)
-                Write-Host (Get-LocaleMessage -Key 'gsync.event.hookInstalled' -MessageArgs @($cfg.git.hooks.types -join ',')) -ForegroundColor Green
+                Install-GSyncHooks -RepoPath (Get-Location) -HookTypes @($cfg.hooks.preCommit)
+                Write-Host (Get-LocaleMessage -Key 'gsync.event.hookInstalled' -MessageArgs @($cfg.hooks.preCommit -join ',')) -ForegroundColor Green
             }
         } catch { Write-Debug (Get-LocaleMessage -Key 'gsync.event.hookInstallFailed' -MessageArgs @($_)) }
     }
