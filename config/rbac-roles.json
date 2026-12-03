@@ -1,0 +1,16 @@
+{
+  "roles": [
+    {
+      "name": "security-auditor",
+      "permissions": ["audit:read", "audit:export", "metrics:read", "security:scan"]
+    },
+    {
+      "name": "devops",
+      "permissions": ["sync:run", "deploy:run", "config:read", "config:write", "metrics:read"]
+    },
+    {
+      "name": "readonly",
+      "permissions": ["config:read", "audit:read", "metrics:read"]
+    }
+  ]
+}
