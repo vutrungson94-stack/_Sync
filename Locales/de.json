@@ -313,6 +313,7 @@
   "gsync.msg.licensing.invalid": "Lizenzvalidierung fehlgeschlagen: {0}",
   "gsync.msg.licensing.expired": "Lizenz abgelaufen am {0}",
   "gsync.msg.licensing.featureDenied": "Funktion '{0}' erfordert Stufe '{1}' oder höher",
-  "gsync.err.enterpriseDenied": "Enterprise-RBAC hat sync:run für die aktuelle Rolle verweigert (GSYNC_ROLE)."
+  "gsync.err.enterpriseDenied": "Enterprise-RBAC hat sync:run für die aktuelle Rolle verweigert (GSYNC_ROLE).",
+  "gsync.metric.ciFailureRate90d": "CI-Fehlerrate (90t): {0}% ({1}/{2})",
+  "gsync.metric.testPassRate": "Test-Erfolgsrate: {0}% ({1}/{2})"
 }
-

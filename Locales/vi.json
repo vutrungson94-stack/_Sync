@@ -313,6 +313,7 @@
   "gsync.msg.licensing.invalid": "Xác thực giấy phép thất bại: {0}",
   "gsync.msg.licensing.expired": "Giấy phép hết hạn vào {0}",
   "gsync.msg.licensing.featureDenied": "Tính năng '{0}' yêu cầu cấp độ '{1}' trở lên",
-  "gsync.err.enterpriseDenied": "RBAC doanh nghiệp đã từ chối sync:run cho vai trò hiện tại (GSYNC_ROLE)."
+  "gsync.err.enterpriseDenied": "RBAC doanh nghiệp đã từ chối sync:run cho vai trò hiện tại (GSYNC_ROLE).",
+  "gsync.metric.ciFailureRate90d": "Tỷ lệ thất bại CI (90 ngày): {0}% ({1}/{2})",
+  "gsync.metric.testPassRate": "Tỷ lệ test thành công: {0}% ({1}/{2})"
 }
-

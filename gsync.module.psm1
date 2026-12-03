@@ -6,6 +6,8 @@
 #   gsync.msg.slo.deploymentFrequency  -> ProcessMetrics/Get-SloDeploymentFrequency
 #   gsync.metric.hookExecutionRate     -> ProcessMetrics/Get-SyncProcessMetrics
 #   gsync.metric.deploySuccessRate     -> ProcessMetrics/Get-SyncProcessMetrics
+#   gsync.metric.ciFailureRate90d      -> ProcessMetrics/Get-SyncProcessMetrics
+#   gsync.metric.testPassRate          -> ProcessMetrics/Get-SyncProcessMetrics
 $moduleRoot = $PSScriptRoot
 $modulesDir = Join-Path $moduleRoot "Modules"
 $corePath = Join-Path $moduleRoot "Core"

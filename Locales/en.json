@@ -313,5 +313,7 @@
   "gsync.msg.licensing.invalid": "License validation failed: {0}",
   "gsync.msg.licensing.expired": "License expired on {0}",
   "gsync.msg.licensing.featureDenied": "Feature '{0}' requires tier '{1}' or higher",
-  "gsync.err.enterpriseDenied": "Enterprise RBAC denied sync:run for the current role (GSYNC_ROLE)."
+  "gsync.err.enterpriseDenied": "Enterprise RBAC denied sync:run for the current role (GSYNC_ROLE).",
+  "gsync.metric.ciFailureRate90d": "CI failure rate (90d): {0}% ({1}/{2})",
+  "gsync.metric.testPassRate": "Test pass rate: {0}% ({1}/{2})"
 }

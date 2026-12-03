@@ -313,6 +313,7 @@
   "gsync.msg.licensing.invalid": "Validación de licencia fallida: {0}",
   "gsync.msg.licensing.expired": "Licencia expirada el {0}",
   "gsync.msg.licensing.featureDenied": "La función '{0}' requiere el nivel '{1}' o superior",
-  "gsync.err.enterpriseDenied": "RBAC empresarial denegó sync:run para el rol actual (GSYNC_ROLE)."
+  "gsync.err.enterpriseDenied": "RBAC empresarial denegó sync:run para el rol actual (GSYNC_ROLE).",
+  "gsync.metric.ciFailureRate90d": "Tasa de fallo CI (90d): {0}% ({1}/{2})",
+  "gsync.metric.testPassRate": "Tasa de éxito de pruebas: {0}% ({1}/{2})"
 }
-
