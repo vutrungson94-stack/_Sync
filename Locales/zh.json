@@ -325,5 +325,7 @@
   "gsync.msg.deploy.teamsIncomplete": "Teams 目标 '{0}' 不完整 (缺少 webhook URL).",
   "gsync.msg.deploy.discordIncomplete": "Discord 目标 '{0}' 不完整 (缺少 webhook URL).",
   "gsync.msg.deploy.discordFailed": "Discord 目标 '{0}' 失败: {1}",
-  "gsync.msg.deploy.teamsFailed": "Teams 目标 '{0}' 失败: {1}"
+  "gsync.msg.deploy.teamsFailed": "Teams 目标 '{0}' 失败: {1}",
+  "gsync.metric.leadTimeForChanges": "变更前置时间: {0} 条记录",
+  "gsync.metric.deployFrequency": "部署频率: {0} 次部署"
 }

@@ -325,5 +325,7 @@
   "gsync.msg.deploy.teamsIncomplete": "Teams-Ziel '{0}' unvollständig (Webhook-URL fehlt).",
   "gsync.msg.deploy.discordIncomplete": "Discord-Ziel '{0}' unvollständig (Webhook-URL fehlt).",
   "gsync.msg.deploy.discordFailed": "Discord-Ziel '{0}' fehlgeschlagen: {1}",
-  "gsync.msg.deploy.teamsFailed": "Teams-Ziel '{0}' fehlgeschlagen: {1}"
+  "gsync.msg.deploy.teamsFailed": "Teams-Ziel '{0}' fehlgeschlagen: {1}",
+  "gsync.metric.leadTimeForChanges": "Lead Time für Änderungen: {0} Datensätze",
+  "gsync.metric.deployFrequency": "Deployment-Häufigkeit: {0} Deployments"
 }

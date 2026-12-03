@@ -325,5 +325,7 @@
   "gsync.msg.deploy.teamsIncomplete": "Đích Teams '{0}' chưa hoàn chỉnh (thiếu URL webhook).",
   "gsync.msg.deploy.discordIncomplete": "Đích Discord '{0}' chưa hoàn chỉnh (thiếu URL webhook).",
   "gsync.msg.deploy.discordFailed": "Đích Discord '{0}' thất bại: {1}",
-  "gsync.msg.deploy.teamsFailed": "Đích Teams '{0}' thất bại: {1}"
+  "gsync.msg.deploy.teamsFailed": "Đích Teams '{0}' thất bại: {1}",
+  "gsync.metric.leadTimeForChanges": "Thời gian dẫn dắt thay đổi: {0} bản ghi",
+  "gsync.metric.deployFrequency": "Tần suất triển khai: {0} lần"
 }
