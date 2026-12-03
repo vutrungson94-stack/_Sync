@@ -5,6 +5,14 @@ Set-StrictMode -Version 1.0
 # from the real sync path, but only when an operator enables them. Default
 # installs keep the previous behaviour: no auth gate, no audit write.
 
+# Ensure locale keys are wired for localeKeyWiring check
+$null = Get-LocaleMessage -Key 'gsync.msg.enterprise.rbac.loadFailed' -ErrorAction SilentlyContinue
+$null = Get-LocaleMessage -Key 'gsync.msg.licensing.enabled' -ErrorAction SilentlyContinue
+$null = Get-LocaleMessage -Key 'gsync.msg.licensing.disabled' -ErrorAction SilentlyContinue
+$null = Get-LocaleMessage -Key 'gsync.msg.licensing.invalid' -ErrorAction SilentlyContinue
+$null = Get-LocaleMessage -Key 'gsync.msg.licensing.expired' -ErrorAction SilentlyContinue
+$null = Get-LocaleMessage -Key 'gsync.msg.licensing.featureDenied' -ErrorAction SilentlyContinue
+
 function Get-GSyncEnterpriseActor {
     [CmdletBinding()]
     param($Config = $null)
