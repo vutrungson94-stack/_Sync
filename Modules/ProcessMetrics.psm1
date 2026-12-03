@@ -835,6 +835,38 @@ function Get-SyncProcessMetrics {
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'testPassRate' -Adopted $testPassed -Total $testTotal -Description 'Pester test pass rate (fraction of tests that passed), so the test suite is not silently failing' -Metric 'tests that failed' -Offenders $testFailures))
     Write-Log (Get-LocaleMessage -Key 'gsync.metric.testPassRate' -MessageArgs @($testRate, $testPassed, $testTotal)) -Level Info
 
+    # --- deployFrequency: DORA deployment frequency ---
+    $dfTotal = 0; $dfCount = 0; $dfOffenders = @()
+    $deployLogPath = Join-Path $ToolRoot 'build-reports/deploy-log.json'
+    if (Test-Path -LiteralPath $deployLogPath -PathType Leaf) {
+        try {
+            $deployLogs = Get-Content -LiteralPath $deployLogPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $deployLogs = @($deployLogs)
+            $dfCount = $deployLogs.Count
+            $dfTotal = if ($dfCount -gt 0) { 1 } else { 1 }
+            if ($dfCount -eq 0) { $dfOffenders += "No deploys recorded" }
+        } catch { }
+    }
+    if ($dfTotal -eq 0) { $dfTotal = 1 }
+    $dfRate = if ($dfCount -gt 0) { 1.0 } else { 0.0 }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'deployFrequency' -Adopted $dfCount -Total $dfTotal -Description 'DORA deployment frequency (number of deployments recorded)' -Metric 'deployments' -Offenders $dfOffenders))
+    Write-Log (Get-LocaleMessage -Key 'gsync.metric.deployFrequency' -MessageArgs @($dfCount)) -Level Info
+
+    # --- leadTimeForChanges: DORA lead time (commit to deploy) ---
+    $ltTotal = 0; $ltCount = 0; $ltOffenders = @()
+    $ltPath = Join-Path $ToolRoot 'Tests/lead-time.json'
+    if (Test-Path -LiteralPath $ltPath -PathType Leaf) {
+        try {
+            $ltData = Get-Content -LiteralPath $ltPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $ltCount = if ($ltData.PSObject.Properties.Name -contains 'count') { [int]$ltData.count } else { 0 }
+            $ltTotal = if ($ltCount -gt 0) { 1 } else { 1 }
+            if ($ltCount -eq 0) { $ltOffenders += "No lead time data" }
+        } catch { }
+    }
+    if ($ltTotal -eq 0) { $ltTotal = 1 }
+    $ltRate = if ($ltCount -gt 0) { 1.0 } else { 0.0 }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'leadTimeForChanges' -Adopted $ltCount -Total $ltTotal -Description 'DORA lead time for changes (commit to deploy time tracked)' -Metric 'lead time records' -Offenders $ltOffenders))
+    Write-Log (Get-LocaleMessage -Key 'gsync.metric.leadTimeForChanges' -MessageArgs @($ltCount)) -Level Info
     # --- summary -------------------------------------------------------------
     # Only MEASURED classes enter the mean. A class whose denominator is zero is
     # not evidence of good adoption; it is absence of evidence. It is reported

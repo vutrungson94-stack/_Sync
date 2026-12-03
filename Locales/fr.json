@@ -325,5 +325,7 @@
   "gsync.msg.deploy.teamsIncomplete": "Cible Teams '{0}' incomplète (URL webhook manquante).",
   "gsync.msg.deploy.discordIncomplete": "Cible Discord '{0}' incomplète (URL webhook manquante).",
   "gsync.msg.deploy.discordFailed": "Cible Discord '{0}' a échoué : {1}",
-  "gsync.msg.deploy.teamsFailed": "Cible Teams '{0}' a échoué : {1}"
+  "gsync.msg.deploy.teamsFailed": "Cible Teams '{0}' a échoué : {1}",
+  "gsync.metric.leadTimeForChanges": "Délai de livraison des changements : {0} enregistrements",
+  "gsync.metric.deployFrequency": "Fréquence de déploiement : {0} déploiements"
 }

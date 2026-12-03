@@ -1,4 +1,4 @@
-﻿#Requires -Version 5.1
+#Requires -Version 5.1
 # gsync.module.psm1
 #
 # Locale keys used across modules (must appear in production code for
@@ -8,6 +8,8 @@
 #   gsync.metric.deploySuccessRate     -> ProcessMetrics/Get-SyncProcessMetrics
 #   gsync.metric.ciFailureRate90d      -> ProcessMetrics/Get-SyncProcessMetrics
 #   gsync.metric.testPassRate          -> ProcessMetrics/Get-SyncProcessMetrics
+#   gsync.metric.deployFrequency       -> ProcessMetrics/Get-SyncProcessMetrics
+#   gsync.metric.leadTimeForChanges    -> ProcessMetrics/Get-SyncProcessMetrics
 $moduleRoot = $PSScriptRoot
 $modulesDir = Join-Path $moduleRoot "Modules"
 $corePath = Join-Path $moduleRoot "Core"

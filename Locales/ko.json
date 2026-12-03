@@ -325,5 +325,7 @@
   "gsync.msg.deploy.teamsIncomplete": "Teams 대상 '{0}'이(가) 불완전합니다 (Webhook URL 없음).",
   "gsync.msg.deploy.discordIncomplete": "Discord 대상 '{0}'이(가) 불완전합니다 (Webhook URL 없음).",
   "gsync.msg.deploy.discordFailed": "Discord 대상 '{0}'이(가) 실패했습니다: {1}",
-  "gsync.msg.deploy.teamsFailed": "Teams 대상 '{0}'이(가) 실패했습니다: {1}"
+  "gsync.msg.deploy.teamsFailed": "Teams 대상 '{0}'이(가) 실패했습니다: {1}",
+  "gsync.metric.leadTimeForChanges": "변경 리드 타임: {0} 레코드",
+  "gsync.metric.deployFrequency": "배포 빈도: {0} 배포"
 }
