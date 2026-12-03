@@ -328,6 +328,25 @@
         "type": "ssh",
         "command": "systemctl restart gsync-service",
         "onFailure": "continue"
+      },
+      {
+        "name": "smtp-ops",
+        "type": "smtp",
+        "smtpHost": "smtp.example.com",
+        "smtpPort": 587,
+        "from": "gsync@example.com",
+        "to": "ops@example.com",
+        "enableSsl": true,
+        "command": "gsync sync completed",
+        "message": "The gsync sync finished successfully on $(hostname).",
+        "onFailure": "continue"
+      },
+      {
+        "name": "slack-ops",
+        "type": "slack",
+        "command": "https://example.invalid/slack-webhook",
+        "message": "gsync sync completed",
+        "onFailure": "continue"
       }
     ]
   },

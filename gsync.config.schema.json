@@ -767,7 +767,9 @@
                   "script",
                   "http",
                   "ssh",
-                  "notify"
+                  "notify",
+                  "smtp",
+                  "slack"
                 ]
               },
               "command": {
