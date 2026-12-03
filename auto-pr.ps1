@@ -21,13 +21,14 @@ $ErrorActionPreference = 'Stop'
 function Write-Log {
     param([string]$Message, [string]$Level = 'INFO')
     $timestamp = Get-Date -Format 'HH:mm:ss'
-    Write-Host "[$timestamp] [$Level] $Message" -ForegroundColor (switch ($Level) {
+    $color = switch ($Level) {
         'INFO' { 'Cyan' }
         'WARN' { 'Yellow' }
         'ERROR' { 'Red' }
         'SUCCESS' { 'Green' }
         default { 'White' }
-    })
+    }
+    Write-Host "[$timestamp] [$Level] $Message" -ForegroundColor $color
 }
 
 Write-Log "Starting auto-PR workflow for feature: $FeatureName"
