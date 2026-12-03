@@ -308,5 +308,10 @@
   "gsync.msg.crossproject.result": "Cross-project report: {0} project(s), {1} adopted",
   "gsync.err.incidentInputMissing": "Incident input file not found: {0}",
   "gsync.msg.config.overlayInvalid": "Config overlay '{0}' was skipped: {1}",
+  "gsync.msg.licensing.enabled": "Enterprise licensing enabled (provider: {0}, tier: {1})",
+  "gsync.msg.licensing.disabled": "Enterprise licensing disabled",
+  "gsync.msg.licensing.invalid": "License validation failed: {0}",
+  "gsync.msg.licensing.expired": "License expired on {0}",
+  "gsync.msg.licensing.featureDenied": "Feature '{0}' requires tier '{1}' or higher",
   "gsync.err.enterpriseDenied": "Enterprise RBAC denied sync:run for the current role (GSYNC_ROLE)."
 }

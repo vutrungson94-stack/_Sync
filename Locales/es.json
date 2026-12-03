@@ -308,6 +308,11 @@
   "gsync.msg.crossproject.result": "Informe entre proyectos: {0} proyectos, {1} adoptados",
   "gsync.err.incidentInputMissing": "No se encontró el archivo de incidentes: {0}",
   "gsync.msg.config.overlayInvalid": "Se omitió la capa de configuración '{0}': {1}",
+  "gsync.msg.licensing.enabled": "Licenciamiento empresarial habilitado (proveedor: {0}, nivel: {1})",
+  "gsync.msg.licensing.disabled": "Licenciamiento empresarial deshabilitado",
+  "gsync.msg.licensing.invalid": "Validación de licencia fallida: {0}",
+  "gsync.msg.licensing.expired": "Licencia expirada el {0}",
+  "gsync.msg.licensing.featureDenied": "La función '{0}' requiere el nivel '{1}' o superior",
   "gsync.err.enterpriseDenied": "RBAC empresarial denegó sync:run para el rol actual (GSYNC_ROLE)."
 }
 

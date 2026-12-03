@@ -308,6 +308,11 @@
   "gsync.msg.crossproject.result": "プロジェクト間レポート: {0} 件、{1} 件採用",
   "gsync.err.incidentInputMissing": "インシデント入力ファイルが見つかりません: {0}",
   "gsync.msg.config.overlayInvalid": "設定オーバーレイ '{0}' をスキップしました: {1}",
+  "gsync.msg.licensing.enabled": "エンタープライズライセンスが有効です (プロバイダ: {0}, ティア: {1})",
+  "gsync.msg.licensing.disabled": "エンタープライズライセンスが無効です",
+  "gsync.msg.licensing.invalid": "ライセンス検証に失敗しました: {0}",
+  "gsync.msg.licensing.expired": "ライセンスの有効期限が {0} に切れました",
+  "gsync.msg.licensing.featureDenied": "機能 '{0}' にはティア '{1}' 以上が必要です",
   "gsync.err.enterpriseDenied": "Enterprise RBAC が現在のロール (GSYNC_ROLE) で sync:run を拒否しました。"
 }
 

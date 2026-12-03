@@ -308,6 +308,11 @@
   "gsync.msg.crossproject.result": "Rapport inter-projets : {0} projets, {1} adoptés",
   "gsync.err.incidentInputMissing": "Fichier d'incidents introuvable : {0}",
   "gsync.msg.config.overlayInvalid": "Surcouche de configuration '{0}' ignorée : {1}",
+  "gsync.msg.licensing.enabled": "Licence d'entreprise activée (fournisseur: {0}, niveau: {1})",
+  "gsync.msg.licensing.disabled": "Licence d'entreprise désactivée",
+  "gsync.msg.licensing.invalid": "Échec de validation de la licence : {0}",
+  "gsync.msg.licensing.expired": "Licence expirée le {0}",
+  "gsync.msg.licensing.featureDenied": "La fonctionnalité '{0}' nécessite le niveau '{1}' ou supérieur",
   "gsync.err.enterpriseDenied": "Le RBAC d'entreprise a refusé sync:run pour le rôle courant (GSYNC_ROLE)."
 }
 

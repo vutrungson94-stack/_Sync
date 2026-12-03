@@ -308,5 +308,10 @@
   "gsync.msg.crossproject.result": "Cross-project 보고서: {0}개 프로젝트, {1}개 채택됨",
   "gsync.err.incidentInputMissing": "사건 입력 파일을 찾을 수 없습니다: {0}",
   "gsync.msg.config.overlayInvalid": "구성 오버레이 '{0}'이(가) 건너뜀되었습니다: {1}",
+  "gsync.msg.licensing.enabled": "엔터프라이즈 라이선싱 활성화됨 (공급자: {0}, 티어: {1})",
+  "gsync.msg.licensing.disabled": "엔터프라이즈 라이선싱 비활성화됨",
+  "gsync.msg.licensing.invalid": "라이선스 검증 실패: {0}",
+  "gsync.msg.licensing.expired": "라이선스 만료일: {0}",
+  "gsync.msg.licensing.featureDenied": "기능 '{0}'은(는) 티어 '{1}' 이상이 필요합니다",
   "gsync.err.enterpriseDenied": "Enterprise RBAC이 현재 역할(GSYNC_ROLE)에 대한 sync:run을 거부했습니다."
 }

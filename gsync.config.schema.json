@@ -1075,6 +1075,10 @@
         "licensing": {
           "type": "object",
           "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true
+            },
             "provider": {
               "type": "string",
               "enum": [
@@ -1084,13 +1088,26 @@
               "default": "local"
             },
             "serverUrl": {
+              "type": "string",
+              "format": "uri"
+            },
+            "tier": {
+              "type": "string",
+              "enum": [
+                "community",
+                "professional",
+                "enterprise"
+              ],
+              "default": "community"
+            },
+            "keyFile": {
               "type": "string"
             },
-            "key": {
-              "type": "string"
-            },
-            "file": {
-              "type": "string"
+            "features": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           }
         },

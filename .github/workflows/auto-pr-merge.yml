@@ -1,0 +1,37 @@
+name: Auto PR & Merge
+
+on:
+  push:
+    branches:
+      - 'feature/**'
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-pr:
+    runs-on: ubuntu-latest
+    if: github.ref != 'refs/heads/main'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup gh CLI
+        uses: actions/setup-gh@v1
+
+      - name: Create PR if not exists
+        id: pr
+        run: |
+          BRANCH="${GITHUB_REF#refs/heads/}"
+          PR_EXISTS=$(gh pr list --head "$BRANCH" --json number --jq '.[0].number' 2>/dev/null || echo "")
+          if [ -z "$PR_EXISTS" ]; then
+            gh pr create --base main --head "$BRANCH" \
+              --title "feat: $BRANCH" \
+              --body "Auto-generated PR for branch \`$BRANCH\`"
+          fi
+
+      - name: Enable auto-merge
+        run: |
+          BRANCH="${GITHUB_REF#refs/heads/}"
+          gh pr merge --auto --squash "$BRANCH"
