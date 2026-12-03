@@ -13,6 +13,8 @@ jobs:
   auto-pr:
     runs-on: ubuntu-latest
     if: github.ref != 'refs/heads/main'
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
