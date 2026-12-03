@@ -58,17 +58,6 @@
     "maxChangeFailureRatePct": 40,
     "incidentLedgerPath": "Tests/incident-ledger.json"
   },
-  "git": {
-    "remoteName": "origin",
-    "defaultBranchFallback": "main",
-    "pullConflictPolicy": "ask",
-    "minVersion": "2.20.0",
-    "retryCount": 3,
-    "stashWhenWorkingTreeDirty": true,
-    "safety": {
-      "allowPreferRemoteReset": false
-    }
-  },
   "logging": {
     "level": "Info",
     "enableFile": true,
@@ -293,7 +282,12 @@
       "workflow"
     ],
     "gateTypes": [
-      "licenseHeader"
+      "licenseHeader",
+      "schemaOrg",
+      "priceValidation",
+      "securityHeaders",
+      "performanceHeaders",
+      "accessibilityHeaders"
     ],
     "textExtensions": [
       ".ps1",
@@ -438,7 +432,9 @@
       "enabled": true,
       "provider": "local",
       "tier": "community",
-      "features": ["*"],
+      "features": [
+        "*"
+      ],
       "keyFile": "config/license.key"
     },
     "rbac": {

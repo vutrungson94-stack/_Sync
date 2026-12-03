@@ -315,5 +315,11 @@
   "gsync.msg.licensing.featureDenied": "功能 '{0}' 需要层级 '{1}' 或更高",
   "gsync.err.enterpriseDenied": "企业 RBAC 已拒绝当前角色 (GSYNC_ROLE) 执行 sync:run。",
   "gsync.metric.ciFailureRate90d": "CI 失败率 (90天): {0}% ({1}/{2})",
-  "gsync.metric.testPassRate": "测试通过率: {0}% ({1}/{2})"
+  "gsync.metric.testPassRate": "测试通过率: {0}% ({1}/{2})",
+  "gsync.msg.contentGate.schemaOrgInvalid": "{0} 中 schema.org 数据无效",
+  "gsync.msg.contentGate.priceMissing": "{0} 中缺少价格",
+  "gsync.msg.contentGate.accessibilityHeadersMissing": "{0} 中缺少无障碍标头: {1}",
+  "gsync.msg.contentGate.performanceHeadersMissing": "{0} 中缺少性能标头: {1}",
+  "gsync.msg.contentGate.securityHeadersMissing": "{0} 中缺少安全标头: {1}",
+  "gsync.msg.contentGate.priceInvalid": "{0} 中价格无效"
 }

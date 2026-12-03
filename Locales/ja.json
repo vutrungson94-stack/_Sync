@@ -315,5 +315,11 @@
   "gsync.msg.licensing.featureDenied": "機能 '{0}' にはティア '{1}' 以上が必要です",
   "gsync.err.enterpriseDenied": "Enterprise RBAC が現在のロール (GSYNC_ROLE) で sync:run を拒否しました。",
   "gsync.metric.ciFailureRate90d": "CI失敗率 (90日): {0}% ({1}/{2})",
-  "gsync.metric.testPassRate": "テスト成功率: {0}% ({1}/{2})"
+  "gsync.metric.testPassRate": "テスト成功率: {0}% ({1}/{2})",
+  "gsync.msg.contentGate.schemaOrgInvalid": "{0} に無効なschema.orgデータ",
+  "gsync.msg.contentGate.priceMissing": "{0} に価格がありません",
+  "gsync.msg.contentGate.accessibilityHeadersMissing": "{0} にアクセシビリティヘッダーなし: {1}",
+  "gsync.msg.contentGate.performanceHeadersMissing": "{0} にパフォーマンスヘッダーなし: {1}",
+  "gsync.msg.contentGate.securityHeadersMissing": "{0} にセキュリティヘッダーなし: {1}",
+  "gsync.msg.contentGate.priceInvalid": "{0} に無効な価格"
 }

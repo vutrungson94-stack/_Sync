@@ -315,5 +315,11 @@
   "gsync.msg.licensing.featureDenied": "기능 '{0}'은(는) 티어 '{1}' 이상이 필요합니다",
   "gsync.err.enterpriseDenied": "Enterprise RBAC이 현재 역할(GSYNC_ROLE)에 대한 sync:run을 거부했습니다.",
   "gsync.metric.ciFailureRate90d": "CI 실패율 (90일): {0}% ({1}/{2})",
-  "gsync.metric.testPassRate": "테스트 성공률: {0}% ({1}/{2})"
+  "gsync.metric.testPassRate": "테스트 성공률: {0}% ({1}/{2})",
+  "gsync.msg.contentGate.schemaOrgInvalid": "{0}에 잘못된 schema.org 데이터",
+  "gsync.msg.contentGate.priceMissing": "{0}에 가격이 없습니다",
+  "gsync.msg.contentGate.accessibilityHeadersMissing": "{0}에 접근성 헤더 없음: {1}",
+  "gsync.msg.contentGate.performanceHeadersMissing": "{0}에 성능 헤더 없음: {1}",
+  "gsync.msg.contentGate.securityHeadersMissing": "{0}에 보안 헤더 없음: {1}",
+  "gsync.msg.contentGate.priceInvalid": "{0}에 잘못된 가격"
 }
