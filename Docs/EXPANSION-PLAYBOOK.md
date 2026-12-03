@@ -1,0 +1,219 @@
+# _Sync — Expansion Playbook
+
+## Mục tiêu
+
+Open-code project `_Sync` theo đúng chuẩn CMMI L5-local + khả năng mở rộng (extensibility). Mỗi đợt mở rộng (expansion cycle) tuân thủ quy trình bắt buộc 5 bước:
+
+1. Tạo feature branch
+2. Implement code theo pattern hiện có (không tự tạo phong cách mới)
+3. Chạy `gsync.ps1 -SelfTest` để verify 12/12 gates pass
+4. Commit kèm commit message giải thích "why" (theo Definition of Done)
+5. Push và verify CI 10/10 jobs green
+
+## 1. Quy trình mỗi đợt mở rộng (mẫu)
+
+### Bước 1 — Tạo feature branch
+
+```powershell
+# Tạo branch từ main (không được push trực tiếp main theo branch-protection)
+git checkout main
+git pull origin main
+git checkout -b feature/<TEN-VDL>-<SO-HIEU>
+git push -u origin feature/<TEN-VDL>-<SO-HIEU>
+```
+
+### Bước 2 — Implement code theo pattern hiện có
+
+- **Plugin**: thêm file `.psm1` dưới `Plugins/` theo chuẩn `LanguagePlugin.Base.ps1` (flat) hoặc `Get-XxxPluginInfo` (prefixed), xuất ra `GetPluginInfo`.
+- **Step**: thêm file `.ps1` dưới `Steps/` theo chuẩn `sync-healthcheck.ps1` (param `$Root`, `$ConfigPath`, best-effort, `exit 0`).
+- **Deploy target**: thêm `DeployTargets.Xxx.psm1` theo chuẩn `DeployTargets.psm1`, đăng ký vào `gsync.config.json` `deploy.targets`.
+- **Enterprise adapter**: thêm adapter dưới `Enterprise/Adapters/` theo contract tương ứng trong `Enterprise/Contracts/`.
+- **Metric class**: thêm `New-ProcessAdoptionClass` mới trong `Modules/ProcessMetrics.psm1` (không được self-certifying `buildSuccessRate = 100`).
+
+### Bước 3 — Verify 12/12 gates bằng gsync SelfTest
+
+```powershell
+.\gsync.ps1 -SelfTest
+```
+
+Phải xanh 12/12 gates: parse, config, module, dependencies 54, process-metrics 3/9 tại parity, security, plugins 14, metrics, SBOM, cross-project, hygiene.
+
+### Bước 4 — Commit kèm "why" (Definition of Done)
+
+Commit message chuẩn:
+
+```
+<type>(<scope>): <what>
+
+- Why: <ly-do-do-thay-doi> [tham chiếu CAR-/ADR-/PR # nếu có]
+- Files changed:
+  - path1
+  - ...
+```
+
+Ví dụ:
+```
+feat(plugin): add smtp deploy target
+
+- Why: Gửi báo cáo sync qua email cho team vận hành khi sync thành công/thất bại
+- Traceability: CAR-2026-12-03-001
+- Files changed:
+  - Modules/DeployTargets.Smtp.psm1
+```
+
+Không được:
+- Commit subject là snippet code (ví dụ `chore: update const chromeFlags = [` → sai)
+- Commit có subject nhưng không có body "why"
+- Commit trực tiếp lên `main` (bị branch-protection chặn)
+
+### Bước 5 — Push và verify CI
+
+```powershell
+git push origin feature/<TEN-VDL>-<SO-HIEU>
+```
+
+Sau đó vào GitHub Actions verify toàn bộ 10 jobs (Linux, Windows PS 5.1, macOS arm64, container, coverage, Windows suite) đều xanh trước khi merge PR.
+
+---
+
+## 2. Ưu tiên mở rộng (theo thứ tự đề xuất)
+
+Dưới đây là các đợt expansion sắp xếp theo thứ tự thực hiện. Sau mỗi đợt, gợi ý đợt mở rộng kế tiếp.
+
+### Đợt 1: Deploy Targets (mức độ L5-local) — CAO NHẤT
+
+**Mục đích:** Thêm kiểu deploy target mới để báo cáo sync qua các kênh ngoài.
+
+**Hiện tại:** `deploy.targets` hỗ trợ `notify`, `http`, `ssh` (3 loại).
+
+**Thêm bằng code:**
+1. `Modules/DeployTargets.Smtp.psm1` — gửi email qua SMTP (bắt lệnh `Invoke-SmtpNotification`).
+2. `Modules/DeployTargets.Slack.psm1` — Slack webhook (bắt lệnh `Invoke-SlackNotification`).
+3. Cập nhật `gsync.config.json` → `deploy.targets` list thêm mục mới.
+4. Nếu cần contract mới: `Enterprise/Contracts/DeployContract.psm1`.
+
+**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+
+**Đợt mở rộng kế tiếp (sau Đợt 1):** Thêm `DeployTargets.Teams.psm1` và `DeployTargets.Discord.psm1`.
+
+---
+
+### Đợt 2: Sync Steps (mức độ L5)
+
+**Mục đích:** Thêm bước sync mới cho security scan và dependency audit.
+
+**Hiện tại:** `steps.paths` có 5 bước: healthcheck, remote-check, validate-baseline, audit, precommit-check.
+
+**Thêm bằng code:**
+1. `Steps/sync-security-scan.ps1` — scan mã nguồn, secret, pattern theo chuẩn `sync-healthcheck.ps1`.
+2. `Steps/sync-dependency-audit.ps1` — kiểm tra phụ thuộc / SBOM (lấy từ SBOM policy gate).
+3. Thêm vào `gsync.config.json` → `steps.paths` (hoặc config flag `steps.enabled` cho từng bước).
+
+**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+
+**Đợt mở rộng kế tiếp (sau Đợt 2):** Thêm `sync-performance-check.ps1`.
+
+---
+
+### Đợt 3: Enterprise RBAC (mức độ L5-local)
+
+**Mục đích:** Hoàn thiện RBAC adapter — hiện tại `rbac.enabled = false`, chỉ có skeleton.
+
+**Hiện tại:** `Enterprise/Adapters/` có `RbacProvider.psm1` nhưng chưa triển khai logic đầy đủ. `Enterprise/Contracts/RbacContract.psm1` có sẵn.
+
+**Thêm bằng code:**
+1. Triển khai `RbacProvider.psm1`: validate role assignments, check permissions trước các hành động quan trọng (push, deploy target).
+2. `Modules/EnterpriseBridge.psm1`: wire RBAC vào sync path.
+3. `gsync.config.json` → `enterprise.rbac.enabled = true` (opt-in).
+
+**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+
+**Đợt mở rộng kế tiếp (sau Đợt 3):** Implement `LicensingProvider.psm1` logic đầy đủ (hiện tại có file nhưng chưa đầy đủ logic licensing check).
+
+---
+
+### Đợt 4: Content Gate Types (mức độ L5)
+
+**Mục đích:** Thêm loại content gate mới ngoài `licenseHeader`.
+
+**Hiện tại:** `contentGate.gateTypes` chỉ có `licenseHeader`.
+
+**Thêm bằng code:**
+1. Mở rộng `gsync.config.json` → `contentGate.gateTypes` thêm `schemaOrg`, `priceValidation`.
+2. `Modules/ContentGate.psm1`: implement validator cho từng type mới.
+3. `Locales/*`: thêm locale key cho các gate type mới (giữ key parity 1.0).
+
+**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+
+**Đợt mở rộng kế tiếp (sau Đợt 4):** Thêm gate type `securityHeaders` (Kiểm tra headers bảo mật HTTP).
+
+---
+
+### Đợt 5: Metrics Classes (mức độ cẩn trọng — tránh self-certifying)
+
+**Mục đích:** Thêm class metrics mới nhưng chỉ khi có dữ liệu đo lường thực tế.
+
+**Hiện tại:** 9 class: `platformPathLiterals`, `localeKeyWiring`, `i18nProseCoverage`, `configKeyConsumption`, `auditTrailIntegrity`, `secretScanCoverage`, `contentGateCoverage`, `hookExecutionRate`, `deploySuccessRate`.
+
+**CẨN THẲNG:** Theo ADR-0003, không được tạo self-certifying metric (`buildSuccessRate = 100`). Chỉ thêm metric khi có data thực.
+
+**Thêm bằng code (ví dụ an toàn):**
+1. Thêm class `ciFailureRate90d` (từ CI run history `Tests/ci-run-history.json`) — đo thực tế, không hardcode.
+2. Thêm vào `Modules/ProcessMetrics.psm1` qua `New-ProcessAdoptionClass`.
+3. Ratchet floor chỉ sau khi probe đo được giá trị thực (tương tự coverge floor 49 → 55 sau khi đo 58.11%).
+
+**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+
+**Đợt mở rộng kế tiếp (sau Đợt 5):** Thêm `testPassRate` (từ Pester results) khi có cơ sở đo lường thực.
+
+---
+
+### Đợt 6: Locales (mức độ L5 — đã đạt)
+
+**Mục đích:** Thêm locale mới hoặc mở rộng keys (đã đạt key parity 1.0 cho 8 locale).
+
+**Hiện tại:** 8 locale (`de, en, es, fr, ja, ko, vi, zh`), key parity 1.0 (350/350), `i18nProseCoverage` 284/284.
+
+**Thêm bằng code (tùy chọn):**
+1. Copy `en.json` làm base, dịch hết 350 keys thành locale mới (ví dụ `ar.json`).
+2. Cập nhật `gsync.module.psm1` locale wiring nếu cần.
+
+**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+
+---
+
+## 3. Định nghĩa hoàn thành (Definition of Done) cho mỗi đợt
+
+- [ ] Feature branch đã tạo từ `main`
+- [ ] Code tuân theo pattern hiện có (không tự sáng tạo phong cách mới)
+- [ ] `gsync.ps1 -SelfTest` xanh 12/12 gates
+- [ ] Commit message có subject `type(scope): what` + body bắt buộc `- Why: ...` (có traceability ref nếu có)
+- [ ] Không commit trực tiếp lên `main` (branch-protection)
+- [ ] Push lên remote, CI 10/10 jobs xanh, sau đó mới merge PR
+
+---
+
+## 4. Ví dụ commit message chuẩn (thay cho "chore: update const chromeFlags = [")
+
+**Sai (không đạt chuẩn):**
+```
+chore: update const chromeFlags = [
+```
+
+**Đúng (đã có why + traceability):**
+```
+feat(config): add smtp deploy target
+
+- Why: Gửi báo cáo sync qua email cho team vận hành khi sync thành công/thất bại
+- Traceability: CAR-2026-12-03-001
+- Files changed:
+  - Modules/DeployTargets.Smtp.psm1
+```
+
+---
+
+## 5. Lưu ý khi mở rộng
+
+- **Không tự cấp phần mềm CMMI L5**: theo ADR-0003, project không được marketing bản thân là "CMMI L5" hoặc "L5-certified"; appraisal chỉ được bởi Lead Appraiser có sponsorship.
+- **Không self-certifying metric**: không bao giờ set `buildSuccessRate = 100` hoặc metric cố định; chỉ dùng giá trị đo lường thực.
+- **Tách concern**: `_Build`, `_Tests`, `_Sync` staying independent (ADR-0007) — không import module lẫn nhau.

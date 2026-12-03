@@ -123,6 +123,69 @@ foreach ($target in $targets) {
                     $output = ($sshOut | ForEach-Object { "$_" }) -join "`n"
                 }
             }
+            "smtp" {
+                # SMTP deploy target: gửi email thông báo kết quả sync qua SMTP server.
+                # Cấu hình qua gsync.config.json deploy.targets[].smtpHost / smtpPort /
+                # from / to / enableSsl; command dùng làm subject, message dùng làm body.
+                $smtpHost = $target.smtpHost
+                $smtpPort = $target.smtpPort -as [int]
+                if (-not $smtpPort) { $smtpPort = 25 }
+                $from = $target.from
+                $to = $target.to
+                $subject = $command
+                if (-not $subject) { $subject = "gsync deploy: $targetName" }
+                $body = $target.message
+                if (-not $body) { $body = "gsync deploy target '$targetName' completed." }
+                if (-not $smtpHost -or -not $to) {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.smtpIncomplete' -MessageArgs @($targetName)) -Level Warn
+                    $exitCode = 0
+                    $output = 'SMTP target incomplete (host or recipient missing)'
+                }
+                else {
+                    try {
+                        $client = New-Object System.Net.Mail.SmtpClient($smtpHost, $smtpPort)
+                        $client.EnableSsl = [bool]($target.enableSsl -eq $true)
+                        if ($target.smtpUser -and $target.smtpPass) {
+                            $client.Credentials = New-Object System.Net.NetworkCredential($target.smtpUser, $target.smtpPass)
+                        }
+                        $msg = New-Object System.Net.Mail.MailMessage($from, $to, $subject, $body)
+                        $client.Send($msg)
+                        $client.Dispose()
+                        $exitCode = 0
+                        $output = "SMTP mail sent to $to"
+                    }
+                    catch {
+                        $exitCode = -1
+                        $output = $_.Exception.Message
+                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.smtpFailed' -MessageArgs @($targetName, $_.Exception.Message)) -Level Error
+                    }
+                }
+            }
+            "slack" {
+                # Slack deploy target: gửi thông báo qua Slack incoming webhook.
+                # command là webhook URL, message là nội dung thông báo.
+                $uri = $command
+                $message = $target.message
+                if (-not $message) { $message = "gsync deploy: $targetName completed" }
+                if (-not $uri) {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.slackIncomplete' -MessageArgs @($targetName)) -Level Warn
+                    $exitCode = 0
+                    $output = 'Slack target incomplete (webhook URL missing)'
+                }
+                else {
+                    try {
+                        $payload = @{ text = $message } | ConvertTo-Json -Depth 3
+                        $response = Invoke-RestMethod -Uri $uri -Method Post -Body $payload -ContentType 'application/json' -TimeoutSec $timeoutSec
+                        $exitCode = 0
+                        $output = 'Slack message sent'
+                    }
+                    catch {
+                        $exitCode = -1
+                        $output = $_.Exception.Message
+                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.slackFailed' -MessageArgs @($targetName, $_.Exception.Message)) -Level Error
+                    }
+                }
+            }
             default {
                 Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.unknownType' -MessageArgs @($targetName, $targetType)) -Level Warn
                 $exitCode = 0

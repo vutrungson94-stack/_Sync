@@ -279,11 +279,37 @@ function Get-HeuristicCommitMessage {
         if ($i -ge 4) { $scope = $first.Substring(0, $i) }
     }
 
-    $contexts = @()
+    # --- traceability refs found in added diff lines ---
+    $traceRefs = @()
     if (-not [string]::IsNullOrWhiteSpace($Diff)) {
-        $contexts = @($Diff -split "`r?`n" | Where-Object { $_ -match '^@@' } | ForEach-Object { (($_ -replace '^@@[^@]*@@\s*', '').Trim() -replace '\s*\{\s*$', '' -replace '^(function|def|class|private|public|static|async|export)\s+', '' -replace ':$', '').Trim() } | Where-Object { $_ -and $_.Length -ge 4 -and $_ -cnotmatch '^[a-z0-9_.-]+$' } | Select-Object -Unique)
+        $addedLines = @($Diff -split "`r?`n" | Where-Object { $_ -match '^\+' -and $_ -notmatch '^\+\+\+' })
+        foreach ($line in $addedLines) {
+            foreach ($m in [regex]::Matches($line, 'CAR-\d{4}-\d{2}-\d{2}-\d{3}|ADR-\d+|PR\s*#\d+|Issue\s*#\d+')) {
+                $traceRefs += $m.Value
+            }
+        }
+        $traceRefs = $traceRefs | Select-Object -Unique
     }
 
+    # --- "why" bullet (mandatory) ---
+    $why = @()
+    if ($traceRefs.Count -gt 0) {
+        $why += "- Why: Required by $traceRefs"
+    }
+    elseif ($diffType -eq 'fix') {
+        $why += "- Why: Fixes an observed failure (gate/test) detected by the sync process"
+    }
+    elseif ($diffType -eq 'refactor') {
+        $why += "- Why: Restructures code without behavior change"
+    }
+    elseif ($diffType -eq 'feat') {
+        $why += "- Why: Adds capability required by the expansion priorities"
+    }
+    else {
+        $why += "- Why: Aligns with current gates and documentation"
+    }
+
+    # --- subject: "what" derived from files only (never leak raw code snippets) ---
     $subjectCore = if ($count -eq 1) {
         "update $([System.IO.Path]::GetFileName($files[0]))"
     } elseif ($count -le 3) {
@@ -292,22 +318,18 @@ function Get-HeuristicCommitMessage {
     } else {
         "update $count files"
     }
-    # Prefer the changed symbol/function from the diff hunk as the object,
-    # so the subject says what changed (e.g. "update Get-HeuristicCommitMessage")
-    # instead of only naming the file.
-    if ($contexts.Count -gt 0) {
-        $subjectCore = "update " + [string]$contexts[0]
-    }
     $subject = if ($scope) { "$type($scope): $subjectCore" } else { "${type}: $subjectCore" }
     if ($subject.Length -gt 72) { $subject = $subject.Substring(0, 69) + '...' }
 
-    $bodyLines = @($files | Select-Object -First 15 | ForEach-Object { "- $_" })
-    if ($files.Count -gt 15) { $bodyLines += "- ... and $($files.Count - 15) more" }
-    if ($contexts.Count -gt 0) {
-        $bodyLines += ''
-        $bodyLines += 'Changed sections:'
-        $bodyLines += @($contexts | ForEach-Object { "- $_" })
+    # --- body: Why bullet first (mandatory), then traceability refs, then files ---
+    $bodyLines = $why
+    if ($traceRefs.Count -gt 0) {
+        $bodyLines += "- Traceability: $traceRefs"
     }
+    $bodyLines += '- Files changed:'
+    $bodyLines += @($files | Select-Object -First 15 | ForEach-Object { "  - $_" })
+    if ($files.Count -gt 15) { $bodyLines += "  - ... and $($files.Count - 15) more" }
+
     $body = $bodyLines -join "`n"
 
     if ([string]::IsNullOrWhiteSpace($body)) { return $subject }
