@@ -321,5 +321,9 @@
   "gsync.msg.contentGate.accessibilityHeadersMissing": "Thiếu tiêu đề tiếp cận trong {0}: {1}",
   "gsync.msg.contentGate.performanceHeadersMissing": "Thiếu tiêu đề hiệu năng trong {0}: {1}",
   "gsync.msg.contentGate.securityHeadersMissing": "Thiếu tiêu đề bảo mật trong {0}: {1}",
-  "gsync.msg.contentGate.priceInvalid": "Giá không hợp lệ trong {0}"
+  "gsync.msg.contentGate.priceInvalid": "Giá không hợp lệ trong {0}",
+  "gsync.msg.deploy.teamsIncomplete": "Đích Teams '{0}' chưa hoàn chỉnh (thiếu URL webhook).",
+  "gsync.msg.deploy.discordIncomplete": "Đích Discord '{0}' chưa hoàn chỉnh (thiếu URL webhook).",
+  "gsync.msg.deploy.discordFailed": "Đích Discord '{0}' thất bại: {1}",
+  "gsync.msg.deploy.teamsFailed": "Đích Teams '{0}' thất bại: {1}"
 }

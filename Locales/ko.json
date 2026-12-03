@@ -321,5 +321,9 @@
   "gsync.msg.contentGate.accessibilityHeadersMissing": "{0}에 접근성 헤더 없음: {1}",
   "gsync.msg.contentGate.performanceHeadersMissing": "{0}에 성능 헤더 없음: {1}",
   "gsync.msg.contentGate.securityHeadersMissing": "{0}에 보안 헤더 없음: {1}",
-  "gsync.msg.contentGate.priceInvalid": "{0}에 잘못된 가격"
+  "gsync.msg.contentGate.priceInvalid": "{0}에 잘못된 가격",
+  "gsync.msg.deploy.teamsIncomplete": "Teams 대상 '{0}'이(가) 불완전합니다 (Webhook URL 없음).",
+  "gsync.msg.deploy.discordIncomplete": "Discord 대상 '{0}'이(가) 불완전합니다 (Webhook URL 없음).",
+  "gsync.msg.deploy.discordFailed": "Discord 대상 '{0}'이(가) 실패했습니다: {1}",
+  "gsync.msg.deploy.teamsFailed": "Teams 대상 '{0}'이(가) 실패했습니다: {1}"
 }

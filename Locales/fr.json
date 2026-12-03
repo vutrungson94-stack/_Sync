@@ -321,5 +321,9 @@
   "gsync.msg.contentGate.accessibilityHeadersMissing": "En-têtes daccessibilité manquants dans {0}: {1}",
   "gsync.msg.contentGate.performanceHeadersMissing": "En-têtes de performance manquants dans {0}: {1}",
   "gsync.msg.contentGate.securityHeadersMissing": "En-têtes de sécurité manquants dans {0}: {1}",
-  "gsync.msg.contentGate.priceInvalid": "Prix invalide dans {0}"
+  "gsync.msg.contentGate.priceInvalid": "Prix invalide dans {0}",
+  "gsync.msg.deploy.teamsIncomplete": "Cible Teams '{0}' incomplète (URL webhook manquante).",
+  "gsync.msg.deploy.discordIncomplete": "Cible Discord '{0}' incomplète (URL webhook manquante).",
+  "gsync.msg.deploy.discordFailed": "Cible Discord '{0}' a échoué : {1}",
+  "gsync.msg.deploy.teamsFailed": "Cible Teams '{0}' a échoué : {1}"
 }

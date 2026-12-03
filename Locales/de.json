@@ -321,5 +321,9 @@
   "gsync.msg.contentGate.accessibilityHeadersMissing": "Fehlende Accessibility-Header in {0}: {1}",
   "gsync.msg.contentGate.performanceHeadersMissing": "Fehlende Performance-Header in {0}: {1}",
   "gsync.msg.contentGate.securityHeadersMissing": "Fehlende Sicherheitsheader in {0}: {1}",
-  "gsync.msg.contentGate.priceInvalid": "Ungültiger Preis in {0}"
+  "gsync.msg.contentGate.priceInvalid": "Ungültiger Preis in {0}",
+  "gsync.msg.deploy.teamsIncomplete": "Teams-Ziel '{0}' unvollständig (Webhook-URL fehlt).",
+  "gsync.msg.deploy.discordIncomplete": "Discord-Ziel '{0}' unvollständig (Webhook-URL fehlt).",
+  "gsync.msg.deploy.discordFailed": "Discord-Ziel '{0}' fehlgeschlagen: {1}",
+  "gsync.msg.deploy.teamsFailed": "Teams-Ziel '{0}' fehlgeschlagen: {1}"
 }
