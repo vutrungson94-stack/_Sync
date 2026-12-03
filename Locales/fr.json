@@ -315,5 +315,11 @@
   "gsync.msg.licensing.featureDenied": "La fonctionnalité '{0}' nécessite le niveau '{1}' ou supérieur",
   "gsync.err.enterpriseDenied": "Le RBAC d'entreprise a refusé sync:run pour le rôle courant (GSYNC_ROLE).",
   "gsync.metric.ciFailureRate90d": "Taux dechec CI (90j) : {0}% ({1}/{2})",
-  "gsync.metric.testPassRate": "Taux de réussite des tests : {0}% ({1}/{2})"
+  "gsync.metric.testPassRate": "Taux de réussite des tests : {0}% ({1}/{2})",
+  "gsync.msg.contentGate.schemaOrgInvalid": "Données schema.org invalides dans {0}",
+  "gsync.msg.contentGate.priceMissing": "Prix manquant dans {0}",
+  "gsync.msg.contentGate.accessibilityHeadersMissing": "En-têtes daccessibilité manquants dans {0}: {1}",
+  "gsync.msg.contentGate.performanceHeadersMissing": "En-têtes de performance manquants dans {0}: {1}",
+  "gsync.msg.contentGate.securityHeadersMissing": "En-têtes de sécurité manquants dans {0}: {1}",
+  "gsync.msg.contentGate.priceInvalid": "Prix invalide dans {0}"
 }

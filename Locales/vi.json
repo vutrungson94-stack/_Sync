@@ -315,5 +315,11 @@
   "gsync.msg.licensing.featureDenied": "Tính năng '{0}' yêu cầu cấp độ '{1}' trở lên",
   "gsync.err.enterpriseDenied": "RBAC doanh nghiệp đã từ chối sync:run cho vai trò hiện tại (GSYNC_ROLE).",
   "gsync.metric.ciFailureRate90d": "Tỷ lệ thất bại CI (90 ngày): {0}% ({1}/{2})",
-  "gsync.metric.testPassRate": "Tỷ lệ test thành công: {0}% ({1}/{2})"
+  "gsync.metric.testPassRate": "Tỷ lệ test thành công: {0}% ({1}/{2})",
+  "gsync.msg.contentGate.schemaOrgInvalid": "Dữ liệu schema.org không hợp lệ trong {0}",
+  "gsync.msg.contentGate.priceMissing": "Thiếu giá trong {0}",
+  "gsync.msg.contentGate.accessibilityHeadersMissing": "Thiếu tiêu đề tiếp cận trong {0}: {1}",
+  "gsync.msg.contentGate.performanceHeadersMissing": "Thiếu tiêu đề hiệu năng trong {0}: {1}",
+  "gsync.msg.contentGate.securityHeadersMissing": "Thiếu tiêu đề bảo mật trong {0}: {1}",
+  "gsync.msg.contentGate.priceInvalid": "Giá không hợp lệ trong {0}"
 }
