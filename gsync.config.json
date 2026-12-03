@@ -35,7 +35,9 @@
       "Steps/sync-healthcheck.ps1",
       "Steps/sync-remote-check.ps1",
       "Steps/sync-validate-baseline.ps1",
-      "Steps/sync-audit.ps1"
+      "Steps/sync-audit.ps1",
+      "Steps/sync-security-scan.ps1",
+      "Steps/sync-dependency-audit.ps1"
     ],
     "phase": "post-sync"
   },
