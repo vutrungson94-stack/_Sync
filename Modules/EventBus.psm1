@@ -41,6 +41,21 @@ function Remove-BuildEvent {
     $script:EventHandlers[$Name] = @()
 }
 
+# Config-driven enable flag: the operator can turn off the whole bus
+# (event dispatch) without removing subscribers. Defaults to enabled.
+function Test-GSyncEventBusEnabled {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param($State = $null)
+    if (Get-Command Get-ConfigValue -ErrorAction SilentlyContinue) {
+        try {
+            $v = Get-ConfigValue -Path 'eventBus.enabled' -State $State -Default $true
+            return [bool]$v
+        } catch { }
+    }
+    return $true
+}
+
 # Emit an event with data
 function Send-BuildEvent {
     [CmdletBinding()]
@@ -51,7 +66,11 @@ function Send-BuildEvent {
         [string]$TenantId = '',
         [string]$Label = ''
     )
-    
+
+    # Config-driven gate: when eventBus.enabled=false, dispatch is skipped
+    # (best-effort telemetry must never block the sync).
+    if (-not (Test-GSyncEventBusEnabled)) { return }
+
     if ($script:EventHandlers[$Name]) {
         foreach ($handler in $script:EventHandlers[$Name]) {
             try {
@@ -134,6 +153,6 @@ function Send-GSyncEventSafe {
 Export-ModuleMember -Function @(
     'Add-BuildEvent', 'Remove-BuildEvent', 'Send-BuildEvent',
     'Get-SyncEventSubscribers', 'Clear-BuildEvents', 'Get-GSyncEventConstants',
-    'Send-GSyncEventSafe'
+    'Send-GSyncEventSafe', 'Test-GSyncEventBusEnabled'
 )
 

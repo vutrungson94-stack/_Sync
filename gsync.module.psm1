@@ -162,6 +162,18 @@ function Stop-GSyncRun {
     param([int]$Code = 0)
     if (-not $script:GSyncOutcomeRecorded) {
         $status = if ($Code -eq 0) { 'success' } else { 'failure' }
+        # Emit discrete status counters so Prometheus can chart success vs failure
+        if (Get-Command New-SyncMetricCounter -ErrorAction SilentlyContinue) {
+            try {
+                if ($Code -eq 0) {
+                    New-SyncMetricCounter -Name 'gsync_sync_complete_total' -Help 'Total syncs completed successfully' | Out-Null
+                    Add-SyncMetric -Name 'gsync_sync_complete_total' -Value 1 | Out-Null
+                } else {
+                    New-SyncMetricCounter -Name 'gsync_sync_failed_total' -Help 'Total syncs that failed' | Out-Null
+                    Add-SyncMetric -Name 'gsync_sync_failed_total' -Value 1 | Out-Null
+                }
+            } catch { }
+        }
         Add-GSyncOutcomeMetric -Status $status -Config $script:GSyncConfig
         # Enterprise audit is opt-in and best-effort: an audit outage must not
         # change the sync verdict.
@@ -180,6 +192,13 @@ function Stop-GSyncRun {
                 ExitCode      = $Code
                 TenantId      = [string]$script:GSync.TenantId
             } -Source 'gsync'
+        }
+        # Alerting webhook on EVT_SYNC_ERROR: centralized, best-effort
+        # notification so a sync failure always reaches the configured channels.
+        if ($Code -ne 0 -and (Get-Command Send-GSyncNotification -ErrorAction SilentlyContinue)) {
+            try {
+                Send-GSyncNotification -Config $script:GSyncConfig -Status "failure" -Message "gsync sync failed (exit code $Code)" -Data @{ correlationId = [string]$script:GSync.CorrelationId; exitCode = $Code } -ErrorAction SilentlyContinue
+            } catch { }
         }
         $script:GSyncOutcomeRecorded = $true
     }
@@ -216,6 +235,13 @@ function Invoke-GSyncFailureRecovery {
 
 Set-StrictMode -Version 1.0
     Write-Log (Get-LocaleMessage -Key 'gsync.msg.recovery.from' -MessageArgs @($Reason)) -Level Warn
+
+    # Alerting webhook on rollback: notify operators when the rollback machinery engages.
+    if ((Get-Command Send-GSyncNotification -ErrorAction SilentlyContinue) -and $script:GSyncConfig) {
+        try {
+            Send-GSyncNotification -Config $script:GSyncConfig -Status "rollback" -Message "gsync rollback initiated ($Reason)" -Data @{ correlationId = [string]$script:GSync.CorrelationId; reason = $Reason } -ErrorAction SilentlyContinue
+        } catch { }
+    }
 
     if (Get-Command Invoke-GSyncRollback -ErrorAction SilentlyContinue) {
         try { Invoke-GSyncRollback } catch { Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.rollbackFailed' -MessageArgs @("$_")) }
@@ -405,6 +431,14 @@ function Start-GSync {
     [string]$Locale = 'en',
     [string]$CommitMessage = ''
 )
+
+    # Emit sync start metric
+    if (Get-Command New-SyncMetricCounter -ErrorAction SilentlyContinue) {
+        try {
+            New-SyncMetricCounter -Name 'gsync_sync_start_total' -Help 'Total sync starts' | Out-Null
+            Add-SyncMetric -Name 'gsync_sync_start_total' -Value 1 | Out-Null
+        } catch { }
+    }
 
     # Register EventBus subscribers for sync lifecycle events - demonstrates
     # the pub/sub pattern. Subscribers log when lifecycle events fire.

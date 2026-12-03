@@ -64,6 +64,7 @@ function Invoke-SyncSteps {
         }
         $status = 'ok'
         $message = ''
+        $stepStart = Get-Date
         try {
             $null = & $step.Path $context
             $message = Get-LocaleMessage -Key 'gsync.msg.steps.executed' -MessageArgs @($step.Name)
@@ -71,12 +72,21 @@ function Invoke-SyncSteps {
             $status = 'error'
             $message = Get-LocaleMessage -Key 'gsync.msg.steps.failed' -MessageArgs @($step.Name, $_.Exception.Message)
         }
+        $stepEnd = Get-Date
+        $stepDuration = [math]::Round(($stepEnd - $stepStart).TotalSeconds, 3)
+        # Emit per-step duration metric
+        if (Get-Command Set-MetricGauge -ErrorAction SilentlyContinue) {
+            try { Set-MetricGauge -Name "gsync_step_$($step.Name)_duration_seconds" -Value $stepDuration -Labels @{ phase = $Phase } | Out-Null } catch { }
+        }
+        if (Get-Command Add-SyncMetric -ErrorAction SilentlyContinue) {
+            try { Add-SyncMetric -Name 'gsync_step_total' -Value 1 -Labels @{ phase = $Phase; status = $status } | Out-Null } catch { }
+        }
         if ($status -eq 'error') {
             Write-Log $message -Level Warn
         } else {
             Write-Log $message -Level Info
         }
-        $results += [PSCustomObject]@{ Name = $step.Name; Phase = $Phase; Status = $status; Message = $message }
+        $results += [PSCustomObject]@{ Name = $step.Name; Phase = $Phase; Status = $status; Message = $message; DurationSec = $stepDuration }
     }
     return @($results)
 }

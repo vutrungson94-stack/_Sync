@@ -802,6 +802,15 @@
         }
       }
     },
+    "eventBus": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
     "metrics": {
       "type": "object",
       "properties": {
