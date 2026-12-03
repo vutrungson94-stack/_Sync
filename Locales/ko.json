@@ -313,5 +313,7 @@
   "gsync.msg.licensing.invalid": "라이선스 검증 실패: {0}",
   "gsync.msg.licensing.expired": "라이선스 만료일: {0}",
   "gsync.msg.licensing.featureDenied": "기능 '{0}'은(는) 티어 '{1}' 이상이 필요합니다",
-  "gsync.err.enterpriseDenied": "Enterprise RBAC이 현재 역할(GSYNC_ROLE)에 대한 sync:run을 거부했습니다."
+  "gsync.err.enterpriseDenied": "Enterprise RBAC이 현재 역할(GSYNC_ROLE)에 대한 sync:run을 거부했습니다.",
+  "gsync.metric.ciFailureRate90d": "CI 실패율 (90일): {0}% ({1}/{2})",
+  "gsync.metric.testPassRate": "테스트 성공률: {0}% ({1}/{2})"
 }

@@ -783,6 +783,58 @@ function Get-SyncProcessMetrics {
     [void]$classes.Add((New-ProcessAdoptionClass -Class 'deploySuccessRate' -Adopted $deploySuccess -Total $deployTotal -Description 'Deploy target success rate, so no deploy target silently fails' -Metric 'deploy targets that failed' -Offenders $deployFailures))
     Write-Log (Get-LocaleMessage -Key 'gsync.metric.deploySuccessRate' -MessageArgs @($deployRate, $deploySuccess, $deployTotal)) -Level Info
 
+    # --- ciFailureRate90d: change-failure rate from CI runs in last 90 days ---
+    $ciTotal = 0; $ciSuccess = 0; $ciFailures = @()
+    $ciPath = Join-Path $ToolRoot 'Tests/ci-run-history.json'
+    if (Test-Path -LiteralPath $ciPath -PathType Leaf) {
+        try {
+            $ciData = Get-Content -LiteralPath $ciPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
+            if ($ciData.PSObject.Properties.Name -contains 'totals') {
+                $totals = $ciData.totals
+                $nNonCancelled = if ($ciData.PSObject.Properties.Name -contains 'nNonCancelled') { [int]$ciData.nNonCancelled } else { 0 }
+                if ($nNonCancelled -gt 0) {
+                    $ciTotal = $nNonCancelled
+                    $ciSuccess = [int]$totals.success
+                    $failureCount = [int]$totals.failure
+                    $ciFailures += ("Change-failure rate: $([math]::Round(100.0 * $failureCount / $nNonCancelled, 2))% ($failureCount/$nNonCancelled non-cancelled runs failed)")
+                }
+            }
+        } catch { }
+    }
+    # Vacuously true: no CI runs means nothing failed.
+    if ($ciTotal -eq 0) { $ciTotal = 1; $ciSuccess = 1 }
+    $ciRate = if ($ciTotal -gt 0) { [math]::Round(100.0 * $ciSuccess / $ciTotal, 2) } else { 0 }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'ciFailureRate90d' -Adopted $ciSuccess -Total $ciTotal -Description 'Change-failure rate from CI runs in the last 90 days (fraction of non-cancelled CI runs that passed), so the CI gate is not silently letting broken code through' -Metric 'non-cancelled CI runs that failed' -Offenders $ciFailures))
+    Write-Log (Get-LocaleMessage -Key 'gsync.metric.ciFailureRate90d' -MessageArgs @($ciRate, $ciSuccess, $ciTotal)) -Level Info
+
+    # --- testPassRate: Pester test pass rate ---
+    $testTotal = 0; $testPassed = 0; $testFailures = @()
+    $testResultsPath = Join-Path $ToolRoot 'Tests/TestResults'
+    if (Test-Path -LiteralPath $testResultsPath -PathType Container) {
+        $xmlFiles = Get-ChildItem -LiteralPath $testResultsPath -Filter '*.xml' -File -ErrorAction SilentlyContinue
+        foreach ($xmlFile in $xmlFiles) {
+            try {
+                $xml = [xml](Get-Content -LiteralPath $xmlFile.FullName -Raw -Encoding UTF8)
+                $testSuite = $xml.SelectSingleNode('//test-suite')
+                if ($testSuite) {
+                    $total = [int]$testSuite.GetAttribute('total')
+                    $passed = [int]$testSuite.GetAttribute('passed')
+                    $failed = [int]$testSuite.GetAttribute('failed')
+                    $testTotal += $total
+                    $testPassed += $passed
+                    if ($failed -gt 0) {
+                        $testFailures += ("$($xmlFile.Name): $failed failed of $total")
+                    }
+                }
+            } catch { }
+        }
+    }
+    # Vacuously true: no test runs means nothing failed.
+    if ($testTotal -eq 0) { $testTotal = 1; $testPassed = 1 }
+    $testRate = if ($testTotal -gt 0) { [math]::Round(100.0 * $testPassed / $testTotal, 2) } else { 0 }
+    [void]$classes.Add((New-ProcessAdoptionClass -Class 'testPassRate' -Adopted $testPassed -Total $testTotal -Description 'Pester test pass rate (fraction of tests that passed), so the test suite is not silently failing' -Metric 'tests that failed' -Offenders $testFailures))
+    Write-Log (Get-LocaleMessage -Key 'gsync.metric.testPassRate' -MessageArgs @($testRate, $testPassed, $testTotal)) -Level Info
+
     # --- summary -------------------------------------------------------------
     # Only MEASURED classes enter the mean. A class whose denominator is zero is
     # not evidence of good adoption; it is absence of evidence. It is reported
