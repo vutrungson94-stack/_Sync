@@ -308,5 +308,9 @@
   "gsync.msg.crossproject.result": "Cross-project report: {0} project(s), {1} adopted",
   "gsync.err.incidentInputMissing": "Incident input file not found: {0}",
   "gsync.msg.config.overlayInvalid": "Config overlay '{0}' was skipped: {1}",
-  "gsync.err.enterpriseDenied": "Enterprise RBAC denied sync:run for the current role (GSYNC_ROLE)."
+  "gsync.err.enterpriseDenied": "Enterprise RBAC denied sync:run for the current role (GSYNC_ROLE).",
+  "gsync.msg.deploy.smtpIncomplete": "SMTP target '{0}' incomplete (host or recipient missing).",
+  "gsync.msg.deploy.smtpFailed": "SMTP target '{0}' failed: {1}",
+  "gsync.msg.deploy.slackIncomplete": "Slack target '{0}' incomplete (webhook URL missing).",
+  "gsync.msg.deploy.slackFailed": "Slack target '{0}' failed: {1}"
 }

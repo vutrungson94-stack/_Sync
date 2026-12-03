@@ -308,6 +308,10 @@
   "gsync.msg.crossproject.result": "Báo cáo liên dự án: {0} dự án, {1} đã áp dụng",
   "gsync.err.incidentInputMissing": "Không tìm thấy file dữ liệu sự cố: {0}",
   "gsync.msg.config.overlayInvalid": "Đã bỏ qua overlay cấu hình '{0}': {1}",
-  "gsync.err.enterpriseDenied": "RBAC doanh nghiệp đã từ chối sync:run cho vai trò hiện tại (GSYNC_ROLE)."
+  "gsync.err.enterpriseDenied": "RBAC doanh nghiệp đã từ chối sync:run cho vai trò hiện tại (GSYNC_ROLE).",
+  "gsync.msg.deploy.smtpIncomplete": "SMTP target '{0}' incomplete (host or recipient missing).",
+  "gsync.msg.deploy.smtpFailed": "SMTP target '{0}' failed: {1}",
+  "gsync.msg.deploy.slackIncomplete": "Slack target '{0}' incomplete (webhook URL missing).",
+  "gsync.msg.deploy.slackFailed": "Slack target '{0}' failed: {1}"
 }
 

@@ -308,5 +308,9 @@
   "gsync.msg.crossproject.result": "Cross-project 보고서: {0}개 프로젝트, {1}개 채택됨",
   "gsync.err.incidentInputMissing": "사건 입력 파일을 찾을 수 없습니다: {0}",
   "gsync.msg.config.overlayInvalid": "구성 오버레이 '{0}'이(가) 건너뜀되었습니다: {1}",
-  "gsync.err.enterpriseDenied": "Enterprise RBAC이 현재 역할(GSYNC_ROLE)에 대한 sync:run을 거부했습니다."
+  "gsync.err.enterpriseDenied": "Enterprise RBAC이 현재 역할(GSYNC_ROLE)에 대한 sync:run을 거부했습니다.",
+  "gsync.msg.deploy.smtpIncomplete": "SMTP target '{0}' incomplete (host or recipient missing).",
+  "gsync.msg.deploy.smtpFailed": "SMTP target '{0}' failed: {1}",
+  "gsync.msg.deploy.slackIncomplete": "Slack target '{0}' incomplete (webhook URL missing).",
+  "gsync.msg.deploy.slackFailed": "Slack target '{0}' failed: {1}"
 }
