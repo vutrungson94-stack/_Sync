@@ -414,7 +414,11 @@
       "provider": "env"
     },
     "licensing": {
-      "provider": "local"
+      "enabled": true,
+      "provider": "local",
+      "tier": "community",
+      "features": ["*"],
+      "keyFile": "config/license.key"
     },
     "rbac": {
       "enabled": false,

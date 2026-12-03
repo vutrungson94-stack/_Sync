@@ -308,6 +308,11 @@
   "gsync.msg.crossproject.result": "Báo cáo liên dự án: {0} dự án, {1} đã áp dụng",
   "gsync.err.incidentInputMissing": "Không tìm thấy file dữ liệu sự cố: {0}",
   "gsync.msg.config.overlayInvalid": "Đã bỏ qua overlay cấu hình '{0}': {1}",
+  "gsync.msg.licensing.enabled": "Cấp phép doanh nghiệp đã bật (nhà cung cấp: {0}, cấp độ: {1})",
+  "gsync.msg.licensing.disabled": "Cấp phép doanh nghiệp đã tắt",
+  "gsync.msg.licensing.invalid": "Xác thực giấy phép thất bại: {0}",
+  "gsync.msg.licensing.expired": "Giấy phép hết hạn vào {0}",
+  "gsync.msg.licensing.featureDenied": "Tính năng '{0}' yêu cầu cấp độ '{1}' trở lên",
   "gsync.err.enterpriseDenied": "RBAC doanh nghiệp đã từ chối sync:run cho vai trò hiện tại (GSYNC_ROLE)."
 }
 

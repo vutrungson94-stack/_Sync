@@ -308,6 +308,11 @@
   "gsync.msg.crossproject.result": "跨项目报告: {0} 个项目，{1} 个已采用",
   "gsync.err.incidentInputMissing": "未找到事件输入文件: {0}",
   "gsync.msg.config.overlayInvalid": "已跳过配置覆盖 '{0}': {1}",
+  "gsync.msg.licensing.enabled": "企业许可已启用 (提供商: {0}, 层级: {1})",
+  "gsync.msg.licensing.disabled": "企业许可已禁用",
+  "gsync.msg.licensing.invalid": "许可证验证失败: {0}",
+  "gsync.msg.licensing.expired": "许可证于 {0} 过期",
+  "gsync.msg.licensing.featureDenied": "功能 '{0}' 需要层级 '{1}' 或更高",
   "gsync.err.enterpriseDenied": "企业 RBAC 已拒绝当前角色 (GSYNC_ROLE) 执行 sync:run。"
 }
 
