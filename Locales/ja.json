@@ -321,5 +321,9 @@
   "gsync.msg.contentGate.accessibilityHeadersMissing": "{0} にアクセシビリティヘッダーなし: {1}",
   "gsync.msg.contentGate.performanceHeadersMissing": "{0} にパフォーマンスヘッダーなし: {1}",
   "gsync.msg.contentGate.securityHeadersMissing": "{0} にセキュリティヘッダーなし: {1}",
-  "gsync.msg.contentGate.priceInvalid": "{0} に無効な価格"
+  "gsync.msg.contentGate.priceInvalid": "{0} に無効な価格",
+  "gsync.msg.deploy.teamsIncomplete": "Teamsターゲット '{0}' が不完全です (Webhook URLがありません).",
+  "gsync.msg.deploy.discordIncomplete": "Discordターゲット '{0}' が不完全です (Webhook URLがありません).",
+  "gsync.msg.deploy.discordFailed": "Discordターゲット '{0}' が失敗しました: {1}",
+  "gsync.msg.deploy.teamsFailed": "Teamsターゲット '{0}' が失敗しました: {1}"
 }

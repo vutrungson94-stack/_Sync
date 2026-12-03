@@ -341,6 +341,20 @@
         "command": "https://example.invalid/slack-webhook",
         "message": "gsync sync completed",
         "onFailure": "continue"
+      },
+      {
+        "name": "teams-ops",
+        "type": "teams",
+        "command": "https://example.invalid/teams-webhook",
+        "message": "gsync sync completed",
+        "onFailure": "continue"
+      },
+      {
+        "name": "discord-ops",
+        "type": "discord",
+        "command": "https://example.invalid/discord-webhook",
+        "message": "gsync sync completed",
+        "onFailure": "continue"
       }
     ]
   },

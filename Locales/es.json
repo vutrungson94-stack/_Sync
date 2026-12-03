@@ -321,5 +321,9 @@
   "gsync.msg.contentGate.accessibilityHeadersMissing": "Faltan encabezados de accesibilidad en {0}: {1}",
   "gsync.msg.contentGate.performanceHeadersMissing": "Faltan encabezados de rendimiento en {0}: {1}",
   "gsync.msg.contentGate.securityHeadersMissing": "Faltan encabezados de seguridad en {0}: {1}",
-  "gsync.msg.contentGate.priceInvalid": "Precio inválido en {0}"
+  "gsync.msg.contentGate.priceInvalid": "Precio inválido en {0}",
+  "gsync.msg.deploy.teamsIncomplete": "Objetivo Teams '{0}' incompleto (falta URL de webhook).",
+  "gsync.msg.deploy.discordIncomplete": "Objetivo Discord '{0}' incompleto (falta URL de webhook).",
+  "gsync.msg.deploy.discordFailed": "Objetivo Discord '{0}' falló: {1}",
+  "gsync.msg.deploy.teamsFailed": "Objetivo Teams '{0}' falló: {1}"
 }

@@ -186,6 +186,56 @@ foreach ($target in $targets) {
                     }
                 }
             }
+            "teams" {
+                # Microsoft Teams deploy target: gửi thông báo qua Teams incoming webhook.
+                # command là webhook URL, message là nội dung thông báo (MessageCard format).
+                $uri = $command
+                $message = $target.message
+                if (-not $message) { $message = "gsync deploy: $targetName completed" }
+                if (-not $uri) {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.teamsIncomplete' -MessageArgs @($targetName)) -Level Warn
+                    $exitCode = 0
+                    $output = 'Teams target incomplete (webhook URL missing)'
+                }
+                else {
+                    try {
+                        $payload = @{ title = "gsync deploy: $targetName"; text = $message } | ConvertTo-Json -Depth 3
+                        $response = Invoke-RestMethod -Uri $uri -Method Post -Body $payload -ContentType 'application/json' -TimeoutSec $timeoutSec
+                        $exitCode = 0
+                        $output = 'Teams message sent'
+                    }
+                    catch {
+                        $exitCode = -1
+                        $output = $_.Exception.Message
+                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.teamsFailed' -MessageArgs @($targetName, $_.Exception.Message)) -Level Error
+                    }
+                }
+            }
+            "discord" {
+                # Discord deploy target: gửi thông báo qua Discord webhook.
+                # command là webhook URL, message là nội dung thông báo.
+                $uri = $command
+                $message = $target.message
+                if (-not $message) { $message = "gsync deploy: $targetName completed" }
+                if (-not $uri) {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.discordIncomplete' -MessageArgs @($targetName)) -Level Warn
+                    $exitCode = 0
+                    $output = 'Discord target incomplete (webhook URL missing)'
+                }
+                else {
+                    try {
+                        $payload = @{ content = $message } | ConvertTo-Json -Depth 3
+                        $response = Invoke-RestMethod -Uri $uri -Method Post -Body $payload -ContentType 'application/json' -TimeoutSec $timeoutSec
+                        $exitCode = 0
+                        $output = 'Discord message sent'
+                    }
+                    catch {
+                        $exitCode = -1
+                        $output = $_.Exception.Message
+                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.discordFailed' -MessageArgs @($targetName, $_.Exception.Message)) -Level Error
+                    }
+                }
+            }
             default {
                 Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.unknownType' -MessageArgs @($targetName, $targetType)) -Level Warn
                 $exitCode = 0
