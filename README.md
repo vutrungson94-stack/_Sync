@@ -23,6 +23,9 @@ Works on Windows, Linux, and macOS with PowerShell 5.1+ / pwsh 7+.
 - **Multi-language plugins**: Cpp, Csharp, Dotnet, Go, Java, Kotlin, Node, Php, Python, Ruby, Rust
 - **Sync steps**: sync-healthcheck, sync-remote-check, sync-validate-baseline, sync-audit, sync-precommit-check
 - **Locales**: de, en, es, fr, ja, ko, vi, zh (key parity 1.0)
+- **Multi-repo scale**: runspace pool (hàng trăm repo), state sharding, event-log rotation
+- **CI hardening**: PS 5.1 BOM guard, auto-PR tự động, cancel-in-progress false
+- **Metrics file export**: `Export-SyncMetricsFile` (JSONL bền vững, gộp nhiều worker)
 
 ## Quick Start
 
@@ -57,7 +60,6 @@ Works on Windows, Linux, and macOS with PowerShell 5.1+ / pwsh 7+.
 | `-LogLevel`       | Logging: `Error`, `Warn`, `Info`, `Debug`           |
 | `-CommitMessage`  | Use this commit message instead of AI/heuristic (skips prompt) |
 | `-SelfTest`       | Run all self-test gates and exit                    |
-| `-CreateSnapshot` | Take a working-tree snapshot before commit (opt-in) |
 | `-CreateSnapshot` | Take a working-tree snapshot before commit (opt-in) |
 
 ## Running From a Parent Folder
@@ -159,7 +161,6 @@ _Sync/
 │   ├── ProcessControl.psm1   # incident feed, p-chart, SLO
 │   ├── CrossProject.psm1   # report-only cross-project adoption
 │   ├── PluginRegistry.psm1   # flat + prefixed plugin contracts
-│   ├── ProcessControl.psm1
 │   ├── SupplyChain.psm1    # CycloneDX 1.5 SBOM
 │   └── ... (34 more)
 ├── Plugins/               # 14 plugins (3 transport / 11 language)
@@ -180,10 +181,10 @@ _Sync/
 │   ├── sync-remote-check.ps1
 │   ├── sync-validate-baseline.ps1
 │   └── sync-audit.ps1
-├── Steps/
 ├── Locales/               # 8 locales (de, en, es, fr, ja, ko, vi, zh)
 ├── Enterprise/            # 6 adapters + 6 contracts (Auth, Audit, Secrets, Licensing, Tenancy, API)
-├── Tests/                 # 56 test files, 372 tests, 0 failed
+├── Tools/                 # Check-Bom.ps1 (BOM guard)
+├── Tests/                 # 57 test files, 406 tests, 0 failed
 ├── .github/workflows/gsync.yml   # CI matrix (10 jobs)
 ├── README.md
 ├── Sync.psd1

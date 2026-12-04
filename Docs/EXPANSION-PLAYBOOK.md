@@ -251,10 +251,22 @@ feat(config): add smtp deploy target
 | Việc | File | Ghi chú |
 |---|---|---|
 | `Invoke-GSyncFailureRecovery` đọc `$script:GSyncConfig` chưa set (StrictMode throw) | `gsync.module.psm1` | Khởi tạo `$script:GSyncConfig = $null` top-level. |
-| ConfigKeys gate không nhận quoted dotted-path `'eventBus.enabled'` | `Tests/ConfigKeys.Tests.ps1` | Thêm nhận `'name.` / `"name.`; hết false-positive `eventBus`. |
+| ConfigKeys gate không nhận quoted dotted-path `'eventBus.enabled'` | `Tests/ConfigKeys.Tests.ps1` | Thêm nhận `'name.` / `"name.` + nested `[name.` / `name]` / `name)`; hết false-positive `eventBus`. |
 | RbacProvider test dùng storePath tương đối theo CWD | `Tests/EnterpriseRbac.Tests.ps1` | storePath tuyệt đối theo `$PSScriptRoot` (CWD-independent khi chạy qua gtest). |
+| `RestoreSnapshot` chạy `git reset --hard` trên CWD lạ (mất thay đổi chưa commit) | `Core/SyncRollback.psm1` | Chỉ chạy git ops khi CWD khớp `snapshot.WorkingDir`. |
+| Deploy type enum thiếu `teams`/`discord` | `gsync.config.schema.json` + `Tests/ConfigSchemaSync.Tests.ps1` | Thêm enum + gate falsifiability. |
+| PS 5.1 parse fail do non-ASCII không BOM | `gsync.module.psm1` + `Tools/Check-Bom.ps1` | Thêm BOM + guard CI. |
 
-### 6.3. Hoãn — cố ý chưa làm (ghi chú để sau này đụng tới)
+### 6.3. Nâng cấp nhỏ (đã làm 2026-12-04)
+
+| Việc | File | Ghi chú |
+|---|---|---|
+| `Export-SyncMetricsFile` (JSONL bền vững) | `Modules/Metrics.psm1` | Thay in-memory; gộp được nhiều worker. |
+| BOM cho 36 file test/config non-ASCII | `Tools/Check-Bom.ps1 -Fix` | Entry/module bắt buộc; test/config giờ cũng có. |
+| Auto-PR resilient + checkout v7 | `.github/workflows/auto-pr-merge.yml` | `gh` có sẵn + `|| true`; hết warning Node.js. |
+| `can_approve_pull_request_reviews=true` + `cancel-in-progress=false` | repo setting + `gsync.yml` | CI tự động hoàn toàn, không hủy commit. |
+
+### 6.4. Hoãn — cố ý chưa làm (ghi chú để sau này đụng tới)
 
 | Mã | Hướng | Lý do hoãn | Điều kiện để làm |
 |---|---|---|---|
@@ -262,7 +274,8 @@ feat(config): add smtp deploy target
 | 2e | **Control plane HTTP** (`Start-ApiServer` là stub) | Cần listener + auth + TLS + persist job | Chỉ khi 2b được yêu cầu. |
 | 3a | **Bỏ ràng buộc PS 5.1** | Ràng buộc **vận hành**, không phải kỹ thuật | Xác nhận không còn consumer chạy PS 5.1. |
 
-### 6.4. Cảnh báo vận hành
+### 6.5. Cảnh báo vận hành
 
-- `_Sync` test suite (chạy qua `_Tests -Project _Sync`) có test `Restore-SyncSnapshot` chạy `git reset --hard` trên **CWD**; nếu chạy khi CWD là repo thật và có thay đổi chưa commit → **mất thay đổi**. **Commit trước khi chạy full suite.**
+- `Restore-SyncSnapshot` đã được vá (chỉ chạy git ops khi CWD khớp `snapshot.WorkingDir`), nhưng **vẫn nên commit trước khi chạy full suite** để an toàn.
 - gtest report writer có thể crash (0x1B) khi output chứa ANSI; không ảnh hưởng verdict test.
+- Push nhiều commit liên tiếp: mỗi commit có run CI riêng (cancel-in-progress=false), chạy tuần tự — không mất commit nhưng CI lâu hơn; batch commit để nhanh.
