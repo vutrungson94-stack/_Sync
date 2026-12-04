@@ -14,12 +14,12 @@ about future runs.
 
 | Item | Value | Artifact |
 |---|---|---|
-| Pester suite | 372 passed / 0 failed / 0 skipped, 56 test files | `Tests/process-baseline.json` |
+| Pester suite | 406 passed / 0 failed / 0 skipped, 57 test files | `Tests/process-baseline.json` |
 | SelfTest | 12 gates PASSED (parse, config, module, dependencies, event-contract, commands, process-metrics, process-control, qpm, slo, PSScriptAnalyzer) | `gsync.ps1 -SelfTest` |
 | Adoption floors | `platformPathLiterals 119/119`, `localeKeyWiring 350/350`, `i18nProseCoverage 284/284` | SelfTest output + `Tests/process-baseline.json` |
 | Command coverage | measured 58.11%, floor 55 (raise-only) | `Tests/process-baseline.json` |
 | CI | 10/10 jobs green, run #123 | `.github/workflows/gsync.yml`, GitHub Actions |
-| Runtimes | pwsh 372/372; Windows PowerShell 5.1 358 pass / 0 fail / 2 skip | `ps51-suite` CI job |
+| Runtimes | pwsh 406/406; Windows PowerShell 5.1 358 pass / 0 fail / 2 skip | `ps51-suite` CI job |
 | Ledgers | `Tests/qpm-ledger.json` (escaped defects with closure), `Tests/car-ledger.json` (2 verified CARs), `Tests/flake-ledger.json` (0 open) | `Tests/` |
 | SBOM / provenance | CycloneDX 1.5, 3 real components, provenance generated at run time | `build-reports/gsync-sbom.json`, `Modules/SupplyChain.psm1` |
 

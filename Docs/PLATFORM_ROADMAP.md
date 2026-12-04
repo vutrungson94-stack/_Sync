@@ -17,7 +17,7 @@
 | 2 | Enterprise Alignment | `Modules/EventBus.psm1`, `Modules/Config.psm1` | ✅ Complete | 20 event constants, error-isolated dispatch, config-driven hooks, plugin contract validation |
 | 3 | Observability & Security | `Modules/Metrics.psm1`, `Modules/Security.psm1`, `Modules/Alerting.psm1` | ✅ Complete | Metrics wired + OTLP + HTTP server; DPAPI/AES stubs; Alerting (webhook/Slack/Teams/SMTP) |
 | 4 | Extensibility | `Modules/PluginRegistry.psm1`, `Modules/DeployTargets.psm1`, `Modules/MultiRepo.psm1` | ✅ Complete | Plugin registry, deploy targets (script/http/SSH), multi-repo (git + pipeline mode), 11 plugins |
-| 5 | CI/CD & Verification | `.github/workflows/gsync.yml`, `Run-Tests.ps1` | ✅ Complete | CI 10 jobs; Pester 372 tests; container cache; Windows suite job |
+| 5 | CI/CD & Verification | `.github/workflows/gsync.yml`, `Run-Tests.ps1` | ✅ Complete | CI 10 jobs; Pester 406 tests; container cache; Windows suite job; PS5.1 smoke; auto-PR tự động |
 | 6 | Final Polish | `Docs/*`, `Enterprise/*` | ✅ Complete | Enterprise skeleton (ADR-0005), CMMI L4 + L5-local, all docs updated |
 
 ---
@@ -47,7 +47,7 @@
 - `gsync.module.psm1` — registered DeployTargets.psm1 + MultiRepo.psm1
 - `gsync.config.json` — added multiRepo + enterprise sections
 - `gsync.config.schema.json` — added multiRepo + enterprise properties
-- `.github/workflows/gsync.yml` — Docker cache, timeout 15min, continue-on-error, Windows suite job, cancel-in-progress true
+- `.github/workflows/gsync.yml` — Docker cache, timeout 15min, continue-on-error, Windows suite job, cancel-in-progress false (không hủy commit)
 - `.gitattributes` — explicit EOL rules (no more CRLF warnings)
 - `Tests/process-baseline.json` — updated fingerprints (119/119, 310/310, 284/284)
 - `Docs/CMMI-L5-Assessment.md` — updated test counts and metrics
@@ -62,10 +62,10 @@
 ## Test Status
 
 ```
-Tests Passed: 372, Failed: 0, Skipped: 0
+Tests Passed: 406, Failed: 0, Skipped: 0
 ```
 
-CI: 10/10 jobs green (run #123, 2026-12-02).
+CI: 10/10 jobs green (2026-12-04). Windows PowerShell 5.1 smoke xanh (BOM guard).
 
 ---
 
@@ -92,7 +92,7 @@ Thứ tự verify bắt buộc: **`_Tests` trước → `_Sync` sau**.
 | Enterprise skeleton is not a product | Clearly documented as skeleton; ADR-0005 |
 | CMMI L5 not achievable in-repo | ADR-0003 forbids self-certification |
 
-**Last Updated: 2026-11-19**
+**Last Updated: 2026-12-04**
 **Reviewer: Kilo**
 
 ## Ghi chú đóng (26/11/2026)
