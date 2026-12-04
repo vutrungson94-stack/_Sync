@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 # gsync.module.psm1
 #
 # Locale keys used across modules (must appear in production code for
