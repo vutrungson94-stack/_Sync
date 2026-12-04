@@ -769,7 +769,9 @@
                   "ssh",
                   "notify",
                   "smtp",
-                  "slack"
+                  "slack",
+                  "teams",
+                  "discord"
                 ]
               },
               "command": {
