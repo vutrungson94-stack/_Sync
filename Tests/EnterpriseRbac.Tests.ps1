@@ -53,6 +53,10 @@ Describe "Enterprise RBAC - Contract" {
 
 Describe "Enterprise RBAC - Adapter (RbacProvider)" {
     BeforeEach {
+        # Absolute store path resolved from this file ($PSScriptRoot = <repo>/_Sync/Tests),
+        # so the test is CWD-independent: gtest runs the suite from a different working
+        # directory, and a relative 'config/rbac-roles.json' would not resolve there.
+        $script:rbacStore = Join-Path (Split-Path $PSScriptRoot -Parent) 'config/rbac-roles.json'
         $script:cfg = @{
             enterprise = @{
                 enabled = $true
@@ -62,7 +66,7 @@ Describe "Enterprise RBAC - Adapter (RbacProvider)" {
                     customRoles = @(
                         @{ name = 'ci-bot'; permissions = @('sync:run', 'config:read', 'metrics:read') }
                     )
-                    storePath = 'config/rbac-roles.json'
+                    storePath = $script:rbacStore
                 }
             }
         }

@@ -35,6 +35,24 @@ $script:SyncEventNames = @{
     PluginLoaded        = 'gsync.plugin.loaded'
 }
 
+# Rotate the event log before appending, reusing logging.maxLogFiles /
+# logging.maxLogSizeMB. Best effort: never let rotation break event logging.
+function Invoke-SyncEventLogRotation {
+    param([string]$LogPath)
+    try {
+        if ([string]::IsNullOrWhiteSpace($LogPath)) { return }
+        $maxFiles = 10
+        $maxSizeMB = 50
+        if (Get-Command Get-ConfigValue -ErrorAction SilentlyContinue) {
+            $maxFiles = [int](Get-ConfigValue -Path 'logging.maxLogFiles' -Default 10)
+            $maxSizeMB = [int](Get-ConfigValue -Path 'logging.maxLogSizeMB' -Default 50)
+        }
+        if (Get-Command Invoke-GSyncLogFileRotation -ErrorAction SilentlyContinue) {
+            Invoke-GSyncLogFileRotation -LogPath $LogPath -MaxFiles $maxFiles -MaxSizeMB $maxSizeMB
+        }
+    } catch { }
+}
+
 if ($PSVersionTable.PSVersion.Major -ge 7) {
     class SyncEventManager {
         [string]$LogPath
@@ -59,6 +77,7 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
             $timestamp = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             $logDir = Split-Path $this.LogPath -Parent
             if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+            Invoke-SyncEventLogRotation -LogPath $this.LogPath
             $logEntry = "[$timestamp] EVENT: $eventName | DATA: $($data | ConvertTo-Json -Compress)"
             $logEntry | Out-File -FilePath $this.LogPath -Append -Encoding utf8
         }
@@ -67,6 +86,7 @@ if ($PSVersionTable.PSVersion.Major -ge 7) {
             $timestamp = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
             $logDir = Split-Path $this.LogPath -Parent
             if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+            Invoke-SyncEventLogRotation -LogPath $this.LogPath
             $srcText = if ($null -ne $eventSource) { $eventSource.ToString() } else { '' }
             $dataJson = $($data | ConvertTo-Json -Compress)
             $logEntry = "[$timestamp] EVENT: $eventName | SOURCE: $srcText | DATA: $dataJson"
@@ -132,6 +152,7 @@ function New-SyncEventManager {
         param([string]$eventName, $data, $eventSource = $null)
         $logDir = Split-Path $this.LogPath -Parent
         if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir -Force | Out-Null }
+        Invoke-SyncEventLogRotation -LogPath $this.LogPath
         $timestamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
         $srcText = if ($null -ne $eventSource) { [string]$eventSource } else { '' }
         $dataJson = $data | ConvertTo-Json -Compress

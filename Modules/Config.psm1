@@ -365,12 +365,39 @@ function Test-GSyncConfig {
     }
     
     if (Get-Command Test-Json -ErrorAction SilentlyContinue) {
+        # In-process memoisation: Test-Json compiles the schema on every call and
+        # the config file is read several times per run. Cache the verdict keyed
+        # by a hash of the config JSON plus the schema's size+mtime (so a changed
+        # schema invalidates the cache without re-reading it). Per-process only;
+        # a fresh process starts cold, so this is always correct.
+        if (-not $script:ConfigValidationCache) { $script:ConfigValidationCache = @{} }
+        $cacheKey = $null
         try {
             $json = $Config | ConvertTo-Json -Depth 10
+            $schemaStamp = ''
+            if (Test-Path -LiteralPath $SchemaPath -PathType Leaf) {
+                $fi = Get-Item -LiteralPath $SchemaPath
+                $schemaStamp = "$($fi.Length):$($fi.LastWriteTimeUtc.Ticks)"
+            }
+            $sha = [System.Security.Cryptography.SHA256]::Create()
+            try {
+                $hash = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($json + '|' + $schemaStamp))
+                $cacheKey = ([System.BitConverter]::ToString($hash) -replace '-', '').ToLowerInvariant()
+            } finally { $sha.Dispose() }
+            if ($script:ConfigValidationCache.ContainsKey($cacheKey)) {
+                if ($script:ConfigValidationCache[$cacheKey]) {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.config.schemaPassed') -Level Info
+                    return $true
+                }
+                Write-ConfigError "Config validation failed (cached)."
+                return $false
+            }
             $null = $json | Test-Json -SchemaFile $SchemaPath -ErrorAction Stop
+            $script:ConfigValidationCache[$cacheKey] = $true
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.config.schemaPassed') -Level Info
             return $true
         } catch {
+            if ($cacheKey) { $script:ConfigValidationCache[$cacheKey] = $false }
             Write-ConfigError "Config validation failed: $($_.Exception.Message)"
             return $false
         }

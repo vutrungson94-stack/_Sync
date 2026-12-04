@@ -59,6 +59,11 @@ BeforeAll {
             if ($SourceText.Contains('"' + $name + '"')) { continue }
             if ($SourceText.Contains('.' + $name)) { continue }
             if ($SourceText.Contains('[' + $name + ']')) { continue }
+            # Quoted dotted path, e.g. Get-ConfigValue -Path 'eventBus.enabled':
+            # the section name is followed by a dot INSIDE the quotes, so the
+            # exact `'name'` / `.name` checks above miss it.
+            if ($SourceText.Contains("'" + $name + ".")) { continue }
+            if ($SourceText.Contains('"' + $name + ".")) { continue }
             $dead.Add($name)
         }
         return @($dead)

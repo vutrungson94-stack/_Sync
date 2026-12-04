@@ -17,11 +17,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup gh CLI
-        uses: actions/setup-gh@v1
-
+      # `gh` is preinstalled on GitHub-hosted runners; no setup action needed.
+      # GH_TOKEN authenticates the gh CLI using the workflow's GITHUB_TOKEN.
       - name: Create PR if not exists
         id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           BRANCH="${GITHUB_REF#refs/heads/}"
           PR_EXISTS=$(gh pr list --head "$BRANCH" --json number --jq '.[0].number' 2>/dev/null || echo "")
@@ -32,6 +33,8 @@ jobs:
           fi
 
       - name: Enable auto-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           BRANCH="${GITHUB_REF#refs/heads/}"
           gh pr merge --auto --squash "$BRANCH"

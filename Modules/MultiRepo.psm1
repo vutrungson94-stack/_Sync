@@ -163,7 +163,16 @@ $script:SyncOneRepo = {
                 $message = 'pipeline mode: gsync.ps1 not found'
             }
             else {
-                $exe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path
+                # Resolve the real PowerShell host. (Get-Process -Id $PID).Path is
+                # the dotnet host when pwsh runs as `dotnet pwsh.dll`, and
+                # `dotnet -File ...` fails. Prefer the pwsh binary next to $PSHOME,
+                # which is correct inside a runspace pool (in-process) and a
+                # Start-Job child alike.
+                $exe = $null
+                foreach ($cand in @((Join-Path $PSHOME 'pwsh.exe'), (Join-Path $PSHOME 'pwsh'))) {
+                    if (Test-Path -LiteralPath $cand) { $exe = $cand; break }
+                }
+                if (-not $exe) { $exe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path }
                 if (-not $exe) { $exe = 'pwsh' }
                 $null = & $exe -NoProfile -NonInteractive -File $GsyncScript -Project $RepoPath -Yes 2>&1
                 $code = $LASTEXITCODE
@@ -231,16 +240,36 @@ $script:SyncOneRepo = {
                         # exact local+remote commit recorded by the previous run
                         # needs no pull. This is safe because it runs AFTER fetch;
                         # a repo whose remote moved is not skipped.
-                        if ($Resume -and $StatePath -and (Test-Path -LiteralPath $StatePath -PathType Leaf) -and $localSha -and $remoteSha) {
+                        if ($Resume -and $StatePath -and $localSha -and $remoteSha) {
                             try {
-                                $stateObj = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
                                 $key = ([string]$RepoPath).TrimEnd([char]92, [char]47).ToLowerInvariant()
-                                $entry = $null
-                                if ($stateObj -and $stateObj.repos) {
-                                    $entry = @($stateObj.repos.PSObject.Properties | Where-Object { $_.Name -eq $key }) | Select-Object -First 1
+                                # Sharded per-repo state first: a worker reads only
+                                # its own small file, so resume cost is O(1) in the
+                                # number of repositories. Fall back to the aggregate
+                                # file for backward compatibility.
+                                $entryValue = $null
+                                $shardDir = Join-Path (Split-Path $StatePath -Parent) '.gsync-multirepo.state.d'
+                                $shardFile = ''
+                                if (Test-Path -LiteralPath $shardDir -PathType Container) {
+                                    $sha = [System.Security.Cryptography.SHA256]::Create()
+                                    try {
+                                        $hash = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($key))
+                                        $shardName = ([System.BitConverter]::ToString($hash) -replace '-', '').Substring(0, 16).ToLowerInvariant() + '.json'
+                                        $shardFile = Join-Path $shardDir $shardName
+                                    } finally { $sha.Dispose() }
                                 }
-                                if ($entry -and $entry.Value -and $entry.Value.status -eq 'ok' -and
-                                    $entry.Value.commit -eq $localSha -and $entry.Value.remoteCommit -eq $remoteSha) {
+                                if ($shardFile -and (Test-Path -LiteralPath $shardFile -PathType Leaf)) {
+                                    $entryValue = (Get-Content -LiteralPath $shardFile -Raw -Encoding UTF8 | ConvertFrom-Json)
+                                }
+                                elseif (Test-Path -LiteralPath $StatePath -PathType Leaf) {
+                                    $stateObj = Get-Content -LiteralPath $StatePath -Raw -Encoding UTF8 | ConvertFrom-Json
+                                    if ($stateObj -and $stateObj.repos) {
+                                        $entry = @($stateObj.repos.PSObject.Properties | Where-Object { $_.Name -eq $key }) | Select-Object -First 1
+                                        if ($entry) { $entryValue = $entry.Value }
+                                    }
+                                }
+                                if ($entryValue -and $entryValue.status -eq 'ok' -and
+                                    $entryValue.commit -eq $localSha -and $entryValue.remoteCommit -eq $remoteSha) {
                                     $status = 'skipped'
                                     $message = 'resume: already synced at recorded commit'
                                 }
@@ -467,69 +496,91 @@ function Start-MultiRepoSync {
         }
         catch { $spanId = '' }
     }
-    # A plain array, not List[object]: piping a List into Wait-Job binds the
-    # list itself to -Job and fails with "Argument types do not match".
+    # A runspace pool, not one Start-Job per repository: a Start-Job runspace
+    # (effectively a child process) per repo does not scale to large batches,
+    # because spawn/serialise cost dwarfs the git work. A pool reuses a fixed
+    # number of runspaces (MaxParallel), so hundreds of repositories cost the
+    # same as MaxParallel workers. The worker scriptblock is self-contained, so
+    # it runs unchanged inside a pool runspace.
     $jobs = @()
-    $jobRepo = @{}
     # A fixed 10-minute ceiling broke large batches; derive it from the
-    # configured per-repo timeout, the concurrency and the batch size.
+    # configured per-repo timeout, the concurrency and the batch size. It is a
+    # hard ceiling; each job also has its own per-repo timeout below.
     $statePath = Join-Path $RootRepoPath '.gsync-multirepo.state.json'
     $deadlineMinutes = [math]::Max(5, [math]::Ceiling(([int]$cfg['TimeoutSec'] * $repos.Count) / ([math]::Max(1, [int]$MaxParallel) * 60)) + 2)
     $deadline = (Get-Date).AddMinutes($deadlineMinutes)
 
-    foreach ($repo in $repos) {
-        if ($cfg['FailFast'] -and @($results | Where-Object { $_.Status -eq 'error' }).Count -gt 0) { break }
-        $repoMode = $mode
-        $repoPull = $PullMode
-        $repoKey = ([string]$repo).TrimEnd($sep1, $sep2).ToLowerInvariant()
-        # A basename override is machine-independent: the same config can be
-        # committed and used from another checkout with a different drive/root.
-        $baseKey = ([string](Split-Path -Leaf ([string]$repo))).ToLowerInvariant()
-        $ov = $null
-        if ($overrides.ContainsKey($repoKey)) { $ov = $overrides[$repoKey] }
-        elseif ($overrides.ContainsKey($baseKey)) { $ov = $overrides[$baseKey] }
-        if ($ov) {
-            if ($ov.mode) { $repoMode = [string]$ov.mode }
-            if ($ov.pullMode) { $repoPull = [string]$ov.pullMode }
-        }
-        $job = Start-Job -ScriptBlock $script:SyncOneRepo -ArgumentList @($repo, $repoPull, [bool]$cfg['SkipDirty'], $repoMode, $gsyncScript, $retryCount, [bool]$cfg['Push'], [bool]$cfg['DryRun'], $statePath, [bool]$cfg['Resume'])
-        $jobRepo[$job.InstanceId] = $repo
-        $jobs += $job
-
-        while (@($jobs | Where-Object { $_.State -eq 'NotStarted' -or $_.State -eq 'Running' }).Count -ge $MaxParallel) {
-            if ((Get-Date) -gt $deadline) { break }
-            Start-Sleep -Milliseconds 200
-            $still = @()
-            foreach ($j in $jobs) {
-                if ($j.State -eq 'NotStarted' -or $j.State -eq 'Running') { $still += $j; continue }
-                foreach ($item in @(Receive-Job -Job $j -ErrorAction SilentlyContinue)) { $results.Add($item) }
-                Remove-Job -Job $j -Force
+    $pool = [RunspaceFactory]::CreateRunspacePool(1, [int]$MaxParallel)
+    $pool.Open()
+    try {
+        foreach ($repo in $repos) {
+            if ($cfg['FailFast'] -and @($results | Where-Object { $_.Status -eq 'error' }).Count -gt 0) { break }
+            $repoMode = $mode
+            $repoPull = $PullMode
+            $repoKey = ([string]$repo).TrimEnd($sep1, $sep2).ToLowerInvariant()
+            # A basename override is machine-independent: the same config can be
+            # committed and used from another checkout with a different drive/root.
+            $baseKey = ([string](Split-Path -Leaf ([string]$repo))).ToLowerInvariant()
+            $ov = $null
+            if ($overrides.ContainsKey($repoKey)) { $ov = $overrides[$repoKey] }
+            elseif ($overrides.ContainsKey($baseKey)) { $ov = $overrides[$baseKey] }
+            if ($ov) {
+                if ($ov.mode) { $repoMode = [string]$ov.mode }
+                if ($ov.pullMode) { $repoPull = [string]$ov.pullMode }
             }
-            $jobs = $still
+            $ps = [PowerShell]::Create()
+            $ps.RunspacePool = $pool
+            $null = $ps.AddScript($script:SyncOneRepo)
+            $null = $ps.AddArgument($repo)
+            $null = $ps.AddArgument($repoPull)
+            $null = $ps.AddArgument([bool]$cfg['SkipDirty'])
+            $null = $ps.AddArgument($repoMode)
+            $null = $ps.AddArgument($gsyncScript)
+            $null = $ps.AddArgument($retryCount)
+            $null = $ps.AddArgument([bool]$cfg['Push'])
+            $null = $ps.AddArgument([bool]$cfg['DryRun'])
+            $null = $ps.AddArgument($statePath)
+            $null = $ps.AddArgument([bool]$cfg['Resume'])
+            $jobs += [PSCustomObject]@{ PowerShell = $ps; Handle = $ps.BeginInvoke(); Repo = $repo; Start = (Get-Date) }
+        }
+
+        # Drain: collect finished jobs, enforce a per-repo timeout and the overall
+        # deadline. A hung fetch/pull used to block the whole batch forever.
+        $pending = @($jobs)
+        while ($pending.Count -gt 0) {
+            $still = @()
+            foreach ($j in $pending) {
+                if ($j.Handle.IsCompleted) {
+                    try {
+                        foreach ($item in @($j.PowerShell.EndInvoke($j.Handle))) { $results.Add($item) }
+                    }
+                    catch {
+                        $results.Add([pscustomobject]@{
+                                Repo = [string]$j.Repo; Status = 'error'; ExitCode = 1
+                                Message = $_.Exception.Message; DurationSec = 0
+                            })
+                    }
+                    finally { $j.PowerShell.Dispose() }
+                }
+                elseif (((Get-Date) - $j.Start).TotalSeconds -gt $timeoutSec -or (Get-Date) -gt $deadline) {
+                    try { $j.PowerShell.Stop() } catch { }
+                    $results.Add([pscustomobject]@{
+                            Repo = [string]$j.Repo; Status = 'error'; ExitCode = -1
+                            Message = "timed out after $timeoutSec s"; DurationSec = $timeoutSec
+                        })
+                    $j.PowerShell.Dispose()
+                }
+                else {
+                    $still += $j
+                }
+            }
+            $pending = @($still)
+            if ($pending.Count -gt 0) { Start-Sleep -Milliseconds 100 }
         }
     }
-
-    if ($jobs.Count -gt 0) { $null = Wait-Job -Job $jobs -Timeout $timeoutSec }
-
-    foreach ($j in $jobs) {
-        if ($j.State -eq 'NotStarted' -or $j.State -eq 'Running') {
-            # A hung fetch/pull used to block the whole batch forever.
-            $repoPath = ''
-            if ($jobRepo.ContainsKey($j.InstanceId)) { $repoPath = [string]$jobRepo[$j.InstanceId] }
-            Stop-Job -Job $j -ErrorAction SilentlyContinue
-            $null = Wait-Job -Job $j -Timeout 10
-            $results.Add([pscustomobject]@{
-                    Repo        = $repoPath
-                    Status      = 'error'
-                    ExitCode    = -1
-                    Message     = "timed out after $timeoutSec s"
-                    DurationSec = $timeoutSec
-                })
-        }
-        else {
-            foreach ($item in @(Receive-Job -Job $j -ErrorAction SilentlyContinue)) { $results.Add($item) }
-        }
-        Remove-Job -Job $j -Force
+    finally {
+        $pool.Close()
+        $pool.Dispose()
     }
 
     Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
@@ -538,15 +589,29 @@ function Start-MultiRepoSync {
     # the auditable artifact for this batch (one verdict per repository).
     try {
         $state = [ordered]@{ version = 1; updatedAt = (Get-Date).ToString('o'); repos = [ordered]@{} }
+        # Per-repo shards let each worker read only its own file on resume
+        # (O(1) in repo count). The aggregate file is still written for backward
+        # compatibility and as the human-readable batch artifact.
+        $shardDir = Join-Path $RootRepoPath '.gsync-multirepo.state.d'
+        if (-not (Test-Path -LiteralPath $shardDir -PathType Container)) { New-Item -ItemType Directory -Path $shardDir -Force | Out-Null }
         foreach ($r in $results) {
             if ($r.Status -ne 'ok') { continue }
             $key = ([string]$r.Repo).TrimEnd($sep1, $sep2).ToLowerInvariant()
-            $state.repos[$key] = [ordered]@{
+            $record = [ordered]@{
                 status       = $r.Status
                 commit       = [string]$r.Commit
                 remoteCommit = [string]$r.RemoteCommit
                 checkedAt    = (Get-Date).ToString('o')
             }
+            $state.repos[$key] = $record
+            try {
+                $sha = [System.Security.Cryptography.SHA256]::Create()
+                try {
+                    $hash = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($key))
+                    $shardName = ([System.BitConverter]::ToString($hash) -replace '-', '').Substring(0, 16).ToLowerInvariant() + '.json'
+                } finally { $sha.Dispose() }
+                $record | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $shardDir $shardName) -Encoding UTF8
+            } catch { }
         }
         $state | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $statePath -Encoding UTF8
         $reportPath = [string]$cfg['ReportPath']
@@ -570,8 +635,8 @@ function Start-MultiRepoSync {
     $skipped = @($results | Where-Object { $_.Status -eq 'skipped' })
     $ok = @($results | Where-Object { $_.Status -eq 'ok' })
 
-    # Metrics are recorded HERE, not in the worker: a Start-Job runspace has its
-    # own Metrics registry, so observations made there die with the job.
+    # Metrics are recorded HERE, not in the worker: a pool runspace has its
+    # own Metrics registry, so observations made there die with the runspace.
     if (Get-Command New-SyncMetricHistogram -ErrorAction SilentlyContinue) {
         New-SyncMetricHistogram -Name 'gsync_multirepo_repo_duration_seconds' -Help 'Wall-clock seconds spent on one repository during a multi-repo sync'
         foreach ($name in @('gsync_multirepo_ok_total', 'gsync_multirepo_skipped_total', 'gsync_multirepo_error_total')) {

@@ -769,7 +769,9 @@
                   "ssh",
                   "notify",
                   "smtp",
-                  "slack"
+                  "slack",
+                  "teams",
+                  "discord"
                 ]
               },
               "command": {
@@ -799,6 +801,15 @@
               }
             }
           }
+        }
+      }
+    },
+    "eventBus": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true
         }
       }
     },

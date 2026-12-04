@@ -32,15 +32,22 @@ function Resolve-GSyncService {
         throw (Get-LocaleMessage -Key 'gsync.msg.container.notRegistered' -MessageArgs @($Name))
     }
     $scope = $script:GSyncServiceScopes[$Name]
-    if ($scope -eq 'Singleton') {
-        if ($null -eq $script:GSyncSingletonCache) { $script:GSyncSingletonCache = @{} }
-        if ($script:GSyncSingletonCache.ContainsKey($Name)) {
-            return $script:GSyncSingletonCache[$Name]
+        if ($scope -eq 'Singleton') {
+            if ($null -eq $script:GSyncSingletonCache) { $script:GSyncSingletonCache = @{} }
+            if ($script:GSyncSingletonCache.ContainsKey($Name)) {
+                # Cache hit: a previously resolved singleton is reused.
+                if (Get-Command Add-SyncMetric -ErrorAction SilentlyContinue) {
+                    try { Add-SyncMetric -Name 'gsync_container_cache_hit_total' -Value 1 | Out-Null } catch { }
+                }
+                return $script:GSyncSingletonCache[$Name]
+            }
+            if (Get-Command Add-SyncMetric -ErrorAction SilentlyContinue) {
+                try { Add-SyncMetric -Name 'gsync_container_cache_miss_total' -Value 1 | Out-Null } catch { }
+            }
+            $instance = & $script:GSyncServices[$Name] @ArgumentList
+            $script:GSyncSingletonCache[$Name] = $instance
+            return $instance
         }
-        $instance = & $script:GSyncServices[$Name] @ArgumentList
-        $script:GSyncSingletonCache[$Name] = $instance
-        return $instance
-    }
     return & $script:GSyncServices[$Name] @ArgumentList
 }
 
