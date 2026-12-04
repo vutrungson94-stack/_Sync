@@ -15,7 +15,7 @@ jobs:
     if: github.ref != 'refs/heads/main'
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # `gh` is preinstalled on GitHub-hosted runners; no setup action needed.
       # GH_TOKEN authenticates the gh CLI using the workflow's GITHUB_TOKEN.
@@ -29,7 +29,7 @@ jobs:
           if [ -z "$PR_EXISTS" ]; then
             gh pr create --base main --head "$BRANCH" \
               --title "feat: $BRANCH" \
-              --body "Auto-generated PR for branch \`$BRANCH\`"
+              --body "Auto-generated PR for branch \`$BRANCH\`" || true
           fi
 
       - name: Enable auto-merge
@@ -37,4 +37,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           BRANCH="${GITHUB_REF#refs/heads/}"
-          gh pr merge --auto --squash "$BRANCH"
+          gh pr merge --auto --squash "$BRANCH" || true
