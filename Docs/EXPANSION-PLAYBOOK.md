@@ -30,13 +30,22 @@ git push -u origin feature/<TEN-VDL>-<SO-HIEU>
 - **Enterprise adapter**: thêm adapter dưới `Enterprise/Adapters/` theo contract tương ứng trong `Enterprise/Contracts/`.
 - **Metric class**: thêm `New-ProcessAdoptionClass` mới trong `Modules/ProcessMetrics.psm1` (không được self-certifying `buildSuccessRate = 100`).
 
-### Bước 3 — Verify 12/12 gates bằng gsync SelfTest
+### Bước 3 — Verify theo thứ tự bắt buộc: `_Tests` trước, `_Sync` sau
+
+Sau khi sửa xong, **không** chạy `_Sync` ngay. Thứ tự bắt buộc (theo `_Tests/AGENTS.md` §2):
 
 ```powershell
+# 3a. Dùng _Tests (harness gtest) kiểm tra project đích PASS trước
+pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ..\_Tests\gtest.ps1 -SelfTest
+pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ..\_Tests\gtest.ps1 -Project "<duong-dan-toi-_Sync>" -NonInteractive
+
+# 3b. Chỉ khi _Tests xanh mới chạy _Sync SelfTest
 .\gsync.ps1 -SelfTest
 ```
 
-Phải xanh 12/12 gates: parse, config, module, dependencies 54, process-metrics 3/9 tại parity, security, plugins 14, metrics, SBOM, cross-project, hygiene.
+- `_Tests` phải xanh trước: `gtest -SelfTest` exit 0, và `-Project` in `Summary: 6/6 passed` / exit 0.
+- Sau đó `_Sync -SelfTest` phải xanh 12/12 gates: parse, config, module, dependencies 54, process-metrics tại parity, security, plugins 14, metrics, SBOM, cross-project, hygiene.
+- Nếu `_Tests` đỏ → sửa tiếp, **không** được chạy `_Sync` để "cho qua".
 
 ### Bước 4 — Commit kèm "why" (Definition of Done)
 
@@ -92,7 +101,7 @@ Dưới đây là các đợt expansion sắp xếp theo thứ tự thực hiệ
 3. Cập nhật `gsync.config.json` → `deploy.targets` list thêm mục mới.
 4. Nếu cần contract mới: `Enterprise/Contracts/DeployContract.psm1`.
 
-**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+**Verify:** `_Tests` xanh (`gtest -SelfTest` + `-Project`) → `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
 
 **Đợt mở rộng kế tiếp (sau Đợt 1):** Thêm `DeployTargets.Teams.psm1` và `DeployTargets.Discord.psm1`.
 
@@ -109,7 +118,7 @@ Dưới đây là các đợt expansion sắp xếp theo thứ tự thực hiệ
 2. `Steps/sync-dependency-audit.ps1` — kiểm tra phụ thuộc / SBOM (lấy từ SBOM policy gate).
 3. Thêm vào `gsync.config.json` → `steps.paths` (hoặc config flag `steps.enabled` cho từng bước).
 
-**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+**Verify:** `_Tests` xanh (`gtest -SelfTest` + `-Project`) → `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
 
 **Đợt mở rộng kế tiếp (sau Đợt 2):** Thêm `sync-performance-check.ps1`.
 
@@ -126,7 +135,7 @@ Dưới đây là các đợt expansion sắp xếp theo thứ tự thực hiệ
 2. `Modules/EnterpriseBridge.psm1`: wire RBAC vào sync path.
 3. `gsync.config.json` → `enterprise.rbac.enabled = true` (opt-in).
 
-**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+**Verify:** `_Tests` xanh (`gtest -SelfTest` + `-Project`) → `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
 
 **Đợt mở rộng kế tiếp (sau Đợt 3):** Implement `LicensingProvider.psm1` logic đầy đủ (hiện tại có file nhưng chưa đầy đủ logic licensing check).
 
@@ -143,7 +152,7 @@ Dưới đây là các đợt expansion sắp xếp theo thứ tự thực hiệ
 2. `Modules/ContentGate.psm1`: implement validator cho từng type mới.
 3. `Locales/*`: thêm locale key cho các gate type mới (giữ key parity 1.0).
 
-**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+**Verify:** `_Tests` xanh (`gtest -SelfTest` + `-Project`) → `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
 
 **Đợt mở rộng kế tiếp (sau Đợt 4):** Thêm gate type `securityHeaders` (Kiểm tra headers bảo mật HTTP).
 
@@ -162,13 +171,18 @@ Dưới đây là các đợt expansion sắp xếp theo thứ tự thực hiệ
 2. Thêm vào `Modules/ProcessMetrics.psm1` qua `New-ProcessAdoptionClass`.
 3. Ratchet floor chỉ sau khi probe đo được giá trị thực (tương tự coverge floor 49 → 55 sau khi đo 58.11%).
 
-**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+**Verify:** `_Tests` xanh (`gtest -SelfTest` + `-Project`) → `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
 
 **Đợt mở rộng kế tiếp (sau Đợt 5):** Thêm `testPassRate` (từ Pester results) khi có cơ sở đo lường thực.
 
 ---
 
-### Đợt 6: Locales (mức độ L5 — đã đạt)
+### Đợt 6: Locales (mức độ L5 — đã đạt) — ĐÓNG, KHÔNG MỞ RỘNG THÊM
+
+> **Ghi chú đóng (2026-12-04):** Locale đã đạt key parity 1.0 cho 8 ngôn ngữ
+> (`de, en, es, fr, ja, ko, vi, zh`) và `i18nProseCoverage` 284/284. **Không cần
+> thêm locale mới và không cần mở rộng key nữa.** Đợt này đóng; mọi yêu cầu mở
+> rộng sau này không bao gồm locale.
 
 **Mục đích:** Thêm locale mới hoặc mở rộng keys (đã đạt key parity 1.0 cho 8 locale).
 
@@ -178,16 +192,17 @@ Dưới đây là các đợt expansion sắp xếp theo thứ tự thực hiệ
 1. Copy `en.json` làm base, dịch hết 350 keys thành locale mới (ví dụ `ar.json`).
 2. Cập nhật `gsync.module.psm1` locale wiring nếu cần.
 
-**Verify:** `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
+**Verify:** `_Tests` xanh (`gtest -SelfTest` + `-Project`) → `gsync.ps1 -SelfTest` 12/12 xanh → commit "why" → push → CI 10/10 xanh.
 
 ---
 
 ## 3. Định nghĩa hoàn thành (Definition of Done) cho mỗi đợt
 
 - [ ] Feature branch đã tạo từ `main`
-- [ ] Code tuân theo pattern hiện có (không tự sáng tạo phong cách mới)
-- [ ] `gsync.ps1 -SelfTest` xanh 12/12 gates
-- [ ] Commit message có subject `type(scope): what` + body bắt buộc `- Why: ...` (có traceability ref nếu có)
+- [ ] Code tuân theo pattern hiện có
+- [ ] **`_Tests` xanh trước**: `gtest.ps1 -SelfTest` exit 0 + `gtest.ps1 -Project "<_Sync>"` in `Summary: 6/6 passed`
+- [ ] **`_Sync` xanh sau**: `gsync.ps1 -SelfTest` 12/12 gates
+- [ ] Commit message có subject `type(scope): what` + body `- Why: ...` (có traceability ref nếu có)
 - [ ] Không commit trực tiếp lên `main` (branch-protection)
 - [ ] Push lên remote, CI 10/10 jobs xanh, sau đó mới merge PR
 
@@ -217,3 +232,37 @@ feat(config): add smtp deploy target
 - **Không tự cấp phần mềm CMMI L5**: theo ADR-0003, project không được marketing bản thân là "CMMI L5" hoặc "L5-certified"; appraisal chỉ được bởi Lead Appraiser có sponsorship.
 - **Không self-certifying metric**: không bao giờ set `buildSuccessRate = 100` hoặc metric cố định; chỉ dùng giá trị đo lường thực.
 - **Tách concern**: `_Build`, `_Tests`, `_Sync` staying independent (ADR-0007) — không import module lẫn nhau.
+
+---
+
+## 6. Nâng trần quy mô (scale) — đã làm & hoãn (2026-12-04)
+
+### 6.1. Đã triển khai (mở rộng nội bộ, không đổi kiến trúc)
+
+| Mã | Việc | File | Ghi chú |
+|---|---|---|---|
+| 2a | Thay `Start-Job` mỗi repo bằng **runspace pool** (`MaxParallel` worker) | `Modules/MultiRepo.psm1` | Nâng trần từ ~vài chục repo lên hàng trăm repo; worker self-contained giữ nguyên. Kèm sửa phân giải `pwsh` exe (dotnet host) cho đúng trong pool. |
+| 2c | **Rotation** cho `SyncEvents.log` (`logging.maxLogFiles/maxLogSizeMB`) | `Modules/Logging.psm1` (`Invoke-GSyncLogFileRotation`), `Core/SyncEventManager.psm1` | Trước đây 2 key này không có consumer. `LogPath` không đổi nên test cũ vẫn xanh. |
+| 2d | **Sharding** state multi-repo theo repo (`.gsync-multirepo.state.d/<hash>.json`) | `Modules/MultiRepo.psm1` | Worker đọc shard của chính nó (O(1) theo số repo); vẫn ghi file gộp để tương thích ngược. |
+| 3b | **Cache** kết quả validate schema theo hash (config + size/mtime schema) | `Modules/Config.psm1` (`Test-GSyncConfig`) | Per-process; tiến trình mới luôn đọc nguội. |
+
+### 6.2. Sửa kèm (test/product robustness, lộ ra khi chạy qua `_Tests`)
+
+| Việc | File | Ghi chú |
+|---|---|---|
+| `Invoke-GSyncFailureRecovery` đọc `$script:GSyncConfig` chưa set (StrictMode throw) | `gsync.module.psm1` | Khởi tạo `$script:GSyncConfig = $null` top-level. |
+| ConfigKeys gate không nhận quoted dotted-path `'eventBus.enabled'` | `Tests/ConfigKeys.Tests.ps1` | Thêm nhận `'name.` / `"name.`; hết false-positive `eventBus`. |
+| RbacProvider test dùng storePath tương đối theo CWD | `Tests/EnterpriseRbac.Tests.ps1` | storePath tuyệt đối theo `$PSScriptRoot` (CWD-independent khi chạy qua gtest). |
+
+### 6.3. Hoãn — cố ý chưa làm (ghi chú để sau này đụng tới)
+
+| Mã | Hướng | Lý do hoãn | Điều kiện để làm |
+|---|---|---|---|
+| 2b | **Hàng đợi việc + worker pull** (đa worker/đa máy) | Là **sản phẩm mới** (queue, lock phân tán) | Khi có nhu cầu sync đồng thời nhiều máy; thay lock cục bộ bằng lock phân tán. |
+| 2e | **Control plane HTTP** (`Start-ApiServer` là stub) | Cần listener + auth + TLS + persist job | Chỉ khi 2b được yêu cầu. |
+| 3a | **Bỏ ràng buộc PS 5.1** | Ràng buộc **vận hành**, không phải kỹ thuật | Xác nhận không còn consumer chạy PS 5.1. |
+
+### 6.4. Cảnh báo vận hành
+
+- `_Sync` test suite (chạy qua `_Tests -Project _Sync`) có test `Restore-SyncSnapshot` chạy `git reset --hard` trên **CWD**; nếu chạy khi CWD là repo thật và có thay đổi chưa commit → **mất thay đổi**. **Commit trước khi chạy full suite.**
+- gtest report writer có thể crash (0x1B) khi output chứa ANSI; không ảnh hưởng verdict test.

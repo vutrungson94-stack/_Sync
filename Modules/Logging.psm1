@@ -379,8 +379,48 @@ function Remove-GSyncCredentials {
     }
 }
 
+function Invoke-GSyncLogFileRotation {
+    <#
+    .SYNOPSIS
+        Rotates a log file when it exceeds a size threshold.
+    .DESCRIPTION
+        Reuses the logging.maxLogFiles / logging.maxLogSizeMB settings that
+        previously had no consumer. When the active file exceeds MaxSizeMB it is
+        renamed to <path>.1 (shifting .1->.2 ... up to MaxFiles, deleting the
+        oldest); a fresh file is created on the next append. The LogPath passed
+        by the caller is never changed, so callers that read LogPath keep working.
+        Best-effort: any failure is swallowed so logging never breaks a sync.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$LogPath,
+        [ValidateRange(1, 1000)][int]$MaxFiles = 10,
+        [ValidateRange(1, 100000)][int]$MaxSizeMB = 50
+    )
+    try {
+        if ([string]::IsNullOrWhiteSpace($LogPath)) { return }
+        if (-not (Test-Path -LiteralPath $LogPath -PathType Leaf)) { return }
+        $size = (Get-Item -LiteralPath $LogPath).Length
+        $limit = [int64]$MaxSizeMB * 1MB
+        if ($size -lt $limit) { return }
+        # Shift oldest-first so .1 is the newest rotated file.
+        for ($i = $MaxFiles - 1; $i -ge 1; $i--) {
+            $src = "$LogPath.$i"
+            $dst = "$LogPath.$($i + 1)"
+            if (Test-Path -LiteralPath $src) {
+                if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue }
+                Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction SilentlyContinue
+            }
+        }
+        # Drop the file that fell past the retention window.
+        $oldest = "$LogPath.$($MaxFiles + 1)"
+        if (Test-Path -LiteralPath $oldest) { Remove-Item -LiteralPath $oldest -Force -ErrorAction SilentlyContinue }
+        Move-Item -LiteralPath $LogPath -Destination "$LogPath.1" -Force -ErrorAction SilentlyContinue
+    } catch { }
+}
+
     Export-ModuleMember -Function @('Set-LogLevel', 'Write-Log', '_2Col', `
       'Write-Done', 'Write-Fail', 'Write-Info', 'Write-Warn', `
       'Write-GSyncError', 'Write-Success', 'Write-Sep', 'Start-Log', 'Stop-Log', 'Get-VisualLength', 'Resolve-SafeColor', `
-      'Remove-GSyncCredentials', 'Protect-GSyncLogMessage'
+      'Remove-GSyncCredentials', 'Protect-GSyncLogMessage', 'Invoke-GSyncLogFileRotation'
   )

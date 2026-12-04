@@ -71,9 +71,13 @@ CI: 10/10 jobs green (run #123, 2026-12-02).
 
 ## Automation Entrypoints
 
-- `Run-Tests.ps1` — Pester batch (372 tests)
-- `gsync.ps1 -SelfTest` — 11 gates, all passing
-- `gsync.ps1 -MultiRepo` — multi-repo sync
+Thứ tự verify bắt buộc: **`_Tests` trước → `_Sync` sau**.
+
+- `pwsh -NoProfile -File ..\_Tests\gtest.ps1 -SelfTest` — harness self-test (xanh trước)
+- `pwsh -NoProfile -File ..\_Tests\gtest.ps1 -Project "<_Sync>" -NonInteractive` — suite Pester của `_Sync` (`Summary: 6/6 passed`)
+- `pwsh -NoProfile -File ./gsync.ps1 -SelfTest` — 12 gate của `_Sync` (chỉ chạy khi `_Tests` xanh)
+- `pwsh -NoProfile -File ./Run-Tests.ps1` — Pester batch
+- `pwsh -NoProfile -File ./gsync.ps1 -MultiRepo` — multi-repo sync
 - `.github/workflows/gsync.yml` — CI matrix (10 jobs)
 
 ---

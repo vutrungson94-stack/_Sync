@@ -212,6 +212,10 @@ if (Test-Path $hooksPath) { . $hooksPath }
 
 $script:GSync = if (Get-Variable -Name GSync -Scope Script -ErrorAction SilentlyContinue) { $script:GSync } else { @{} }
 $global:GSync = $script:GSync
+# Always defined so StrictMode guards like `-and $script:GSyncConfig` in the
+# failure-recovery path do not throw when recovery runs before Start-GSync
+# (e.g. a unit test calling Invoke-GSyncFailureRecovery directly).
+if (-not (Get-Variable -Name GSyncConfig -Scope Script -ErrorAction SilentlyContinue)) { $script:GSyncConfig = $null }
 
 function Invoke-GSyncFailureRecovery {
     <#

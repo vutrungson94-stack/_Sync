@@ -3,6 +3,9 @@
 .gsync_*.log
 .gsync.state
 .gsync_*.state
+.gsync-multirepo.state.json
+.gsync-multirepo.state.d/
+.gsync-multirepo.lock
 .gsync.rollback.log
 logs/
 .sync_snapshots/
