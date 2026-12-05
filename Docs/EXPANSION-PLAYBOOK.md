@@ -391,3 +391,9 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - **Plugin isolation timeout**: `plugins.isolationTimeoutSec` (mặc định 120).
 - **Core module auto-discovery**: quét `Core/*.psm1` bổ sung vào danh sách import.
 - Test: `Extensibility.Tests.ps1` (custom phase, content-gate registry, deploy.targetPaths), `MultiRepo.Tests.ps1` (overlay tổng quát).
+
+### 7.12. P4 — tool root + enterprise adapter path (2026-12-05)
+
+- `Get-GSyncToolRoot` trả về thư mục chứa `gsync.ps1`; MultiRepo dùng để tự loại trừ tool root.
+- `enterprise.adapterPath` (mảng) load thêm adapter ngoài; `Import-EnterpriseAdapters -AdditionalPath`.
+- Test: `EnterpriseDiscovery.Tests.ps1` (external adapter, tool root).

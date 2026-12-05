@@ -28,6 +28,18 @@ Describe 'Enterprise adapter discovery' {
         $out = & pwsh -NoProfile -Command $script
         $out | Should -Be 'ok'
     }
+
+    It 'loads external adapters from -AdditionalPath' {
+        $dir = Join-Path $TestDrive 'enterprise-extra'
+        New-Item -ItemType Directory -Path $dir -Force | Out-Null
+        @'
+function Test-ExternalAdapterProbe { return $true }
+Export-ModuleMember -Function @('Test-ExternalAdapterProbe')
+'@ | Set-Content -LiteralPath (Join-Path $dir 'ExternalProbe.psm1') -Encoding utf8
+        $script = "Import-Module '$($script:Root)/Enterprise/Enterprise.psm1' -Force -Global -DisableNameChecking -ErrorAction Stop; Import-EnterpriseAdapters -AdditionalPath @('$dir'); if (Get-Command Test-ExternalAdapterProbe -ErrorAction SilentlyContinue) { 'ok' } else { 'missing' }"
+        $out = & pwsh -NoProfile -Command $script
+        $out | Should -Be 'ok'
+    }
 }
 
 Describe 'Multi-repo per-repo extension overrides' {
@@ -40,5 +52,17 @@ Describe 'Multi-repo per-repo extension overrides' {
         $props = @($script:Schema.properties.multiRepo.properties.repoOverrides.additionalProperties.properties.PSObject.Properties.Name)
         $props | Should -Contain 'steps'
         $props | Should -Contain 'plugins'
+    }
+}
+
+Describe 'Tool root discovery' {
+    BeforeAll {
+        $script:Root = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+        Import-Module (Join-Path $script:Root 'gsync.module.psm1') -Force -Global -DisableNameChecking -ErrorAction SilentlyContinue
+    }
+
+    It 'returns the directory that contains gsync.ps1' {
+        $root = Get-GSyncToolRoot
+        Test-Path -LiteralPath (Join-Path $root 'gsync.ps1') | Should -BeTrue
     }
 }

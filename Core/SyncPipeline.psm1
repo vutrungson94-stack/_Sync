@@ -11,7 +11,7 @@ function Register-SyncPipelineHandler {
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][scriptblock]$Handler
     )
-    if ([string]::IsNullOrWhiteSpace($Phase)) { throw 'Phase is required.' }
+    $Phase = [string]$Phase
     $key = [string]$Phase
     if (-not $script:SyncPipelineHandlers.ContainsKey($key)) { $script:SyncPipelineHandlers[$key] = @() }
     $script:SyncPipelineHandlers[$key] += [PSCustomObject]@{ Name = $Name; Handler = $Handler }
@@ -21,7 +21,7 @@ function Get-SyncPipelineHandlers {
     [CmdletBinding()]
     [OutputType([PSCustomObject[]])]
     param([Parameter(Mandatory)][string]$Phase)
-    if ([string]::IsNullOrWhiteSpace($Phase)) { throw 'Phase is required.' }
+    $Phase = [string]$Phase
     $key = [string]$Phase
     if (-not $script:SyncPipelineHandlers.ContainsKey($key)) { return @() }
     return @($script:SyncPipelineHandlers[$key])
@@ -34,7 +34,7 @@ function Invoke-SyncPipelinePhase {
         [Parameter(Mandatory)][string]$Phase,
         [hashtable]$Context = @{}
     )
-    if ([string]::IsNullOrWhiteSpace($Phase)) { throw 'Phase is required.' }
+    $Phase = [string]$Phase
     $results = @()
     foreach ($entry in @(Get-SyncPipelineHandlers -Phase $Phase)) {
         $status = 'ok'

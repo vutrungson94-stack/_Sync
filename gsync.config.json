@@ -460,6 +460,7 @@
   },
   "enterprise": {
     "enabled": true,
+    "adapterPath": [],
     "auth": {
       "provider": "env",
       "tokenTtlMinutes": 60

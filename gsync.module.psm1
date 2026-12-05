@@ -48,6 +48,13 @@ if (Test-Path -LiteralPath $coreDir -PathType Container) {
         if ($script:GSyncCoreModules -notcontains $f.Name) { $script:GSyncCoreModules += $f.Name }
     }
 }
+function Get-GSyncToolRoot {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    return [System.IO.Path]::GetFullPath($PSScriptRoot)
+}
+
 $script:GSyncModules = @(
     'SelfHeal.psm1'
     'SyncSafety.psm1'
@@ -631,6 +638,10 @@ function Start-GSync {
     $cfg = Import-Config -Path $ConfigPath
     if (-not $cfg) { Stop-GSyncRun -Code 1 }
     $script:GSyncConfig = $cfg
+
+    if ((Get-Command Import-EnterpriseAdapters -ErrorAction SilentlyContinue) -and $cfg.enterprise -and $cfg.enterprise.adapterPath) {
+        Import-EnterpriseAdapters -AdditionalPath @($cfg.enterprise.adapterPath)
+    }
 
     # Enterprise controls are opt-in: with enterprise.enabled=false this is a
     # no-op and existing installs behave exactly as before.
@@ -1226,4 +1237,4 @@ function Start-GSync {
     Remove-Item Env:GIT_CONFIG_PARAMETERS -ErrorAction SilentlyContinue
     }
 
-Export-ModuleMember -Function @('Start-GSync', 'Invoke-GSyncFailureRecovery', 'Invoke-EnabledSyncPlugins')
+Export-ModuleMember -Function @('Start-GSync', 'Invoke-GSyncFailureRecovery', 'Invoke-EnabledSyncPlugins', 'Get-GSyncToolRoot')

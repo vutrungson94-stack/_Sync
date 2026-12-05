@@ -1093,6 +1093,12 @@
           "type": "boolean",
           "default": false
         },
+        "adapterPath": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "auth": {
           "type": "object",
           "properties": {
