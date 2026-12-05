@@ -397,3 +397,9 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - `Get-GSyncToolRoot` trả về thư mục chứa `gsync.ps1`; MultiRepo dùng để tự loại trừ tool root.
 - `enterprise.adapterPath` (mảng) load thêm adapter ngoài; `Import-EnterpriseAdapters -AdditionalPath`.
 - Test: `EnterpriseDiscovery.Tests.ps1` (external adapter, tool root).
+
+### 7.13. P5 — multi-repo 2-repo override test (2026-12-05)
+
+- `MultiRepo.Tests.ps1`: hai repo trong `mode=pipeline`, mỗi repo có `repoOverrides` khác nhau (`steps`, `deploy`, `plugins`, `contentGate`), xác nhận overlay riêng từng repo.
+- MultiRepo truyền overlay qua `-ConfigOverlay` (không dùng env var chung) để tránh race khi chạy song song.
+- Không đổi runtime; chỉ bổ sung contract test cho seam đã có.

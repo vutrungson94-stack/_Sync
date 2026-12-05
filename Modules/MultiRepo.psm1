@@ -176,22 +176,19 @@ $script:SyncOneRepo = {
                 if (-not $exe) { $exe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path }
                 if (-not $exe) { $exe = 'pwsh' }
                 $overlayPath = ''
-                $prevOverlay = $env:GSYNC_CONFIG_OVERLAY
                 if ($RepoOverlayJson) {
                     $overlay = $RepoOverlayJson | ConvertFrom-Json
                     $overlayPath = Join-Path ([System.IO.Path]::GetTempPath()) ("gsync-repo-overlay-" + [guid]::NewGuid().ToString('N') + ".json")
                     $overlay | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $overlayPath -Encoding UTF8
-                    $env:GSYNC_CONFIG_OVERLAY = $overlayPath
                 }
                 try {
-                    $null = & $exe -NoProfile -NonInteractive -File $GsyncScript -Project $RepoPath -Yes 2>&1
+                    $gsyncArgs = @('-NoProfile', '-NonInteractive', '-File', $GsyncScript, '-Project', $RepoPath, '-Yes')
+                    if ($overlayPath) { $gsyncArgs += @('-ConfigOverlay', $overlayPath) }
+                    $null = & $exe @gsyncArgs 2>&1
                     $code = $LASTEXITCODE
                 }
                 finally {
-                    if ($overlayPath) {
-                        $env:GSYNC_CONFIG_OVERLAY = $prevOverlay
-                        Remove-Item -LiteralPath $overlayPath -Force -ErrorAction SilentlyContinue
-                    }
+                    if ($overlayPath) { Remove-Item -LiteralPath $overlayPath -Force -ErrorAction SilentlyContinue }
                 }
                 if ($code -ne 0) {
                     $status = 'error'

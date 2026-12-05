@@ -293,8 +293,9 @@ Describe 'MultiRepo' {
             } } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $cfg2 -Encoding utf8
         $stub2 = Join-Path $TestDrive 'stub-gsync-overlay.ps1'
         @'
-param($Project)
-$overlay = $env:GSYNC_CONFIG_OVERLAY
+param($Project, $ConfigOverlay = '')
+$overlay = $ConfigOverlay
+if (-not $overlay) { $overlay = $env:GSYNC_CONFIG_OVERLAY }
 if ($overlay -and (Test-Path -LiteralPath $overlay)) {
     Copy-Item -LiteralPath $overlay -Destination (Join-Path $Project 'overlay.json') -Force
 }
@@ -308,6 +309,52 @@ exit 0
         $overlay = Get-Content -LiteralPath $overlayCopy -Raw | ConvertFrom-Json
         $overlay.steps.paths[0] | Should -Be 'Steps/custom.ps1'
         $overlay.plugins.executeLanguagePlugins | Should -BeTrue
+    }
+
+    It 'passes different repoOverrides to two repos in pipeline mode' {
+        $wsMulti = Join-Path $TestDrive 'ov-multi-ws'
+        New-Item -ItemType Directory -Path $wsMulti -Force | Out-Null
+        $repoA = New-GitFixture -Path (Join-Path $wsMulti 'repo-a')
+        New-GitCommit -Path $repoA -File 'README.md' -Value 'a1' -Message 'a1'
+        $repoB = New-GitFixture -Path (Join-Path $wsMulti 'repo-b')
+        New-GitCommit -Path $repoB -File 'README.md' -Value 'b1' -Message 'b1'
+        $cfgMulti = Join-Path $wsMulti 'gsync.config.json'
+        @{ multiRepo = @{
+                enabled       = $true
+                mode          = 'pipeline'
+                repoOverrides = @{
+                    $repoA = @{
+                        steps  = @{ enabled = $true; paths = @('Steps/a.ps1') }
+                        deploy = @{ enabled = $true; targets = @(@{ name = 'a'; type = 'script'; command = 'echo a' }) }
+                    }
+                    $repoB = @{
+                        plugins     = @{ enabled = $true; executeLanguagePlugins = $true }
+                        contentGate = @{ enabled = $true; gateTypes = @('licenseHeader') }
+                    }
+                }
+            } } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $cfgMulti -Encoding utf8
+        $stubMulti = Join-Path $TestDrive 'stub-gsync-overlay-multi.ps1'
+        @'
+param($Project, $ConfigOverlay = '')
+$overlay = $ConfigOverlay
+if (-not $overlay) { $overlay = $env:GSYNC_CONFIG_OVERLAY }
+if ($overlay -and (Test-Path -LiteralPath $overlay)) {
+    Copy-Item -LiteralPath $overlay -Destination (Join-Path $Project 'overlay.json') -Force
+}
+exit 0
+'@ | Set-Content -LiteralPath $stubMulti -Encoding utf8
+
+        $r = @(Start-MultiRepoSync -RootRepoPath $wsMulti -ConfigPath $cfgMulti -Mode pipeline -GsyncScript $stubMulti -MaxParallel 2)
+        $r.Count | Should -Be 2
+        $r | ForEach-Object { $_.Status | Should -Be 'ok' }
+
+        $overlayA = Get-Content -LiteralPath (Join-Path $repoA 'overlay.json') -Raw | ConvertFrom-Json
+        $overlayA.steps.paths[0] | Should -Be 'Steps/a.ps1'
+        $overlayA.deploy.targets[0].name | Should -Be 'a'
+
+        $overlayB = Get-Content -LiteralPath (Join-Path $repoB 'overlay.json') -Raw | ConvertFrom-Json
+        $overlayB.plugins.executeLanguagePlugins | Should -BeTrue
+        $overlayB.contentGate.gateTypes[0] | Should -Be 'licenseHeader'
     }
 
     It 'never invents a status outside the known set' {
