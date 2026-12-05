@@ -193,6 +193,7 @@ function Invoke-GSyncHook {
     # Single source of truth for hook execution:
     #   1) Built-in handler scripts (gsync-pre-commit.ps1, ...)
     #   2) User-configured hook scripts (config: hooks.preCommit / prePush / ...)
+    #   3) User-configured hook scripts/commands (config: hooks.scripts / hooks.commands)
     $ok = $true
     $handlerRan = $false
 
@@ -215,7 +216,20 @@ function Invoke-GSyncHook {
     # Map CLI-style hook names to config keys (pre-commit -> preCommit)
     $keyMap = @{ 'pre-commit' = 'preCommit'; 'post-commit' = 'postCommit'; 'pre-push' = 'prePush'; 'post-push' = 'postPush' }
     $cfgKey = if ($keyMap.ContainsKey($HookType)) { $keyMap[$HookType] } else { $HookType }
-    if ($Config -and $Config.PSObject.Properties.Name -contains 'hooks' -and $Config.hooks -and $Config.hooks.PSObject.Properties.Name -contains $cfgKey -and $Config.hooks.$cfgKey) {
+    $hasHooks = $false
+    if ($Config -is [System.Collections.IDictionary]) { $hasHooks = $Config.Contains('hooks') }
+    elseif ($Config) { $hasHooks = ($Config.PSObject.Properties.Name -contains 'hooks') }
+    $hasLegacyHook = $false
+    if ($hasHooks -and $Config.hooks) {
+        $hooksObj = $Config.hooks
+        if ($hooksObj -is [System.Collections.IDictionary]) {
+            $hasLegacyHook = ($hooksObj.Contains($cfgKey) -and $hooksObj.$cfgKey)
+        }
+        else {
+            $hasLegacyHook = (($hooksObj.PSObject.Properties.Name -contains $cfgKey) -and $hooksObj.$cfgKey)
+        }
+    }
+    if ($hasLegacyHook) {
         $handlerRan = $true
         foreach ($scriptPath in @($Config.hooks.$cfgKey)) {
             if (-not (Test-Path $scriptPath)) {
@@ -230,6 +244,62 @@ function Invoke-GSyncHook {
                 Set-Location $prev
             } catch {
                 Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.hookFailed' -MessageArgs @([string]$scriptPath, "$_"))
+                $ok = $false
+            }
+        }
+    }
+
+    #   4) hooks.scripts.<phase> and hooks.commands.<phase> are the explicit
+    #      extension seam; hooks.preCommit etc. remain the installable hook
+    #      type list and are never treated as script paths here.
+    if ($hasHooks -and $Config.hooks) {
+        $scriptEntries = $null
+        $hasScriptsProp = $false
+        if ($Config.hooks -is [System.Collections.IDictionary]) { $hasScriptsProp = $Config.hooks.Contains('scripts') }
+        else { $hasScriptsProp = ($Config.hooks.PSObject.Properties.Name -contains 'scripts') }
+        if ($hasScriptsProp -and $Config.hooks.scripts) {
+            $scriptEntries = $Config.hooks.scripts.$cfgKey
+        }
+        foreach ($scriptPath in @($scriptEntries)) {
+            if (-not $scriptPath) { continue }
+            if (-not (Test-Path -LiteralPath $scriptPath)) {
+                Write-Warn (Get-LocaleMessage -Key 'gsync.msg.hook.notFound' -MessageArgs @([string]$scriptPath))
+                $ok = $false
+                continue
+            }
+            $handlerRan = $true
+            try {
+                $prev = Get-Location
+                if ($Context -and $Context.ScriptRoot) { Set-Location $Context.ScriptRoot }
+                . $scriptPath
+                Set-Location $prev
+            }
+            catch {
+                Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.hookFailed' -MessageArgs @([string]$scriptPath, "$_"))
+                $ok = $false
+            }
+        }
+
+        $commandEntries = $null
+        $hasCommandsProp = $false
+        if ($Config.hooks -is [System.Collections.IDictionary]) { $hasCommandsProp = $Config.hooks.Contains('commands') }
+        else { $hasCommandsProp = ($Config.hooks.PSObject.Properties.Name -contains 'commands') }
+        if ($hasCommandsProp -and $Config.hooks.commands) {
+            $commandEntries = $Config.hooks.commands.$cfgKey
+        }
+        foreach ($hookCommand in @($commandEntries)) {
+            if (-not $hookCommand) { continue }
+            $handlerRan = $true
+            try {
+                $prev = Get-Location
+                if ($Context -and $Context.ScriptRoot) { Set-Location $Context.ScriptRoot }
+                $hostExe = if ($PSVersionTable.PSVersion.Major -ge 6) { 'pwsh' } else { 'powershell' }
+                & $hostExe -NoProfile -NonInteractive -Command $hookCommand
+                if ($LASTEXITCODE -ne 0) { $ok = $false }
+                Set-Location $prev
+            }
+            catch {
+                Write-GSyncError (Get-LocaleMessage -Key 'gsync.err.hookFailed' -MessageArgs @([string]$hookCommand, "$_"))
                 $ok = $false
             }
         }

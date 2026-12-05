@@ -40,6 +40,7 @@ $script:GSyncCoreModules = @(
     'SyncContext.psm1'
     'SyncEventManager.psm1'
     'SyncRollback.psm1'
+    'SyncPipeline.psm1'
 )
 $script:GSyncModules = @(
     'SelfHeal.psm1'
@@ -320,6 +321,18 @@ function Invoke-EnabledSyncPlugins {
         [string]$WorkingDir
     )
     if (-not (Get-Command Register-Plugins -ErrorAction SilentlyContinue)) { return }
+    # plugins.enabled is the master switch. It used to be declared in the
+    # config and schema but never read, so setting it to false still ran every
+    # plugin. Keep the per-plugin enabled/disabled lists as the fine-grained
+    # filter below.
+    $pluginsObj = $Config.plugins
+    $hasEnabledProp = $false
+    if ($pluginsObj -is [System.Collections.IDictionary]) { $hasEnabledProp = $pluginsObj.Contains('enabled') }
+    elseif ($pluginsObj) { $hasEnabledProp = ($pluginsObj.PSObject.Properties.Name -contains 'enabled') }
+    if ($Config -and $pluginsObj -and $hasEnabledProp -and -not $pluginsObj.enabled) {
+        Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.disabled') -Level Info
+        return
+    }
     $pluginRoots = New-Object System.Collections.Generic.List[string]
     $pluginRoot = Join-Path $PSScriptRoot 'Plugins'
     if (Test-Path -LiteralPath $pluginRoot) { $pluginRoots.Add($pluginRoot) }
@@ -412,6 +425,39 @@ function Invoke-EnabledSyncPlugins {
         } catch {
             $script:GSyncPluginFailures++
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @($($p.Name), $($_.Exception.Message))) -Level Warn
+        }
+    }
+
+    # Flat language plugins (Node, Python, Dotnet, Go, ...) satisfy the Flat
+    # contract and have no InvokePluginSync action. They are validation-only by
+    # default; set plugins.executeLanguagePlugins = true to run their
+    # preflight/build/test/lint commands in the live pipeline.
+    $executeLanguagePlugins = $false
+    try {
+        $pluginsObj = $Config.plugins
+        $hasLangProp = $false
+        if ($pluginsObj -is [System.Collections.IDictionary]) { $hasLangProp = $pluginsObj.Contains('executeLanguagePlugins') }
+        elseif ($pluginsObj) { $hasLangProp = ($pluginsObj.PSObject.Properties.Name -contains 'executeLanguagePlugins') }
+        if ($Config -and $pluginsObj -and $hasLangProp) {
+            $executeLanguagePlugins = [bool]$pluginsObj.executeLanguagePlugins
+        }
+    } catch { }
+    if ($executeLanguagePlugins -and (Get-Command Invoke-PluginCommand -ErrorAction SilentlyContinue)) {
+        foreach ($p in @($order.Ordered)) {
+            $pluginIsolation = if ($p.External) { 'job' } else { $isolation }
+            foreach ($command in @('InvokePluginPreflight', 'InvokePluginBuild', 'InvokePluginTest', 'InvokePluginLint')) {
+                if (Get-Command Resolve-PluginCommand -ErrorAction SilentlyContinue) {
+                    $resolved = Resolve-PluginCommand -PluginName $p.Name -CommandName $command
+                    if (-not $resolved) { continue }
+                }
+                try {
+                    $null = Invoke-PluginCommand -PluginName $p.Name -CommandName $command -ArgumentList @($WorkingDir) -WorkingDir $WorkingDir -Isolation $pluginIsolation
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.completed' -MessageArgs @("$($p.Name)/$command")) -Level Info
+                } catch {
+                    $script:GSyncPluginFailures++
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.failed' -MessageArgs @($p.Name, "$command`: $($_.Exception.Message)")) -Level Warn
+                }
+            }
         }
     }
     $env:GSYNC_PLUGIN_SETTINGS = $prevPluginSettings
@@ -629,6 +675,18 @@ function Start-GSync {
     Show-Header
     Initialize-SshKey
 
+    # Pre-sync steps run before any repository state is touched. They are
+    # best-effort unless the operator opts in with steps.failOnError.
+    $preSyncStepResults = @(Invoke-SyncSteps -Config $cfg -Phase 'pre-sync' -Project (Get-Location).Path -ConfigPath $ConfigPath -DryRun:$DryRun)
+    if ($cfg.steps -and $cfg.steps.failOnError -and @($preSyncStepResults | Where-Object { $_.Status -eq 'error' }).Count -gt 0) {
+        Write-GSyncError (Get-LocaleMessage -Key 'gsync.msg.steps.failed' -MessageArgs @('pre-sync', 'steps.failOnError=true'))
+        Stop-GSyncRun -Code 1
+    }
+    $null = Invoke-SyncPipelinePhase -Phase 'pre-sync' -Context @{
+        Phase = 'pre-sync'; Project = (Get-Location).Path; Config = $cfg; ConfigPath = $ConfigPath; DryRun = [bool]$DryRun
+        CorrelationId = $script:GSync.CorrelationId; TenantId = $script:GSync.TenantId
+    }
+
     # Smart .gitignore. The SmartGitignore module ships per-project-type
     # ignore rules (dotnet/node/python/java templates) and a security rule
     # set, and the live path never called it: the only .gitignore writer in
@@ -777,6 +835,12 @@ function Start-GSync {
     $commitsAhead, $commitsBehind = Get-AheadBehind -LocalBranch $localBranch -RemoteBranch "$remoteName/$upstream"
     Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.localAhead') "$commitsAhead commit(s)" $(if ($commitsAhead -gt 0) { (Resolve-SafeColor -ColorName 'Warn' -Fallback 'Yellow') } else { (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green') })
     Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.remoteBehind') "$commitsBehind commit(s)" $(if ($commitsBehind -gt 0) { (Resolve-SafeColor -ColorName 'Warn' -Fallback 'Yellow') } else { (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green') })
+    $null = Invoke-SyncPipelinePhase -Phase 'post-fetch' -Context @{
+        Phase = 'post-fetch'; Project = (Get-Location).Path; Config = $cfg; ConfigPath = $ConfigPath; DryRun = [bool]$DryRun
+        CorrelationId = $script:GSync.CorrelationId; TenantId = $script:GSync.TenantId
+        LocalBranch = $localBranch; RemoteName = $remoteName; Upstream = $upstream
+        CommitsAhead = $commitsAhead; CommitsBehind = $commitsBehind
+    }
 
     # Safety: compare quality when diverged before mutating
     $script:GSyncPreferredLocalForcePush = $false
@@ -932,10 +996,20 @@ function Start-GSync {
         }
     }
 
+    $null = Invoke-SyncPipelinePhase -Phase 'pre-commit' -Context @{
+        Phase = 'pre-commit'; Project = (Get-Location).Path; Config = $cfg; ConfigPath = $ConfigPath; DryRun = [bool]$DryRun
+        CorrelationId = $script:GSync.CorrelationId; TenantId = $script:GSync.TenantId
+        LocalBranch = $localBranch; RemoteName = $remoteName; Upstream = $upstream
+    }
+
     # The shipped plugins (Git, GPG, LFS, Node, Python, Dotnet, Go) run here,
     # between the pull and the commit.
     Invoke-EnabledSyncPlugins -Config $cfg -WorkingDir (Get-Location).Path
-    $null = Invoke-SyncSteps -Config $cfg -Phase 'pre-commit' -Project (Get-Location).Path -ConfigPath $ConfigPath -DryRun:$DryRun
+    $preCommitStepResults = @(Invoke-SyncSteps -Config $cfg -Phase 'pre-commit' -Project (Get-Location).Path -ConfigPath $ConfigPath -DryRun:$DryRun)
+    if ($cfg.steps -and $cfg.steps.failOnError -and @($preCommitStepResults | Where-Object { $_.Status -eq 'error' }).Count -gt 0) {
+        Write-GSyncError (Get-LocaleMessage -Key 'gsync.msg.steps.failed' -MessageArgs @('pre-commit', 'steps.failOnError=true'))
+        Stop-GSyncRun -Code 1
+    }
 
     if (-not (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.commitChanges') -Default "y")) {
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.commit') "Skipped" (Resolve-SafeColor -ColorName 'Gray' -Fallback 'DarkGray')
@@ -1032,8 +1106,18 @@ function Start-GSync {
         }
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.step.commit') "Success" (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     }
+    $null = Invoke-SyncPipelinePhase -Phase 'post-commit' -Context @{
+        Phase = 'post-commit'; Project = (Get-Location).Path; Config = $cfg; ConfigPath = $ConfigPath; DryRun = [bool]$DryRun
+        CorrelationId = $script:GSync.CorrelationId; TenantId = $script:GSync.TenantId
+        LocalBranch = $localBranch; RemoteName = $remoteName; Upstream = $upstream
+    }
 
     # Step 8: Push (retry, force-with-lease)
+    $null = Invoke-SyncPipelinePhase -Phase 'pre-push' -Context @{
+        Phase = 'pre-push'; Project = (Get-Location).Path; Config = $cfg; ConfigPath = $ConfigPath; DryRun = [bool]$DryRun
+        CorrelationId = $script:GSync.CorrelationId; TenantId = $script:GSync.TenantId
+        LocalBranch = $localBranch; RemoteName = $remoteName; Upstream = $upstream
+    }
     if (-not (Confirm-YesNo (Get-LocaleMessage -Key 'gsync.confirm.pushToRemote') -Default "y")) {
         Write-Host (Get-LocaleMessage -Key 'gsync.msg.git.pushSkipped') -ForegroundColor (Resolve-SafeColor -ColorName 'Gray' -Fallback 'DarkGray')
         Stop-Log
@@ -1072,6 +1156,11 @@ function Start-GSync {
             } -Source 'gsync'
         }
     }
+    $null = Invoke-SyncPipelinePhase -Phase 'post-push' -Context @{
+        Phase = 'post-push'; Project = (Get-Location).Path; Config = $cfg; ConfigPath = $ConfigPath; DryRun = [bool]$DryRun
+        CorrelationId = $script:GSync.CorrelationId; TenantId = $script:GSync.TenantId
+        LocalBranch = $localBranch; RemoteName = $remoteName; Upstream = $upstream
+    }
     Write-Progress -Activity "Pushing to remote..." -Completed
 
     $script:GSync.EndTime = Get-Date
@@ -1106,7 +1195,11 @@ function Start-GSync {
     } else {
         Write-SubLog (Get-LocaleMessage -Key 'gsync.msg.deploy.warning') -Level Warn
     }
-    $null = Invoke-SyncSteps -Config $cfg -Phase 'post-sync' -Project (Get-Location).Path -ConfigPath $ConfigPath -DryRun:$DryRun
+    $postSyncStepResults = @(Invoke-SyncSteps -Config $cfg -Phase 'post-sync' -Project (Get-Location).Path -ConfigPath $ConfigPath -DryRun:$DryRun)
+    if ($cfg.steps -and $cfg.steps.failOnError -and @($postSyncStepResults | Where-Object { $_.Status -eq 'error' }).Count -gt 0) {
+        Write-GSyncError (Get-LocaleMessage -Key 'gsync.msg.steps.failed' -MessageArgs @('post-sync', 'steps.failOnError=true'))
+        Stop-GSyncRun -Code 1
+    }
     $null = Write-GSyncReleaseInfo -Root (Split-Path -Parent $PSScriptRoot)
     Write-StepTitle (Get-LocaleMessage -Key 'gsync.step.completedSeconds' -MessageArgs @($duration.TotalSeconds.ToString('F1'))) (Resolve-SafeColor -ColorName 'Succ' -Fallback 'Green')
     Send-GSyncNotification -Config $cfg -Status "success" -Message "Sync completed"

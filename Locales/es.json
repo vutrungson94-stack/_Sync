@@ -43,6 +43,7 @@
   "gsync.msg.recovery.snapshotFailed": "No se pudo restaurar la instantánea {0}",
   "gsync.msg.plugin.registrationFailed": "Falló el registro del plugin: {0}",
   "gsync.msg.plugin.completed": "El plugin '{0}' se completó",
+  "gsync.msg.plugin.disabled": "Ejecución de plugins desactivada por la configuración",
   "gsync.msg.plugin.failed": "El plugin '{0}' falló: {1}",
   "gsync.msg.plugin.notRegistered": "El plugin '{0}' no está registrado",
   "gsync.msg.plugin.noCommand": "El plugin '{0}' no expone el comando '{1}'",

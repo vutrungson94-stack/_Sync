@@ -43,6 +43,7 @@
   "gsync.msg.recovery.snapshotFailed": "스냅샷 {0}을 복원할 수 없습니다",
   "gsync.msg.plugin.registrationFailed": "플러그인 등록 실패: {0}",
   "gsync.msg.plugin.completed": "플러그인 '{0}' 완료됨",
+  "gsync.msg.plugin.disabled": "구성으로 인해 플러그인 실행이 비활성화되었습니다",
   "gsync.msg.plugin.failed": "플러그인 '{0}' 실패: {1}",
   "gsync.msg.plugin.notRegistered": "플러그인 '{0}'이(가) 등록되지 않았습니다",
   "gsync.msg.plugin.noCommand": "플러그인 '{0}'이(가) 명령 '{1}'을(를) 노출하지 않습니다",

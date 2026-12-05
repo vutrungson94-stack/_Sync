@@ -43,6 +43,7 @@
   "gsync.msg.recovery.snapshotFailed": "无法恢复快照 {0}",
   "gsync.msg.plugin.registrationFailed": "插件注册失败：{0}",
   "gsync.msg.plugin.completed": "插件 '{0}' 已完成",
+  "gsync.msg.plugin.disabled": "插件执行已按配置禁用",
   "gsync.msg.plugin.failed": "插件 '{0}' 失败：{1}",
   "gsync.msg.plugin.notRegistered": "插件 '{0}' 未注册",
   "gsync.msg.plugin.noCommand": "插件 '{0}' 未提供命令 '{1}'",

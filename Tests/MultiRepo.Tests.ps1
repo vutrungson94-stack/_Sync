@@ -275,6 +275,41 @@ Describe 'MultiRepo' {
         $r[0].Message | Should -Match 'fetch only'
     }
 
+    It 'passes repoOverrides steps/plugins to pipeline mode via overlay' {
+        $ovWs2 = Join-Path $TestDrive 'ov-steps-ws'
+        New-Item -ItemType Directory -Path $ovWs2 -Force | Out-Null
+        $repo2 = New-GitFixture -Path (Join-Path $ovWs2 'repo')
+        New-GitCommit -Path $repo2 -File 'README.md' -Value 'ov1' -Message 'ov1'
+        $cfg2 = Join-Path $ovWs2 'gsync.config.json'
+        @{ multiRepo = @{
+                enabled       = $true
+                mode          = 'pipeline'
+                repoOverrides = @{
+                    $repo2 = @{
+                        steps   = @{ enabled = $true; paths = @('Steps/custom.ps1') }
+                        plugins = @{ enabled = $true; executeLanguagePlugins = $true }
+                    }
+                }
+            } } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $cfg2 -Encoding utf8
+        $stub2 = Join-Path $TestDrive 'stub-gsync-overlay.ps1'
+        @'
+param($Project)
+$overlay = $env:GSYNC_CONFIG_OVERLAY
+if ($overlay -and (Test-Path -LiteralPath $overlay)) {
+    Copy-Item -LiteralPath $overlay -Destination (Join-Path $Project 'overlay.json') -Force
+}
+exit 0
+'@ | Set-Content -LiteralPath $stub2 -Encoding utf8
+
+        $r = @(Start-MultiRepoSync -RootRepoPath $ovWs2 -ConfigPath $cfg2 -Mode pipeline -GsyncScript $stub2)
+        $r[0].Status | Should -Be 'ok'
+        $overlayCopy = Join-Path $repo2 'overlay.json'
+        Test-Path -LiteralPath $overlayCopy | Should -BeTrue
+        $overlay = Get-Content -LiteralPath $overlayCopy -Raw | ConvertFrom-Json
+        $overlay.steps.paths[0] | Should -Be 'Steps/custom.ps1'
+        $overlay.plugins.executeLanguagePlugins | Should -BeTrue
+    }
+
     It 'never invents a status outside the known set' {
         $results = @(Start-MultiRepoSync -RootRepoPath $script:Ws -ConfigPath $script:CfgPath -MaxParallel 2)
         foreach ($r in $results) { $r.Status | Should -BeIn @('ok', 'skipped', 'error') }
