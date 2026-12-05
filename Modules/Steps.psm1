@@ -17,6 +17,13 @@ Set-StrictMode -Version 1.0
 
 $script:StepPhases = @('pre-sync', 'pre-commit', 'post-sync', 'post-commit', 'pre-push', 'post-push')
 
+function Get-SyncStepPhases {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    return @($script:StepPhases)
+}
+
 function Get-SyncScriptParameterNames {
     <#
     .SYNOPSIS
@@ -114,9 +121,10 @@ function Get-SyncSteps {
     [OutputType([PSCustomObject[]])]
     param(
         $Config = $null,
-        [ValidateSet('pre-sync', 'pre-commit', 'post-sync', 'post-commit', 'pre-push', 'post-push')][string]$Phase = 'post-sync',
+        [string]$Phase = 'post-sync',
         [string]$Root = ''
     )
+    if ([string]::IsNullOrWhiteSpace($Phase)) { $Phase = 'post-sync' }
     if (-not $Config -or -not $Config.steps -or -not $Config.steps.enabled) { return @() }
     if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
 
@@ -140,12 +148,13 @@ function Invoke-SyncSteps {
     [OutputType([PSCustomObject[]])]
     param(
         $Config = $null,
-        [ValidateSet('pre-sync', 'pre-commit', 'post-sync', 'post-commit', 'pre-push', 'post-push')][string]$Phase = 'post-sync',
+        [string]$Phase = 'post-sync',
         [string]$Project = '',
         [string]$ConfigPath = '',
         [switch]$DryRun,
         [string]$Root = ''
     )
+    if ([string]::IsNullOrWhiteSpace($Phase)) { $Phase = 'post-sync' }
     if (-not $Root) { $Root = Split-Path -Parent $PSScriptRoot }
 
     $results = @()
@@ -210,4 +219,4 @@ function Invoke-SyncSteps {
     return @($results)
 }
 
-Export-ModuleMember -Function @('Get-SyncSteps', 'Invoke-SyncSteps', 'Get-SyncStepInfo', 'Get-SyncScriptParameterNames')
+Export-ModuleMember -Function @('Get-SyncSteps', 'Invoke-SyncSteps', 'Get-SyncStepInfo', 'Get-SyncScriptParameterNames', 'Get-SyncStepPhases')

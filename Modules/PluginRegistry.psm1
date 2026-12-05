@@ -237,7 +237,8 @@ function Invoke-PluginCommand {
         [Parameter(Mandatory)][string]$CommandName,
         [object[]]$ArgumentList = @(),
         [string]$WorkingDir,
-        [ValidateSet('none', 'job')][string]$Isolation = 'none'
+        [ValidateSet('none', 'job')][string]$Isolation = 'none',
+        [int]$TimeoutSec = 120
     )
     $fn = Resolve-PluginCommand -PluginName $PluginName -CommandName $CommandName
     if (-not $fn) {
@@ -253,7 +254,7 @@ function Invoke-PluginCommand {
             if ($Dir) { Set-Location $Dir }
             & $Command @Args
         } -ArgumentList @($pluginPath, $fn, $ArgumentList, $WorkingDir)
-        $null = Wait-Job -Job $job -Timeout 120
+        $null = Wait-Job -Job $job -Timeout $TimeoutSec
         if ($job.State -eq 'Running') { Stop-Job -Job $job; Remove-Job -Job $job -Force; throw (Get-LocaleMessage -Key 'gsync.msg.plugin.noCommand' -MessageArgs @($PluginName, 'timeout')) }
         $output = @(Receive-Job -Job $job -ErrorAction Stop)
         $errors = @($job.ChildJobs[0].Error)

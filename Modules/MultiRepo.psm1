@@ -136,8 +136,7 @@ $script:SyncOneRepo = {
         [bool]$DryRun = $false,
         [string]$StatePath = '',
         [bool]$Resume = $false,
-        [string]$RepoStepsJson = '',
-        [string]$RepoPluginsJson = ''
+        [string]$RepoOverlayJson = ''
     )
     Set-StrictMode -Version 1.0
 
@@ -178,10 +177,8 @@ $script:SyncOneRepo = {
                 if (-not $exe) { $exe = 'pwsh' }
                 $overlayPath = ''
                 $prevOverlay = $env:GSYNC_CONFIG_OVERLAY
-                if ($RepoStepsJson -or $RepoPluginsJson) {
-                    $overlay = @{}
-                    if ($RepoStepsJson) { $overlay['steps'] = $RepoStepsJson | ConvertFrom-Json }
-                    if ($RepoPluginsJson) { $overlay['plugins'] = $RepoPluginsJson | ConvertFrom-Json }
+                if ($RepoOverlayJson) {
+                    $overlay = $RepoOverlayJson | ConvertFrom-Json
                     $overlayPath = Join-Path ([System.IO.Path]::GetTempPath()) ("gsync-repo-overlay-" + [guid]::NewGuid().ToString('N') + ".json")
                     $overlay | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $overlayPath -Encoding UTF8
                     $env:GSYNC_CONFIG_OVERLAY = $overlayPath
@@ -544,13 +541,11 @@ function Start-MultiRepoSync {
             $ov = $null
             if ($overrides.ContainsKey($repoKey)) { $ov = $overrides[$repoKey] }
             elseif ($overrides.ContainsKey($baseKey)) { $ov = $overrides[$baseKey] }
-            $repoStepsJson = ''
-            $repoPluginsJson = ''
+            $repoOverlayJson = ''
             if ($ov) {
                 if ($ov.mode) { $repoMode = [string]$ov.mode }
                 if ($ov.pullMode) { $repoPull = [string]$ov.pullMode }
-                if ($ov.steps) { $repoStepsJson = [string]($ov.steps | ConvertTo-Json -Depth 8 -Compress) }
-                if ($ov.plugins) { $repoPluginsJson = [string]($ov.plugins | ConvertTo-Json -Depth 8 -Compress) }
+                $repoOverlayJson = [string]($ov | ConvertTo-Json -Depth 8 -Compress)
             }
             $ps = [PowerShell]::Create()
             $ps.RunspacePool = $pool
@@ -565,8 +560,7 @@ function Start-MultiRepoSync {
             $null = $ps.AddArgument([bool]$cfg['DryRun'])
             $null = $ps.AddArgument($statePath)
             $null = $ps.AddArgument([bool]$cfg['Resume'])
-            $null = $ps.AddArgument($repoStepsJson)
-            $null = $ps.AddArgument($repoPluginsJson)
+            $null = $ps.AddArgument($repoOverlayJson)
             $jobs += [PSCustomObject]@{ PowerShell = $ps; Handle = $ps.BeginInvoke(); Repo = $repo; Start = (Get-Date) }
         }
 

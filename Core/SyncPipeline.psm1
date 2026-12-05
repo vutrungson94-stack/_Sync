@@ -7,10 +7,11 @@ $script:SyncPipelineHandlers = @{}
 function Register-SyncPipelineHandler {
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][ValidateSet('pre-sync', 'post-fetch', 'pre-commit', 'post-commit', 'pre-push', 'post-push')][string]$Phase,
+        [Parameter(Mandatory)][string]$Phase,
         [Parameter(Mandatory)][string]$Name,
         [Parameter(Mandatory)][scriptblock]$Handler
     )
+    if ([string]::IsNullOrWhiteSpace($Phase)) { throw 'Phase is required.' }
     $key = [string]$Phase
     if (-not $script:SyncPipelineHandlers.ContainsKey($key)) { $script:SyncPipelineHandlers[$key] = @() }
     $script:SyncPipelineHandlers[$key] += [PSCustomObject]@{ Name = $Name; Handler = $Handler }
@@ -19,7 +20,8 @@ function Register-SyncPipelineHandler {
 function Get-SyncPipelineHandlers {
     [CmdletBinding()]
     [OutputType([PSCustomObject[]])]
-    param([Parameter(Mandatory)][ValidateSet('pre-sync', 'post-fetch', 'pre-commit', 'post-commit', 'pre-push', 'post-push')][string]$Phase)
+    param([Parameter(Mandatory)][string]$Phase)
+    if ([string]::IsNullOrWhiteSpace($Phase)) { throw 'Phase is required.' }
     $key = [string]$Phase
     if (-not $script:SyncPipelineHandlers.ContainsKey($key)) { return @() }
     return @($script:SyncPipelineHandlers[$key])
@@ -29,9 +31,10 @@ function Invoke-SyncPipelinePhase {
     [CmdletBinding()]
     [OutputType([PSCustomObject[]])]
     param(
-        [Parameter(Mandatory)][ValidateSet('pre-sync', 'post-fetch', 'pre-commit', 'post-commit', 'pre-push', 'post-push')][string]$Phase,
+        [Parameter(Mandatory)][string]$Phase,
         [hashtable]$Context = @{}
     )
+    if ([string]::IsNullOrWhiteSpace($Phase)) { throw 'Phase is required.' }
     $results = @()
     foreach ($entry in @(Get-SyncPipelineHandlers -Phase $Phase)) {
         $status = 'ok'
@@ -56,6 +59,15 @@ function Invoke-SyncPipelinePhase {
     return @($results)
 }
 
+function Get-SyncPipelinePhases {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    $phases = @($script:SyncPipelinePhases)
+    foreach ($key in @($script:SyncPipelineHandlers.Keys)) { $phases += [string]$key }
+    return @($phases | Select-Object -Unique)
+}
+
 function Clear-SyncPipelineHandlers {
     param([string]$Phase = '')
     if ($Phase) {
@@ -66,4 +78,4 @@ function Clear-SyncPipelineHandlers {
     }
 }
 
-Export-ModuleMember -Function @('Register-SyncPipelineHandler', 'Get-SyncPipelineHandlers', 'Invoke-SyncPipelinePhase', 'Clear-SyncPipelineHandlers')
+Export-ModuleMember -Function @('Register-SyncPipelineHandler', 'Get-SyncPipelineHandlers', 'Invoke-SyncPipelinePhase', 'Get-SyncPipelinePhases', 'Clear-SyncPipelineHandlers')

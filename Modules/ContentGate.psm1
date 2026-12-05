@@ -1,6 +1,39 @@
 #Requires -Version 5.1
 Set-StrictMode -Version 1.0
 
+$script:ContentGateBuiltIns = @('licenseHeader', 'schemaOrg', 'priceValidation', 'securityHeaders', 'performanceHeaders', 'accessibilityHeaders')
+$script:ContentGateRegistry = @{}
+
+function Register-ContentGateType {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$ModulePath
+    )
+    $script:ContentGateRegistry[[string]$Name] = $ModulePath
+}
+
+function Get-ContentGateTypes {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    $types = @($script:ContentGateBuiltIns)
+    foreach ($key in @($script:ContentGateRegistry.Keys)) { $types += [string]$key }
+    return @($types | Select-Object -Unique)
+}
+
+function Import-ContentGateTypes {
+    [CmdletBinding()]
+    param([string[]]$Roots = @((Join-Path (Split-Path -Parent $PSScriptRoot) 'Modules')))
+    foreach ($root in @($Roots)) {
+        if (-not (Test-Path -LiteralPath $root -PathType Container)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $root -Filter 'ContentGates.*.psm1' -File -ErrorAction SilentlyContinue)) {
+            $type = [System.IO.Path]::GetFileNameWithoutExtension($f.Name) -replace '^ContentGates\.', ''
+            if ($type) { Register-ContentGateType -Name $type -ModulePath $f.FullName }
+        }
+    }
+}
+
 function ConvertTo-GSyncFileInfos {
     [CmdletBinding()]
     [OutputType([System.IO.FileInfo[]])]
@@ -271,6 +304,9 @@ function Invoke-ContentGate {
             if ($_ -is [System.IO.FileInfo]) { $_ }
             else { Get-Item -LiteralPath ([string]$_) -ErrorAction SilentlyContinue }
         } | Where-Object { $null -ne $_ })
+    $gateRoots = @((Join-Path (Split-Path -Parent $PSScriptRoot) 'Modules'))
+    if ($Config -and $Config.contentGate -and $Config.contentGate.gatePaths) { $gateRoots += @($Config.contentGate.gatePaths) }
+    Import-ContentGateTypes -Roots $gateRoots
     foreach ($gt in $GateTypes) {
         switch ($gt) {
             'licenseHeader' {
@@ -318,9 +354,22 @@ function Invoke-ContentGate {
                     $findings += [PSCustomObject]@{ Gate = 'accessibilityHeaders'; Offenders = @($result.Offenders); Count = $result.Count }
                 }
             }
+            default {
+                $modulePath = $null
+                if ($script:ContentGateRegistry.ContainsKey([string]$gt)) { $modulePath = [string]$script:ContentGateRegistry[[string]$gt] }
+                if ($modulePath -and (Test-Path -LiteralPath $modulePath -PathType Leaf)) {
+                    $gateModule = Import-Module $modulePath -Force -DisableNameChecking -PassThru -ErrorAction Stop
+                    if ($gateModule -and ($gateModule.ExportedFunctions.Keys -contains 'Invoke-ContentGateType')) {
+                        $result = & $gateModule { param($GateType, $Files, $Config) Invoke-ContentGateType -GateType $GateType -Files $Files -Config $Config } $gt $fileInfos $Config
+                        if ($result -and @($result).Count -gt 0) {
+                            $findings += [PSCustomObject]@{ Gate = [string]$gt; Offenders = @($result.Offenders); Count = @($result).Count }
+                        }
+                    }
+                }
+            }
         }
     }
     return [PSCustomObject]@{ GatesRun = @($GateTypes); TotalFindings = $findings.Count; Findings = @($findings) }
 }
 
-Export-ModuleMember -Function @('Test-ContentGateLicenseHeader', 'Test-ContentGateSchemaOrg', 'Test-ContentGatePriceValidation', 'Test-ContentGateSecurityHeaders', 'Test-ContentGatePerformanceHeaders', 'Test-ContentGateAccessibilityHeaders', 'Invoke-ContentGate')
+Export-ModuleMember -Function @('Test-ContentGateLicenseHeader', 'Test-ContentGateSchemaOrg', 'Test-ContentGatePriceValidation', 'Test-ContentGateSecurityHeaders', 'Test-ContentGatePerformanceHeaders', 'Test-ContentGateAccessibilityHeaders', 'Invoke-ContentGate', 'Register-ContentGateType', 'Get-ContentGateTypes', 'Import-ContentGateTypes')

@@ -42,6 +42,12 @@ $script:GSyncCoreModules = @(
     'SyncRollback.psm1'
     'SyncPipeline.psm1'
 )
+$coreDir = Join-Path $PSScriptRoot 'Core'
+if (Test-Path -LiteralPath $coreDir -PathType Container) {
+    foreach ($f in @(Get-ChildItem -LiteralPath $coreDir -Filter '*.psm1' -File -ErrorAction SilentlyContinue)) {
+        if ($script:GSyncCoreModules -notcontains $f.Name) { $script:GSyncCoreModules += $f.Name }
+    }
+}
 $script:GSyncModules = @(
     'SelfHeal.psm1'
     'SyncSafety.psm1'
@@ -337,7 +343,7 @@ function Invoke-EnabledSyncPlugins {
     $pluginRoot = Join-Path $PSScriptRoot 'Plugins'
     if (Test-Path -LiteralPath $pluginRoot) { $pluginRoots.Add($pluginRoot) }
 
-    $enabled = @(); $disabled = @(); $failurePolicy = 'continue'; $isolation = 'none'
+    $enabled = @(); $disabled = @(); $failurePolicy = 'continue'; $isolation = 'none'; $timeoutSec = 120
     $requireSignature = $false; $trustedKeys = @()
     try {
         if ($Config -and $Config.plugins) {
@@ -354,6 +360,7 @@ function Invoke-EnabledSyncPlugins {
             }
             if ($Config.plugins.failurePolicy) { $failurePolicy = [string]$Config.plugins.failurePolicy }
             if ($Config.plugins.isolation) { $isolation = [string]$Config.plugins.isolation }
+            if ($Config.plugins.isolationTimeoutSec) { $timeoutSec = [int]$Config.plugins.isolationTimeoutSec }
             if ($Config.plugins.requireSignature) { $requireSignature = [bool]$Config.plugins.requireSignature }
             if ($Config.plugins.trustedPublicKeys) { $trustedKeys = @($Config.plugins.trustedPublicKeys) }
         }
@@ -420,7 +427,7 @@ function Invoke-EnabledSyncPlugins {
         # tool root and can otherwise read secrets from this process.
         $pluginIsolation = if ($p.External) { 'job' } else { $isolation }
         try {
-            $null = Invoke-PluginCommand -PluginName $p.Name -CommandName $command -WorkingDir $WorkingDir -Isolation $pluginIsolation
+            $null = Invoke-PluginCommand -PluginName $p.Name -CommandName $command -WorkingDir $WorkingDir -Isolation $pluginIsolation -TimeoutSec $timeoutSec
             Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.completed' -MessageArgs @($($p.Name))) -Level Info
         } catch {
             $script:GSyncPluginFailures++
@@ -451,7 +458,7 @@ function Invoke-EnabledSyncPlugins {
                     if (-not $resolved) { continue }
                 }
                 try {
-                    $null = Invoke-PluginCommand -PluginName $p.Name -CommandName $command -ArgumentList @($WorkingDir) -WorkingDir $WorkingDir -Isolation $pluginIsolation
+                    $null = Invoke-PluginCommand -PluginName $p.Name -CommandName $command -ArgumentList @($WorkingDir) -WorkingDir $WorkingDir -Isolation $pluginIsolation -TimeoutSec $timeoutSec
                     Write-Log (Get-LocaleMessage -Key 'gsync.msg.plugin.completed' -MessageArgs @("$($p.Name)/$command")) -Level Info
                 } catch {
                     $script:GSyncPluginFailures++
