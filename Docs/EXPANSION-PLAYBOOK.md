@@ -401,5 +401,5 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 ### 7.13. P5 — multi-repo 2-repo override test (2026-12-05)
 
 - `MultiRepo.Tests.ps1`: hai repo trong `mode=pipeline`, mỗi repo có `repoOverrides` khác nhau (`steps`, `deploy`, `plugins`, `contentGate`), xác nhận overlay riêng từng repo.
-- MultiRepo truyền overlay qua `-ConfigOverlay` (không dùng env var chung) để tránh race khi chạy song song.
-- Không đổi runtime; chỉ bổ sung contract test cho seam đã có.
+- Thay đổi nhỏ: MultiRepo truyền overlay qua `-ConfigOverlay` thay vì env var chung.
+- Bổ sung contract test cho seam đã có.
