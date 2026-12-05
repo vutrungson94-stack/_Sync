@@ -323,4 +323,46 @@ Export-ModuleMember -Function @('Invoke-DeployTarget')
         $r = @(Invoke-SyncDeployTargets -Config $cfg -PassThru)
         $r[0].Output | Should -Match 'fixture-target-ran'
     }
+
+    It 'loads external target modules from deploy.targetPaths' {
+        $cfg = @{ deploy = @{ enabled = $true; targetPaths = @($script:DeployDir); targets = @(@{ name = 'fixture'; type = 'fixturetarget' }) } }
+        $r = @(Invoke-SyncDeployTargets -Config $cfg -PassThru)
+        $r[0].Output | Should -Match 'fixture-target-ran'
+    }
+}
+
+Describe 'Dynamic pipeline phases and content-gate registry' {
+    BeforeAll {
+        $script:Root = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+        Import-Module (Join-Path $script:Root 'Core/SyncPipeline.psm1') -Force -DisableNameChecking -ErrorAction Stop
+        Import-Module (Join-Path $script:Root 'Modules/ContentGate.psm1') -Force -DisableNameChecking -ErrorAction Stop
+        $script:GateDir = Join-Path $TestDrive 'content-gates'
+        New-Item -ItemType Directory -Path $script:GateDir -Force | Out-Null
+        @'
+function Invoke-ContentGateType {
+    param($GateType, $Files, $Config)
+    $offenders = @([pscustomobject]@{ Path = 'fixture.txt'; Reason = 'fixture-gate-fired'; Line = 0 })
+    [pscustomobject]@{ Gate = $GateType; Offenders = $offenders; Count = 1 }
+}
+Export-ModuleMember -Function @('Invoke-ContentGateType')
+'@ | Set-Content -LiteralPath (Join-Path $script:GateDir 'ContentGates.FixtureGate.psm1') -Encoding utf8
+        $script:Marker = Join-Path $TestDrive 'custom-phase.txt'
+    }
+
+    It 'registers and invokes a custom pipeline phase outside the built-in set' {
+        Clear-SyncPipelineHandlers
+        Register-SyncPipelineHandler -Phase 'pre-deploy' -Name 'custom' -Handler { param($Context) Set-Content -LiteralPath $script:Marker -Value 'ran' -Encoding utf8 }
+        Get-SyncPipelinePhases | Should -Contain 'pre-deploy'
+        @(Invoke-SyncPipelinePhase -Phase 'pre-deploy' -Context @{}).Count | Should -Be 1
+        Test-Path -LiteralPath $script:Marker | Should -BeTrue
+    }
+
+    It 'runs an external content-gate module from contentGate.gatePaths' {
+        $file = Join-Path $TestDrive 'fixture.txt'
+        Set-Content -LiteralPath $file -Value 'x' -Encoding utf8
+        $cfg = @{ contentGate = @{ gateTypes = @('fixturegate'); gatePaths = @($script:GateDir); textExtensions = @('.txt') } }
+        $r = Invoke-ContentGate -Files @($file) -GateTypes @('fixturegate') -Config $cfg
+        $r.TotalFindings | Should -Be 1
+        $r.Findings[0].Gate | Should -Be 'fixturegate'
+    }
 }

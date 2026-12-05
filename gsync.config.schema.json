@@ -691,6 +691,12 @@
             "type": "string"
           }
         },
+        "gatePaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "maxFileMB": {
           "type": "integer",
           "minimum": 1,
@@ -810,6 +816,12 @@
       "properties": {
         "enabled": {
           "type": "boolean"
+        },
+        "targetPaths": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "targets": {
           "type": "array",
@@ -1053,6 +1065,11 @@
             "none",
             "job"
           ]
+        },
+        "isolationTimeoutSec": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
         },
         "settings": {
           "type": "object",

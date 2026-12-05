@@ -290,9 +290,9 @@
     "enabledPlugins": [],
     "disabledPlugins": [],
     "pluginPaths": [],
-    "failurePolicy": "continue",
+"failurePolicy": "continue",
     "isolation": "none",
-    "settings": {},
+    "isolationTimeoutSec": 120,
     "requireSignature": false,
     "trustedPublicKeys": []
   },
@@ -315,6 +315,7 @@
       "workflow"
     ],
     "gateTypes": [],
+    "gatePaths": [],
     "textExtensions": [
       ".ps1",
       ".psm1",
@@ -331,6 +332,7 @@
   },
   "deploy": {
     "enabled": true,
+    "targetPaths": [],
     "targets": [
       {
         "name": "notify-on-sync",

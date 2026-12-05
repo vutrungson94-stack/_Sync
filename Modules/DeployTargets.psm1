@@ -30,11 +30,17 @@ function Get-DeployTargetTypes {
 
 function Import-DeployTargetTypes {
     [CmdletBinding()]
-    param([string]$Root = (Join-Path (Split-Path -Parent $PSScriptRoot) 'Modules'))
-    if (-not (Test-Path -LiteralPath $Root -PathType Container)) { return }
-    foreach ($f in @(Get-ChildItem -LiteralPath $Root -Filter 'DeployTargets.*.psm1' -File -ErrorAction SilentlyContinue)) {
-        $type = [System.IO.Path]::GetFileNameWithoutExtension($f.Name) -replace '^DeployTargets\.', ''
-        if ($type) { Register-DeployTargetType -Name $type -ModulePath $f.FullName }
+    param(
+        [string]$Root = (Join-Path (Split-Path -Parent $PSScriptRoot) 'Modules'),
+        [string[]]$AdditionalRoot = @()
+    )
+    $roots = @($Root) + @($AdditionalRoot | Where-Object { $_ })
+    foreach ($r in $roots) {
+        if (-not (Test-Path -LiteralPath $r -PathType Container)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $r -Filter 'DeployTargets.*.psm1' -File -ErrorAction SilentlyContinue)) {
+            $type = [System.IO.Path]::GetFileNameWithoutExtension($f.Name) -replace '^DeployTargets\.', ''
+            if ($type) { Register-DeployTargetType -Name $type -ModulePath $f.FullName }
+        }
     }
 }
 
@@ -79,7 +85,12 @@ if (-not $targets -or $targets.Count -eq 0) {
     return $true
 }
 
-Import-DeployTargetTypes
+$deployRoots = @()
+    $hasTargetPaths = $false
+    if ($deploy -is [System.Collections.IDictionary]) { $hasTargetPaths = $deploy.Contains('targetPaths') }
+    elseif ($deploy) { $hasTargetPaths = ($deploy.PSObject.Properties.Name -contains 'targetPaths') }
+    if ($hasTargetPaths -and $deploy.targetPaths) { $deployRoots = @($deploy.targetPaths) }
+    Import-DeployTargetTypes -AdditionalRoot $deployRoots
 
 Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.running' -MessageArgs @($targets.Count)) -Level Info
 

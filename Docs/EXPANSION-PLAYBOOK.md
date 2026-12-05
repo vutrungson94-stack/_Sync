@@ -381,3 +381,13 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - Plugin khai báo `ApiVersion`; `Invoke-SyncPluginGate` từ chối `ApiVersion` khác `1.0`.
 - Khi cần breaking change: tăng `ApiVersion`, giữ cờ tương thích trong một chu kỳ, ghi ADR mới, cập nhật playbook và test gate.
 - Ràng buộc PowerShell 5.1 vẫn giữ (ADR/roadmap 3a); mọi seam mới phải parse được trên 5.1.
+
+### 7.11. P3 — mở rộng tiếp (2026-12-05)
+
+- **Phase động**: `Register-SyncPipelineHandler -Phase <bất-kỳ>` và `steps.paths[].phase` không còn `ValidateSet`; `Get-SyncPipelinePhases` / `Get-SyncStepPhases` liệt kê phase.
+- **ContentGate registry**: đặt `Modules/ContentGates.<Type>.psm1` export `Invoke-ContentGateType`; khai báo `contentGate.gatePaths`; `Get-ContentGateTypes`.
+- **Deploy target external root**: `deploy.targetPaths` bổ sung thư mục ngoài `Modules/`; `Import-DeployTargetTypes -AdditionalRoot`.
+- **MultiRepo override tổng quát**: `repoOverrides.<repo>` truyền nguyên object qua overlay (không chỉ `steps/plugins`).
+- **Plugin isolation timeout**: `plugins.isolationTimeoutSec` (mặc định 120).
+- **Core module auto-discovery**: quét `Core/*.psm1` bổ sung vào danh sách import.
+- Test: `Extensibility.Tests.ps1` (custom phase, content-gate registry, deploy.targetPaths), `MultiRepo.Tests.ps1` (overlay tổng quát).
