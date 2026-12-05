@@ -28,6 +28,7 @@ param(
     [switch]$MultiRepo,
     [switch]$CreateSnapshot,
     [string]$ConfigPath = 'gsync.config.json',
+    [string]$ConfigOverlay = '',
     [string]$RepoUrl    = '',
     [string]$RemoteName = '',
     [string]$Locale     = 'en',
@@ -35,6 +36,7 @@ param(
 )
 
 Set-StrictMode -Version 1.0
+if ($ConfigOverlay) { $env:GSYNC_CONFIG_OVERLAY = $ConfigOverlay }
 
 # ── The locale resolver ──────────────────────────────────────────────────────────
 # The early parameter validation below already speaks the operator's language,
