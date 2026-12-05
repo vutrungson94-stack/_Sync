@@ -369,7 +369,7 @@ if ($SelfTest.IsPresent) {
             if (Get-Module -Name 'PluginRegistry' -ErrorAction SilentlyContinue) { Import-Module $prFile -Global -DisableNameChecking -ErrorAction Stop } else { Import-Module $prFile -Force -Global -DisableNameChecking -ErrorAction Stop }
             # plugins.enabledPlugins / plugins.disabledPlugins come from the config
             # so the registry has one owner for what is allowed to load.
-            $enabledPlugins = @(); $disabledPlugins = @()
+            $enabledPlugins = @(); $disabledPlugins = @(); $pluginsEnabled = $true
             $cfgFile = Join-Path $PSScriptRoot 'gsync.config.json'
             if (Test-Path -LiteralPath $cfgFile -PathType Leaf) {
                 try {
@@ -377,15 +377,21 @@ if ($SelfTest.IsPresent) {
                     if ($pcfg -and $pcfg.plugins) {
                         if ($null -ne $pcfg.plugins.enabledPlugins) { $enabledPlugins = @($pcfg.plugins.enabledPlugins) }
                         if ($null -ne $pcfg.plugins.disabledPlugins) { $disabledPlugins = @($pcfg.plugins.disabledPlugins) }
+                        if ($pcfg.plugins.PSObject.Properties.Name -contains 'enabled') { $pluginsEnabled = [bool]$pcfg.plugins.enabled }
                     }
                 } catch { }
             }
+            if (-not $pluginsEnabled) {
+                Write-Host (Get-LocaleMessage -Key 'gsync.msg.plugin.disabled') -ForegroundColor Yellow
+            }
+            else {
             $pgate = Invoke-SyncPluginGate -Root (Join-Path $PSScriptRoot 'Plugins') -Enabled $enabledPlugins -Disabled $disabledPlugins
             if (-not $pgate.Passed) {
                 foreach ($f in @($pgate.Findings)) { Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.pluginFailed' -MessageArgs @($($f.Plugin), $($f.Detail))) -ForegroundColor Red }
                 exit 1
             }
             Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.pluginsOk' -MessageArgs @(@($pgate.Registered).Count, (@($pgate.Plugins) | Where-Object { $_.Contract -eq 'Prefixed' }).Count, (@($pgate.Plugins) | Where-Object { $_.Contract -eq 'Flat' }).Count))
+            }
         } catch { Write-Host (Get-LocaleMessage -Key 'gsync.msg.selftest.pluginsFailedEx' -MessageArgs @($($_.Exception.Message))) -ForegroundColor Red; exit 1 }
     }
     # Metrics / OTLP contract (exposition + export payload shape).

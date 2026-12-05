@@ -113,6 +113,14 @@
                   "rebase",
                   "fetch"
                 ]
+              },
+              "steps": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "plugins": {
+                "type": "object",
+                "additionalProperties": true
               }
             }
           }
@@ -142,17 +150,53 @@
         "enabled": {
           "type": "boolean"
         },
+        "failOnError": {
+          "type": "boolean"
+        },
         "paths": {
           "type": "array",
           "items": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "path"
+                ],
+                "properties": {
+                  "path": {
+                    "type": "string"
+                  },
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "pre-sync",
+                      "pre-commit",
+                      "post-sync",
+                      "post-commit",
+                      "pre-push",
+                      "post-push"
+                    ]
+                  },
+                  "failOnError": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            ]
           }
         },
         "phase": {
           "type": "string",
           "enum": [
+            "pre-sync",
             "pre-commit",
-            "post-sync"
+            "post-sync",
+            "post-commit",
+            "pre-push",
+            "post-push"
           ]
         }
       }
@@ -599,6 +643,24 @@
           "items": {
             "type": "string"
           }
+        },
+        "scripts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "commands": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -955,6 +1017,9 @@
       "type": "object",
       "properties": {
         "enabled": {
+          "type": "boolean"
+        },
+        "executeLanguagePlugins": {
           "type": "boolean"
         },
         "enabledPlugins": {

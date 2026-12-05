@@ -3,6 +3,41 @@
 Runs deploy targets after a successful gsync sync. Best-effort: errors do not fail the sync.
 #>
 
+# Deploy-target registry. Built-in types stay in the switch below for
+# compatibility; external types are discovered from Modules/DeployTargets.<Type>.psm1
+# and must export Invoke-DeployTarget. This is the seam the playbook promised:
+# adding a target no longer requires editing this file's switch.
+$script:DeployTargetBuiltIns = @('script', 'http', 'ssh', 'smtp', 'slack', 'teams', 'discord', 'notify')
+$script:DeployTargetRegistry = @{}
+
+function Register-DeployTargetType {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory)][string]$Name,
+        [Parameter(Mandatory)][string]$ModulePath
+    )
+    $script:DeployTargetRegistry[[string]$Name.ToLowerInvariant()] = $ModulePath
+}
+
+function Get-DeployTargetTypes {
+    [CmdletBinding()]
+    [OutputType([string[]])]
+    param()
+    $types = @($script:DeployTargetBuiltIns)
+    foreach ($key in @($script:DeployTargetRegistry.Keys)) { $types += [string]$key }
+    return @($types | Select-Object -Unique)
+}
+
+function Import-DeployTargetTypes {
+    [CmdletBinding()]
+    param([string]$Root = (Join-Path (Split-Path -Parent $PSScriptRoot) 'Modules'))
+    if (-not (Test-Path -LiteralPath $Root -PathType Container)) { return }
+    foreach ($f in @(Get-ChildItem -LiteralPath $Root -Filter 'DeployTargets.*.psm1' -File -ErrorAction SilentlyContinue)) {
+        $type = [System.IO.Path]::GetFileNameWithoutExtension($f.Name) -replace '^DeployTargets\.', ''
+        if ($type) { Register-DeployTargetType -Name $type -ModulePath $f.FullName }
+    }
+}
+
 function Invoke-SyncDeployTargets {
 <#
 .SYNOPSIS
@@ -43,6 +78,8 @@ if (-not $targets -or $targets.Count -eq 0) {
     if ($PassThru) { return @() }
     return $true
 }
+
+Import-DeployTargetTypes
 
 Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.running' -MessageArgs @($targets.Count)) -Level Info
 
@@ -237,9 +274,44 @@ foreach ($target in $targets) {
                 }
             }
             default {
-                Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.unknownType' -MessageArgs @($targetName, $targetType)) -Level Warn
-                $exitCode = 0
-                $output = 'Unknown target type'
+                $modulePath = $null
+                if ($script:DeployTargetRegistry.ContainsKey($targetType)) { $modulePath = [string]$script:DeployTargetRegistry[$targetType] }
+                if ($modulePath -and (Test-Path -LiteralPath $modulePath -PathType Leaf)) {
+                    try {
+                        $targetModule = Import-Module $modulePath -Force -DisableNameChecking -PassThru -ErrorAction Stop
+                        if ($targetModule -and ($targetModule.ExportedFunctions.Keys -contains 'Invoke-DeployTarget')) {
+                            $targetResult = & $targetModule { param($Target, $Config) Invoke-DeployTarget -Target $Target -Config $Config } $target $Config
+                            if ($targetResult -is [System.Collections.IDictionary]) {
+                                if ($targetResult.Contains('ExitCode')) { $exitCode = [int]$targetResult['ExitCode'] }
+                                else { $exitCode = 0 }
+                                if ($targetResult.Contains('Output')) { $output = [string]$targetResult['Output'] }
+                            }
+                            elseif ($null -ne $targetResult) {
+                                $exitCode = 0
+                                $output = [string]$targetResult
+                            }
+                            else {
+                                $exitCode = 0
+                                $output = 'registered target returned no result'
+                            }
+                        }
+                        else {
+                            Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.unknownType' -MessageArgs @($targetName, "$targetType (module has no Invoke-DeployTarget)")) -Level Warn
+                            $exitCode = 0
+                            $output = 'registered target module missing Invoke-DeployTarget'
+                        }
+                    }
+                    catch {
+                        $exitCode = -1
+                        $output = $_.Exception.Message
+                        Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.threw' -MessageArgs @($targetName, $_.Exception.Message)) -Level Error
+                    }
+                }
+                else {
+                    Write-Log (Get-LocaleMessage -Key 'gsync.msg.deploy.unknownType' -MessageArgs @($targetName, $targetType)) -Level Warn
+                    $exitCode = 0
+                    $output = 'Unknown target type'
+                }
             }
             "notify" {
                 # Notify deploy target: sends a status notification via Alerting module
@@ -294,4 +366,4 @@ if ($PassThru) {
 return $true
 }
 
-Export-ModuleMember -Function Invoke-SyncDeployTargets
+Export-ModuleMember -Function @('Invoke-SyncDeployTargets', 'Register-DeployTargetType', 'Get-DeployTargetTypes', 'Import-DeployTargetTypes')

@@ -220,11 +220,12 @@ function Resolve-PluginCommand {
         throw (Get-LocaleMessage -Key 'gsync.msg.plugin.notRegistered' -MessageArgs @($PluginName))
     }
     $candidate = "$PluginName-$CommandName"
-    if ($script:RegisteredPlugins[$PluginName].Exported -contains $candidate) {
-        return $candidate
-    }
-    if ($script:RegisteredPlugins[$PluginName].Exported -contains $CommandName) {
-        return $CommandName
+    $candidateNorm = ConvertTo-PluginCommandName $candidate
+    $commandNorm = ConvertTo-PluginCommandName $CommandName
+    foreach ($exported in @($script:RegisteredPlugins[$PluginName].Exported)) {
+        $exportedNorm = ConvertTo-PluginCommandName ([string]$exported)
+        if ($exportedNorm -eq $candidateNorm) { return [string]$exported }
+        if ($exportedNorm -eq $commandNorm) { return [string]$exported }
     }
     return $null
 }
@@ -488,9 +489,16 @@ function Invoke-SyncPluginGate {
     }
 }
 
+function Get-GSyncPluginApiVersion {
+    [CmdletBinding()]
+    [OutputType([string])]
+    param()
+    return [string]$script:PluginApiVersion
+}
+
 Export-ModuleMember -Function @(
     'Get-PluginDirs', 'Get-AvailablePlugins', 'Register-Plugins', 'Resolve-PluginCommand',
     'Invoke-PluginCommand', 'Get-RegisteredPlugins', 'Clear-RegisteredPlugins',
     'Test-GSyncPlugin', 'Test-SyncPluginContract', 'Invoke-SyncPluginGate', 'Get-SyncPluginExecutionOrder',
-    'Test-GSyncPluginToolVersion', 'Get-GSyncPluginToolVersion'
+    'Test-GSyncPluginToolVersion', 'Get-GSyncPluginToolVersion', 'Get-GSyncPluginApiVersion'
 )
