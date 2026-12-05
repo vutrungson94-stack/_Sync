@@ -179,6 +179,7 @@ All extension seams are live and tested (see `Docs/EXPANSION-PLAYBOOK.md` sectio
 - **Enterprise**: `Get-EnterpriseAdapters` / `Import-EnterpriseAdapters -IncludeOptional`; external path via `GSYNC_ENTERPRISE_ADAPTER_PATH`.
 - **Multi-repo**: `multiRepo.repoOverrides.<repo>` (steps/plugins/deploy/contentGate/hooks qua overlay).
 - **P3**: custom pipeline/step phase; `contentGate.gatePaths` + `ContentGates.<Type>.psm1`; `deploy.targetPaths`; `plugins.isolationTimeoutSec`; Core module auto-discovery.
+- **P4**: `Get-GSyncToolRoot`; `enterprise.adapterPath`.
 
 ## Directory Structure
 
@@ -220,7 +221,7 @@ _Sync/
 ├── Locales/               # 8 locales (de, en, es, fr, ja, ko, vi, zh)
 ├── Enterprise/            # 6 adapters + 6 contracts (Auth, Audit, Secrets, Licensing, Tenancy, API)
 ├── Tools/                 # Check-Bom.ps1 (BOM guard)
-├── Tests/                 # 63 test files, 435 tests, 0 failed
+├── Tests/                 # 63 test files, 437 tests, 0 failed
 ├── .github/workflows/gsync.yml   # CI matrix (10 jobs)
 ├── README.md
 ├── Sync.psd1

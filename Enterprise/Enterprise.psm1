@@ -55,20 +55,21 @@ function Import-EnterpriseAdapters {
     [CmdletBinding()]
     param(
         [string]$AdaptersDir = (Join-Path $PSScriptRoot 'Adapters'),
-        [switch]$IncludeOptional
+        [switch]$IncludeOptional,
+        [string[]]$AdditionalPath = @()
     )
     $optional = @('LicensingProvider.psm1', 'RbacProvider.psm1')
     foreach ($f in @(Get-EnterpriseAdapters -AdaptersDir $AdaptersDir)) {
         if (-not $IncludeOptional -and ($optional -contains $f.Name)) { continue }
         Import-Module $f.FullName -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue
     }
+    $extraDirs = @($AdditionalPath | Where-Object { $_ })
     $extra = [string][Environment]::GetEnvironmentVariable('GSYNC_ENTERPRISE_ADAPTER_PATH')
-    if ($extra) {
-        foreach ($dir in @($extra -split ';' | Where-Object { $_ })) {
-            if (Test-Path -LiteralPath $dir -PathType Container) {
-                foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.psm1' -File -ErrorAction SilentlyContinue)) {
-                    Import-Module $f.FullName -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue
-                }
+    if ($extra) { $extraDirs += @($extra -split ';' | Where-Object { $_ }) }
+    foreach ($dir in $extraDirs) {
+        if (Test-Path -LiteralPath $dir -PathType Container) {
+            foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.psm1' -File -ErrorAction SilentlyContinue)) {
+                Import-Module $f.FullName -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue
             }
         }
     }
