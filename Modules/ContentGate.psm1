@@ -1,6 +1,16 @@
 #Requires -Version 5.1
 Set-StrictMode -Version 1.0
 
+function ConvertTo-GSyncFileInfos {
+    [CmdletBinding()]
+    [OutputType([System.IO.FileInfo[]])]
+    param([object[]]$Files)
+    return @($Files | ForEach-Object {
+            if ($_ -is [System.IO.FileInfo]) { $_ }
+            else { Get-Item -LiteralPath ([string]$_) -ErrorAction SilentlyContinue }
+        } | Where-Object { $null -ne $_ })
+}
+
 # ContentGate.psm1 - Content validation gates for files before sync/push.
 #
 # Each gate type inspects a subset of files and reports violations.
@@ -17,10 +27,11 @@ function Test-ContentGateLicenseHeader {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string[]]$Files,
+        [Parameter(Mandatory)][object[]]$Files,
         [string[]]$Extensions = @('.ps1','.psm1','.js','.ts','.py','.java','.cpp','.hpp','.cs','.go','.rs'),
         [string]$HeaderPattern = 'Copyright|SPDX-License-Identifier|MIT License|Apache License|GNU General Public'
     )
+    $Files = @(ConvertTo-GSyncFileInfos -Files $Files)
     $offenders = @()
     foreach ($f in $files) {
         if ($f.Extension -notin $Extensions) { continue }
@@ -43,9 +54,10 @@ function Test-ContentGateSchemaOrg {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string[]]$Files,
+        [Parameter(Mandatory)][object[]]$Files,
         [string[]]$Extensions = @('.html','.htm','.json','.jsonld')
     )
+    $Files = @(ConvertTo-GSyncFileInfos -Files $Files)
     $offenders = @()
     foreach ($f in $files) {
         if ($f.Extension -notin $Extensions) { continue }
@@ -85,9 +97,10 @@ function Test-ContentGatePriceValidation {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string[]]$Files,
+        [Parameter(Mandatory)][object[]]$Files,
         [string[]]$Extensions = @('.json','.jsonld','.html','.htm')
     )
+    $Files = @(ConvertTo-GSyncFileInfos -Files $Files)
     $offenders = @()
     foreach ($f in $files) {
         if ($f.Extension -notin $Extensions) { continue }
@@ -140,9 +153,10 @@ function Test-ContentGateSecurityHeaders {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string[]]$Files,
+        [Parameter(Mandatory)][object[]]$Files,
         [string[]]$Extensions = @('.html','.htm','.js','.ts','.json','.webmanifest')
     )
+    $Files = @(ConvertTo-GSyncFileInfos -Files $Files)
     $offenders = @()
     $requiredHeaders = @(
         @{ Name = 'Content-Security-Policy'; Pattern = 'Content-Security-Policy|CSP' },
@@ -177,9 +191,10 @@ function Test-ContentGatePerformanceHeaders {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string[]]$Files,
+        [Parameter(Mandatory)][object[]]$Files,
         [string[]]$Extensions = @('.html','.htm','.js','.ts','.json','.webmanifest')
     )
+    $Files = @(ConvertTo-GSyncFileInfos -Files $Files)
     $offenders = @()
     $requiredHeaders = @(
         @{ Name = 'Timing-Allow-Origin'; Pattern = 'Timing-Allow-Origin' },
@@ -212,9 +227,10 @@ function Test-ContentGateAccessibilityHeaders {
     #>
     [CmdletBinding()]
     param(
-        [Parameter(Mandatory)][string[]]$Files,
+        [Parameter(Mandatory)][object[]]$Files,
         [string[]]$Extensions = @('.html','.htm','.js','.ts','.json','.webmanifest')
     )
+    $Files = @(ConvertTo-GSyncFileInfos -Files $Files)
     $offenders = @()
     $requiredHeaders = @(
         @{ Name = 'X-UA-Compatible'; Pattern = 'X-UA-Compatible' }
@@ -246,54 +262,58 @@ function Invoke-ContentGate {
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     param(
-        [Parameter(Mandatory)][string[]]$Files,
+        [Parameter(Mandatory)][object[]]$Files,
         [string[]]$GateTypes = @('licenseHeader', 'schemaOrg', 'priceValidation', 'securityHeaders', 'performanceHeaders', 'accessibilityHeaders'),
-        [hashtable]$Config = @{}
+        [object]$Config = @{}
     )
     $findings = @()
+    $fileInfos = @($Files | ForEach-Object {
+            if ($_ -is [System.IO.FileInfo]) { $_ }
+            else { Get-Item -LiteralPath ([string]$_) -ErrorAction SilentlyContinue }
+        } | Where-Object { $null -ne $_ })
     foreach ($gt in $GateTypes) {
         switch ($gt) {
             'licenseHeader' {
                 $exts = @('.ps1','.psm1','.js','.ts','.py','.java','.cpp','.hpp','.cs','.go','.rs')
-                if ($Config.PSObject.Properties.Name -contains 'contentGate' -and $Config.contentGate.textExtensions) {
+                if ($Config -and $Config.contentGate -and $Config.contentGate.textExtensions) {
                     $exts = @($Config.contentGate.textExtensions)
                 }
-                $result = Test-ContentGateLicenseHeader -Files $files -Extensions $exts
+                $result = Test-ContentGateLicenseHeader -Files $fileInfos -Extensions $exts
                 if ($result.Count -gt 0) {
                     $findings += [PSCustomObject]@{ Gate = 'licenseHeader'; Offenders = @($result.Offenders); Count = $result.Count }
                 }
             }
             'schemaOrg' {
                 $exts = @('.html','.htm','.json','.jsonld')
-                $result = Test-ContentGateSchemaOrg -Files $files -Extensions $exts
+                $result = Test-ContentGateSchemaOrg -Files $fileInfos -Extensions $exts
                 if ($result.Count -gt 0) {
                     $findings += [PSCustomObject]@{ Gate = 'schemaOrg'; Offenders = @($result.Offenders); Count = $result.Count }
                 }
             }
             'priceValidation' {
                 $exts = @('.json','.jsonld','.html','.htm')
-                $result = Test-ContentGatePriceValidation -Files $files -Extensions $exts
+                $result = Test-ContentGatePriceValidation -Files $fileInfos -Extensions $exts
                 if ($result.Count -gt 0) {
                     $findings += [PSCustomObject]@{ Gate = 'priceValidation'; Offenders = @($result.Offenders); Count = $result.Count }
                 }
             }
             'securityHeaders' {
                 $exts = @('.html','.htm','.js','.ts','.json','.webmanifest')
-                $result = Test-ContentGateSecurityHeaders -Files $files -Extensions $exts
+                $result = Test-ContentGateSecurityHeaders -Files $fileInfos -Extensions $exts
                 if ($result.Count -gt 0) {
                     $findings += [PSCustomObject]@{ Gate = 'securityHeaders'; Offenders = @($result.Offenders); Count = $result.Count }
                 }
             }
             'performanceHeaders' {
                 $exts = @('.html','.htm','.js','.ts','.json','.webmanifest')
-                $result = Test-ContentGatePerformanceHeaders -Files $files -Extensions $exts
+                $result = Test-ContentGatePerformanceHeaders -Files $fileInfos -Extensions $exts
                 if ($result.Count -gt 0) {
                     $findings += [PSCustomObject]@{ Gate = 'performanceHeaders'; Offenders = @($result.Offenders); Count = $result.Count }
                 }
             }
             'accessibilityHeaders' {
                 $exts = @('.html','.htm','.js','.ts','.json','.webmanifest')
-                $result = Test-ContentGateAccessibilityHeaders -Files $files -Extensions $exts
+                $result = Test-ContentGateAccessibilityHeaders -Files $fileInfos -Extensions $exts
                 if ($result.Count -gt 0) {
                     $findings += [PSCustomObject]@{ Gate = 'accessibilityHeaders'; Offenders = @($result.Offenders); Count = $result.Count }
                 }

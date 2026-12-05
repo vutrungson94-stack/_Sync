@@ -30,16 +30,44 @@
   },
   "steps": {
     "enabled": true,
+    "failOnError": false,
     "paths": [
-      "Steps/sync-precommit-check.ps1",
-      "Steps/sync-healthcheck.ps1",
-      "Steps/sync-remote-check.ps1",
-      "Steps/sync-validate-baseline.ps1",
-      "Steps/sync-audit.ps1",
-      "Steps/sync-security-scan.ps1",
-      "Steps/sync-dependency-audit.ps1",
-      "Steps/sync-performance-check.ps1",
-      "Steps/sync-compliance-audit.ps1"
+      {
+        "path": "Steps/sync-healthcheck.ps1",
+        "phase": "pre-sync"
+      },
+      {
+        "path": "Steps/sync-remote-check.ps1",
+        "phase": "pre-sync"
+      },
+      {
+        "path": "Steps/sync-precommit-check.ps1",
+        "phase": "pre-commit"
+      },
+      {
+        "path": "Steps/sync-validate-baseline.ps1",
+        "phase": "post-sync"
+      },
+      {
+        "path": "Steps/sync-audit.ps1",
+        "phase": "post-sync"
+      },
+      {
+        "path": "Steps/sync-security-scan.ps1",
+        "phase": "post-sync"
+      },
+      {
+        "path": "Steps/sync-dependency-audit.ps1",
+        "phase": "post-sync"
+      },
+      {
+        "path": "Steps/sync-performance-check.ps1",
+        "phase": "post-sync"
+      },
+      {
+        "path": "Steps/sync-compliance-audit.ps1",
+        "phase": "post-sync"
+      }
     ],
     "phase": "post-sync"
   },
@@ -258,6 +286,7 @@
   },
   "plugins": {
     "enabled": true,
+    "executeLanguagePlugins": false,
     "enabledPlugins": [],
     "disabledPlugins": [],
     "pluginPaths": [],
@@ -275,7 +304,9 @@
     "preCommit": [],
     "postCommit": [],
     "prePush": [],
-    "postPush": []
+    "postPush": [],
+    "scripts": {},
+    "commands": {}
   },
   "contentGate": {
     "enabled": true,
@@ -283,14 +314,7 @@
     "projectGates": [
       "workflow"
     ],
-    "gateTypes": [
-      "licenseHeader",
-      "schemaOrg",
-      "priceValidation",
-      "securityHeaders",
-      "performanceHeaders",
-      "accessibilityHeaders"
-    ],
+    "gateTypes": [],
     "textExtensions": [
       ".ps1",
       ".psm1",

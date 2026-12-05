@@ -17,6 +17,7 @@ and not in the README. An ADR is
 | [ADR-0004](ADR-0004-fix-closes-on-verified-green.md) | A fix closes on verified green, not on a promise | 2026-11-16 |
 | [ADR-0005](ADR-0005-enterprise-skeleton.md) | Enterprise contracts ship as an opt-in skeleton, not a default police state | 2026-11-19 |
 | [ADR-0006](ADR-0006-plugin-signature-and-isolation.md) | Third-party plugins are signed and isolated | 2026-11-26 |
+| [ADR-0007](ADR-0007-extension-contracts.md) | Extension contracts are live, tested seams | 2026-12-05 |
 
 ## How an ADR enters this index
 

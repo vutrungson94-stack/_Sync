@@ -43,6 +43,7 @@
   "gsync.msg.recovery.snapshotFailed": "Snapshot {0} could not be restored",
   "gsync.msg.plugin.registrationFailed": "Plugin registration failed: {0}",
   "gsync.msg.plugin.completed": "Plugin '{0}' completed",
+  "gsync.msg.plugin.disabled": "Plugin execution disabled by config",
   "gsync.msg.plugin.failed": "Plugin '{0}' failed: {1}",
   "gsync.msg.plugin.notRegistered": "Plugin '{0}' is not registered",
   "gsync.msg.plugin.noCommand": "Plugin '{0}' does not expose command '{1}'",

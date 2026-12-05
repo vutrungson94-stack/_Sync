@@ -150,6 +150,37 @@ if ($gateEnabled) {
         }
     }
 
+    # Content-gate types are opt-in. The key used to be declared in the
+    # config and schema but no production path ever read it, so the six
+    # implemented gates (licenseHeader, schemaOrg, priceValidation,
+    # securityHeaders, performanceHeaders, accessibilityHeaders) never ran.
+    # Run them only when the operator lists at least one type.
+    $gateTypes = @()
+    if ($contentGateCfg -and $contentGateCfg.PSObject.Properties.Name -contains 'gateTypes' -and $contentGateCfg.gateTypes) {
+        $gateTypes = @($contentGateCfg.gateTypes)
+    }
+    if ($gateTypes.Count -gt 0) {
+        $contentGateModule = Join-Path $PSScriptRoot 'ContentGate.psm1'
+        if (Test-Path -LiteralPath $contentGateModule -PathType Leaf) {
+            $null = Import-Module $contentGateModule -Force -Global -DisableNameChecking -ErrorAction SilentlyContinue
+        }
+        if (Get-Command Invoke-ContentGate -ErrorAction SilentlyContinue) {
+            $gateFiles = @($candidates | ForEach-Object { Join-Path $repoRootForGate $_ } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
+            $gateResult = Invoke-ContentGate -Files $gateFiles -GateTypes $gateTypes -Config $Config
+            foreach ($finding in @($gateResult.Findings)) {
+                foreach ($offender in @($finding.Offenders)) {
+                    $fatalIssues.Add([PSCustomObject]@{
+                        File = $offender.Path
+                        Severity = 'Error'
+                        Line = 0
+                        Code = "content-gate-$($finding.Gate)"
+                        Message = $offender.Reason
+                    })
+                }
+            }
+        }
+    }
+
     # The project's own syntax checker runs too: it is written for the schema
     # a generic scanner does not know. `npm run workflow` in the Node repo
     # that lives next to this tool is exactly that checker.

@@ -43,6 +43,7 @@
   "gsync.msg.recovery.snapshotFailed": "Snapshot {0} konnte nicht wiederhergestellt werden",
   "gsync.msg.plugin.registrationFailed": "Plugin-Registrierung fehlgeschlagen: {0}",
   "gsync.msg.plugin.completed": "Plugin '{0}' abgeschlossen",
+  "gsync.msg.plugin.disabled": "Plugin-Ausführung durch Konfiguration deaktiviert",
   "gsync.msg.plugin.failed": "Plugin '{0}' fehlgeschlagen: {1}",
   "gsync.msg.plugin.notRegistered": "Plugin '{0}' ist nicht registriert",
   "gsync.msg.plugin.noCommand": "Plugin '{0}' stellt den Befehl '{1}' nicht bereit",

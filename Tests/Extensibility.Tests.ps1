@@ -181,4 +181,146 @@ Describe 'Plugin tool-version constraint (ported from _Build)' {
     It 'reads the version from the tool manifest, not a hand-maintained file' {
         Get-GSyncPluginToolVersion | Should -Be '6.0.0'
     }
+
+    It 'exposes the plugin API version for deprecation checks' {
+        Get-GSyncPluginApiVersion | Should -Be '1.0'
+    }
+}
+
+Describe 'Steps Root contract and per-step phase' {
+    BeforeAll {
+        $script:Root = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+        Import-Module (Join-Path $script:Root 'Modules/Steps.psm1') -Force -DisableNameChecking -ErrorAction Stop
+        $script:StepDir = Join-Path $TestDrive 'steps-root'
+        New-Item -ItemType Directory -Path $script:StepDir -Force | Out-Null
+        $script:Marker = Join-Path $TestDrive 'root-step-ran.txt'
+        @(
+            "param([Parameter(Mandatory)][string]`$Root, [string]`$ConfigPath = '')",
+            "Set-Content -LiteralPath '$($script:Marker)' -Value (`$Root + ':' + `$ConfigPath) -Encoding utf8"
+        ) | Set-Content -LiteralPath (Join-Path $script:StepDir 'RootStep.ps1') -Encoding utf8
+        $script:Config = @{
+            steps = @{
+                enabled = $true
+                paths   = @(
+                    @{ path = (Join-Path $script:StepDir 'RootStep.ps1'); phase = 'pre-sync' },
+                    @{ path = (Join-Path $script:StepDir 'RootStep.ps1'); phase = 'post-sync'; failOnError = $true }
+                )
+            }
+        }
+    }
+
+    It 'resolves a step that uses the shipped [string]$Root contract' {
+        $steps = @(Get-SyncSteps -Config $script:Config -Phase 'pre-sync' -Root $TestDrive)
+        $steps.Count | Should -Be 1
+        $steps[0].Contract | Should -Be 'Root'
+    }
+
+    It 'executes a Root-contract step with Root and ConfigPath' {
+        $results = @(Invoke-SyncSteps -Config $script:Config -Phase 'pre-sync' -Project $TestDrive -ConfigPath 'cfg.json' -Root $TestDrive)
+        $results[0].Status | Should -Be 'ok'
+        Get-Content -LiteralPath $script:Marker -Raw | Should -Match 'cfg.json'
+    }
+
+    It 'honours a per-step phase instead of one global phase' {
+        @(Get-SyncSteps -Config $script:Config -Phase 'post-sync' -Root $TestDrive).Count | Should -Be 1
+        @(Get-SyncSteps -Config $script:Config -Phase 'pre-commit' -Root $TestDrive).Count | Should -Be 0
+    }
+}
+
+Describe 'plugins.enabled master switch' {
+    BeforeAll {
+        $script:Root = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+        Import-Module (Join-Path $script:Root 'Modules/PluginRegistry.psm1') -Force -DisableNameChecking -ErrorAction Stop
+        Import-Module (Join-Path $script:Root 'gsync.module.psm1') -Force -Global -DisableNameChecking -ErrorAction SilentlyContinue
+        $script:External = Join-Path $TestDrive 'enabled-plugins'
+        New-Item -ItemType Directory -Path $script:External -Force | Out-Null
+        @'
+function EnabledDemo-GetPluginInfo { [pscustomobject]@{ Name='EnabledDemo'; Version='1.0.0'; ApiVersion='1.0' } }
+function Get-PluginInfo { EnabledDemo-GetPluginInfo }
+function Invoke-PluginValidate { return $true }
+function InvokePluginSync { param([string]$WorkingDir) 'ran' }
+function Invoke-PluginBuild { }
+function Invoke-PluginTest { }
+function Invoke-PluginLint { }
+Export-ModuleMember -Function @('EnabledDemo-GetPluginInfo','Get-PluginInfo','Invoke-PluginValidate','InvokePluginSync','Invoke-PluginBuild','Invoke-PluginTest','Invoke-PluginLint')
+'@ | Set-Content -LiteralPath (Join-Path $script:External 'EnabledDemo.psm1') -Encoding utf8
+    }
+
+    It 'does not register or run plugins when plugins.enabled=false' {
+        Clear-RegisteredPlugins
+        $cfg = @{ plugins = @{ enabled = $false; pluginPaths = @($script:External) } }
+        $null = Invoke-EnabledSyncPlugins -Config $cfg -WorkingDir $TestDrive
+        @(Get-RegisteredPlugins).Count | Should -Be 0
+    }
+
+    It 'registers plugins when plugins.enabled is absent or true' {
+        Clear-RegisteredPlugins
+        $cfg = @{ plugins = @{ pluginPaths = @($script:External) } }
+        $null = Invoke-EnabledSyncPlugins -Config $cfg -WorkingDir $TestDrive
+        @(Get-RegisteredPlugins).Name | Should -Contain 'EnabledDemo'
+    }
+}
+
+Describe 'Language plugin opt-in execution' {
+    BeforeAll {
+        $script:Root = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+        Import-Module (Join-Path $script:Root 'Modules/PluginRegistry.psm1') -Force -DisableNameChecking -ErrorAction Stop
+        Import-Module (Join-Path $script:Root 'gsync.module.psm1') -Force -Global -DisableNameChecking -ErrorAction SilentlyContinue
+        $script:LangDir = Join-Path $TestDrive 'lang-plugins'
+        New-Item -ItemType Directory -Path $script:LangDir -Force | Out-Null
+        $script:Marker = Join-Path $TestDrive 'lang-built.txt'
+        @"
+function LangFixture-GetPluginInfo { [pscustomobject]@{ Name='LangFixture'; Version='1.0.0'; ApiVersion='1.0' } }
+function Get-PluginInfo { LangFixture-GetPluginInfo }
+function Invoke-PluginBuild { param([object]`$ProjectPath) Set-Content -LiteralPath '$($script:Marker)' -Value 'built' -Encoding utf8; @{ ExitCode = 0; Output = 'built' } }
+function Invoke-PluginTest { param([object]`$ProjectPath) @{ ExitCode = 0; Output = 'tested' } }
+function Invoke-PluginLint { param([object]`$ProjectPath) @{ ExitCode = 0; Output = 'linted' } }
+function Invoke-PluginPreflight { param([object]`$ProjectPath) @{ Ready = `$true; Warnings = @(); Errors = @() } }
+Export-ModuleMember -Function @('LangFixture-GetPluginInfo','Get-PluginInfo','Invoke-PluginBuild','Invoke-PluginTest','Invoke-PluginLint','Invoke-PluginPreflight')
+"@ | Set-Content -LiteralPath (Join-Path $script:LangDir 'LangFixture.psm1') -Encoding utf8
+    }
+
+    It 'runs build/test/lint only when plugins.executeLanguagePlugins=true' {
+        Clear-RegisteredPlugins
+        Remove-Item -LiteralPath $script:Marker -Force -ErrorAction SilentlyContinue
+        $cfg = @{ plugins = @{ enabled = $true; executeLanguagePlugins = $true; pluginPaths = @($script:LangDir) } }
+        $null = Invoke-EnabledSyncPlugins -Config $cfg -WorkingDir $TestDrive
+        Test-Path -LiteralPath $script:Marker | Should -BeTrue
+    }
+
+    It 'leaves language plugins validation-only by default' {
+        Clear-RegisteredPlugins
+        Remove-Item -LiteralPath $script:Marker -Force -ErrorAction SilentlyContinue
+        $cfg = @{ plugins = @{ enabled = $true; pluginPaths = @($script:LangDir) } }
+        $null = Invoke-EnabledSyncPlugins -Config $cfg -WorkingDir $TestDrive
+        Test-Path -LiteralPath $script:Marker | Should -BeFalse
+    }
+}
+
+Describe 'Deploy target registry' {
+    BeforeAll {
+        $script:Root = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+        Import-Module (Join-Path $script:Root 'Modules/DeployTargets.psm1') -Force -DisableNameChecking -ErrorAction Stop
+        $script:DeployDir = Join-Path $TestDrive 'deploy-types'
+        New-Item -ItemType Directory -Path $script:DeployDir -Force | Out-Null
+        @'
+function Invoke-DeployTarget {
+    param($Target, $Config)
+    @{ ExitCode = 0; Output = 'fixture-target-ran' }
+}
+Export-ModuleMember -Function @('Invoke-DeployTarget')
+'@ | Set-Content -LiteralPath (Join-Path $script:DeployDir 'DeployTargets.FixtureTarget.psm1') -Encoding utf8
+    }
+
+    It 'discovers an external DeployTargets.<Type>.psm1 module' {
+        Import-DeployTargetTypes -Root $script:DeployDir
+        Get-DeployTargetTypes | Should -Contain 'fixturetarget'
+    }
+
+    It 'executes a registered external target type' {
+        Import-DeployTargetTypes -Root $script:DeployDir
+        $cfg = @{ deploy = @{ enabled = $true; targets = @(@{ name = 'fixture'; type = 'fixturetarget' }) } }
+        $r = @(Invoke-SyncDeployTargets -Config $cfg -PassThru)
+        $r[0].Output | Should -Match 'fixture-target-ran'
+    }
 }

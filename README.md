@@ -1,4 +1,4 @@
-﻿# gsync — Git Sync VIP PRO
+# gsync — Git Sync VIP PRO
 
 A portable, cross-platform Git synchronization tool written in PowerShell.
 Works on Windows, Linux, and macOS with PowerShell 5.1+ / pwsh 7+.
@@ -21,7 +21,7 @@ Works on Windows, Linux, and macOS with PowerShell 5.1+ / pwsh 7+.
 - **Process metrics**: adoption floors, change-failure by type, defect prevention, SLO
 - **Pre-commit / pre-push / post-commit hooks**: auto-installed from `git.hooks.enabled`
 - **Multi-language plugins**: Cpp, Csharp, Dotnet, Go, Java, Kotlin, Node, Php, Python, Ruby, Rust
-- **Sync steps**: sync-healthcheck, sync-remote-check, sync-validate-baseline, sync-audit, sync-precommit-check
+- **Sync steps**: sync-healthcheck, sync-remote-check, sync-precommit-check, sync-validate-baseline, sync-audit, sync-security-scan, sync-dependency-audit, sync-performance-check, sync-compliance-audit (per-step phase, `steps.failOnError` opt-in)
 - **Locales**: de, en, es, fr, ja, ko, vi, zh (key parity 1.0)
 - **Multi-repo scale**: runspace pool (hàng trăm repo), state sharding, event-log rotation
 - **CI hardening**: PS 5.1 BOM guard, auto-PR tự động, cancel-in-progress false
@@ -98,9 +98,24 @@ Default config is auto-created at `gsync.config.json` in the project root. Key s
       "types": ["pre-commit", "pre-push", "post-commit"]
     }
   },
+  "plugins": {
+    "enabled": true,
+    "executeLanguagePlugins": false,
+    "pluginPaths": [],
+    "failurePolicy": "continue",
+    "isolation": "none"
+  },
+  "hooks": {
+    "preCommit": [],
+    "postCommit": [],
+    "prePush": [],
+    "postPush": [],
+    "scripts": {},
+    "commands": {}
+  },
   "contentGate": {
     "enabled": true,
-    "gateTypes": ["licenseHeader"],
+    "gateTypes": [],
     "textExtensions": [".ps1", ".psm1", ".js", ".ts", ".py", ".java", ".cpp", ".hpp", ".cs", ".go", ".rs"]
   },
   "deploy": {
@@ -119,7 +134,14 @@ Default config is auto-created at `gsync.config.json` in the project root. Key s
   },
   "steps": {
     "enabled": true,
-    "paths": ["Steps/sync-precommit-check.ps1", "Steps/sync-healthcheck.ps1", "Steps/sync-remote-check.ps1", "Steps/sync-validate-baseline.ps1", "Steps/sync-audit.ps1"],
+    "failOnError": false,
+    "paths": [
+      { "path": "Steps/sync-healthcheck.ps1", "phase": "pre-sync" },
+      { "path": "Steps/sync-remote-check.ps1", "phase": "pre-sync" },
+      { "path": "Steps/sync-precommit-check.ps1", "phase": "pre-commit" },
+      { "path": "Steps/sync-validate-baseline.ps1", "phase": "post-sync" },
+      { "path": "Steps/sync-audit.ps1", "phase": "post-sync" }
+    ],
     "phase": "post-sync"
   },
   "crossProject": {
@@ -143,6 +165,19 @@ Default config is auto-created at `gsync.config.json` in the project root. Key s
   "precommit": { "enabled": true, "maxFileSizeMB": 50 }
 }
 ```
+
+## Extensibility
+
+All extension seams are live and tested (see `Docs/EXPANSION-PLAYBOOK.md` section 7 and ADR-0007):
+
+- **Plugins**: `plugins.enabled` master switch; `plugins.executeLanguagePlugins` opts Flat plugins into live build/test/lint; external roots via `plugins.pluginPaths`.
+- **Steps**: per-step `phase` (`pre-sync` … `post-push`), `Context` or `Root` contract, `steps.failOnError`.
+- **Deploy targets**: drop `Modules/DeployTargets.<Type>.psm1` exporting `Invoke-DeployTarget`.
+- **Content gate**: `contentGate.gateTypes` runs in pre-push.
+- **Pipeline**: `Register-SyncPipelineHandler -Phase pre-commit -Name ... -Handler ...` (`Core/SyncPipeline.psm1`).
+- **Hooks**: `hooks.scripts.<phase>` and `hooks.commands.<phase>`.
+- **Enterprise**: `Get-EnterpriseAdapters` / `Import-EnterpriseAdapters -IncludeOptional`; external path via `GSYNC_ENTERPRISE_ADAPTER_PATH`.
+- **Multi-repo**: `multiRepo.repoOverrides.<repo>.steps/plugins`.
 
 ## Directory Structure
 
@@ -175,7 +210,7 @@ _Sync/
 │   ├── Python.psm1
 │   ├── Ruby/Ruby.psm1
 │   └── Rust/Rust.psm1
-├── Steps/                 # 5 sync steps
+├── Steps/                 # 10 step scripts (per-step phase)
 │   ├── sync-precommit-check.ps1
 │   ├── sync-healthcheck.ps1
 │   ├── sync-remote-check.ps1
@@ -184,7 +219,7 @@ _Sync/
 ├── Locales/               # 8 locales (de, en, es, fr, ja, ko, vi, zh)
 ├── Enterprise/            # 6 adapters + 6 contracts (Auth, Audit, Secrets, Licensing, Tenancy, API)
 ├── Tools/                 # Check-Bom.ps1 (BOM guard)
-├── Tests/                 # 57 test files, 406 tests, 0 failed
+├── Tests/                 # 63 test files, 432 tests, 0 failed
 ├── .github/workflows/gsync.yml   # CI matrix (10 jobs)
 ├── README.md
 ├── Sync.psd1

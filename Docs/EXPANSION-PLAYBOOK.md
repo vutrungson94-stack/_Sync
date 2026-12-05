@@ -279,3 +279,105 @@ feat(config): add smtp deploy target
 - `Restore-SyncSnapshot` đã được vá (chỉ chạy git ops khi CWD khớp `snapshot.WorkingDir`), nhưng **vẫn nên commit trước khi chạy full suite** để an toàn.
 - gtest report writer có thể crash (0x1B) khi output chứa ANSI; không ảnh hưởng verdict test.
 - Push nhiều commit liên tiếp: mỗi commit có run CI riêng (cancel-in-progress=false), chạy tuần tự — không mất commit nhưng CI lâu hơn; batch commit để nhanh.
+
+## 7. Extension seams v6.1 — đã hiện thực (2026-12-05)
+
+Mục này thay thế các mô tả cũ ở mục 4 khi có xung đột. Tất cả seam dưới đây đều có test trong `Tests/Extensibility.Tests.ps1`, `Tests/SyncPipeline.Tests.ps1`, `Tests/HookExtension.Tests.ps1`, `Tests/EnterpriseDiscovery.Tests.ps1`, `Tests/ContentGate.Tests.ps1`, `Tests/ConfigKeys.Tests.ps1`.
+
+### 7.1. Hai hợp đồng plugin
+
+| Contract | Hàm bắt buộc | Hàm chạy live |
+|---|---|---|
+| Prefixed | `<Name>-GetPluginInfo`, `<Name>-InvokePluginValidate`, `<Name>-InvokePluginSync` | `InvokePluginSync` |
+| Flat | `Get-PluginInfo`, `Invoke-PluginBuild`, `Invoke-PluginTest`, `Invoke-PluginLint` | `Invoke-PluginPreflight/Build/Test/Lint` **chỉ khi** `plugins.executeLanguagePlugins=true` |
+
+- `plugins.enabled=false` là công tắc tổng: không load, không chạy plugin.
+- `plugins.executeLanguagePlugins` mặc định `false` (validation-only). Đặt `true` để chạy build/test/lint/preflight trong live pipeline.
+- `Resolve-PluginCommand` so khớp đã chuẩn hóa dấu gạch nối, nên `Invoke-PluginBuild` (Flat) và `GitPlugin-InvokePluginSync` (Prefixed) đều phân giải đúng.
+- Plugin ngoài `Plugins/` (`plugins.pluginPaths`) luôn chạy trong child job; signature fail-closed theo ADR-0006.
+
+### 7.2. Steps — per-step phase + hai contract
+
+`steps.paths` nhận entry dạng string hoặc object:
+
+```json
+"steps": {
+  "enabled": true,
+  "failOnError": false,
+  "paths": [
+    { "path": "Steps/sync-healthcheck.ps1", "phase": "pre-sync" },
+    { "path": "Steps/sync-precommit-check.ps1", "phase": "pre-commit" },
+    { "path": "Steps/sync-audit.ps1", "phase": "post-sync", "failOnError": true }
+  ],
+  "phase": "post-sync"
+}
+```
+
+- Phase hợp lệ: `pre-sync`, `pre-commit`, `post-sync`, `post-commit`, `pre-push`, `post-push`.
+- Contract nhận cả `param([hashtable]$Context)` và `param([string]$Root, [string]$ConfigPath)`; runner dùng AST để biết tham số, không còn regex 12 dòng.
+- `steps.failOnError=true` biến step lỗi thành sync đỏ; mặc định `false` (best-effort).
+- Step không có contract bị bỏ qua có chủ đích; test `Steps Root contract and per-step phase` giữ hành vi này.
+
+### 7.3. Deploy target registry
+
+- Built-in: `script`, `http`, `ssh`, `smtp`, `slack`, `teams`, `discord`, `notify`.
+- External: đặt `Modules/DeployTargets.<Type>.psm1`, export `Invoke-DeployTarget -Target $Target -Config $Config` trả về `@{ ExitCode; Output }`.
+- `Import-DeployTargetTypes` tự quét; `Get-DeployTargetTypes` liệt kê; `Register-DeployTargetType` đăng ký tay.
+- Không còn phải sửa `switch` trong `DeployTargets.psm1` để thêm type.
+
+### 7.4. ContentGate
+
+- `contentGate.gateTypes` đã nối vào pre-push. Để `[]` là tắt; liệt kê type để bật.
+- `Invoke-ContentGate` chuẩn hóa file path thành `FileInfo` trước khi gọi từng gate (trước đây các gate nhận string nên `.Extension` null và không bao giờ chạy).
+- `contentGate.runProjectGates`/`projectGates` giữ nguyên.
+
+### 7.5. Pipeline phase/context
+
+`Core/SyncPipeline.psm1`:
+
+```powershell
+Register-SyncPipelineHandler -Phase pre-commit -Name 'my-hook' -Handler {
+    param($Context)
+    # $Context: Phase, Project, Config, ConfigPath, DryRun, CorrelationId, TenantId, LocalBranch, RemoteName, Upstream, CommitsAhead, CommitsBehind
+}
+```
+
+Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-commit`, `pre-push`, `post-push`. Handler lỗi được ghi nhận, không làm sập sync.
+
+### 7.6. Hooks
+
+- `hooks.preCommit/prePush/postCommit/postPush`: danh sách **hook type** để cài (giữ tương thích).
+- `hooks.scripts.<phase>`: danh sách đường dẫn `.ps1` dot-source.
+- `hooks.commands.<phase>`: danh sách lệnh chạy trong child PowerShell.
+- `Invoke-GSyncHook` chạy cả ba nguồn; script/command lỗi làm hook đỏ.
+
+### 7.7. Enterprise adapter discovery
+
+- `Get-EnterpriseAdapters` liệt kê mọi `Enterprise/Adapters/*.psm1`.
+- `Import-EnterpriseAdapters` load 6 adapter mặc định; `-IncludeOptional` load thêm `LicensingProvider`/`RbacProvider`.
+- `GSYNC_ENTERPRISE_ADAPTER_PATH` (phân tách `;`) load adapter ngoài.
+- `Start-ApiServer` vẫn là stub; API/queue/worker là roadmap 2b/2e.
+
+### 7.8. Multi-repo per-repo override
+
+`multiRepo.repoOverrides.<repo|basename>` nhận thêm `steps` và `plugins`. Ở `mode=pipeline`, worker tạo overlay tạm từ override và set `GSYNC_CONFIG_OVERLAY` cho lần chạy gsync của repo đó.
+
+### 7.9. Test seam
+
+| Seam | Test |
+|---|---|
+| Steps Root/per-step/failOnError | `Extensibility.Tests.ps1` |
+| plugins.enabled/executeLanguagePlugins | `Extensibility.Tests.ps1` |
+| Deploy registry | `Extensibility.Tests.ps1` |
+| ContentGate gateTypes | `ContentGate.Tests.ps1` |
+| Pipeline phases | `SyncPipeline.Tests.ps1` |
+| Hook scripts/commands | `HookExtension.Tests.ps1` |
+| Enterprise discovery/repoOverrides | `EnterpriseDiscovery.Tests.ps1` |
+| Extension key không chết | `ConfigKeys.Tests.ps1` |
+
+### 7.10. Phiên bản và deprecation
+
+- `Get-GSyncPluginApiVersion` trả về `1.0` (nguồn: `PluginRegistry.psm1`).
+- Plugin khai báo `ApiVersion`; `Invoke-SyncPluginGate` từ chối `ApiVersion` khác `1.0`.
+- Khi cần breaking change: tăng `ApiVersion`, giữ cờ tương thích trong một chu kỳ, ghi ADR mới, cập nhật playbook và test gate.
+- Ràng buộc PowerShell 5.1 vẫn giữ (ADR/roadmap 3a); mọi seam mới phải parse được trên 5.1.

@@ -31,19 +31,50 @@ foreach ($f in @(
     }
 }
 
-foreach ($f in @(
+function Get-EnterpriseAdapters {
+    [CmdletBinding()]
+    [OutputType([System.IO.FileInfo[]])]
+    param([string]$AdaptersDir = (Join-Path $PSScriptRoot 'Adapters'))
+    if (-not (Test-Path -LiteralPath $AdaptersDir -PathType Container)) { return @() }
+    $priority = @(
         'EnvSecretsProvider.psm1',
         'FileAuditStore.psm1',
         'LocalLicenseProvider.psm1',
         'AuthProvider.psm1',
         'TenancyProvider.psm1',
-        'ApiProvider.psm1'
-    )) {
-    $p = Join-Path $adapters $f
-    if (Test-Path -LiteralPath $p -PathType Leaf) {
-        Import-Module $p -Force -DisableNameChecking -ErrorAction SilentlyContinue
+        'ApiProvider.psm1',
+        'LicensingProvider.psm1',
+        'RbacProvider.psm1'
+    )
+    $files = @(Get-ChildItem -LiteralPath $AdaptersDir -Filter '*.psm1' -File -ErrorAction SilentlyContinue)
+    $sorted = @($files | Sort-Object @{ Expression = { $idx = $priority.IndexOf($_.Name); if ($idx -lt 0) { $idx = 999 }; $idx } }, Name)
+    return $sorted
+}
+
+function Import-EnterpriseAdapters {
+    [CmdletBinding()]
+    param(
+        [string]$AdaptersDir = (Join-Path $PSScriptRoot 'Adapters'),
+        [switch]$IncludeOptional
+    )
+    $optional = @('LicensingProvider.psm1', 'RbacProvider.psm1')
+    foreach ($f in @(Get-EnterpriseAdapters -AdaptersDir $AdaptersDir)) {
+        if (-not $IncludeOptional -and ($optional -contains $f.Name)) { continue }
+        Import-Module $f.FullName -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue
+    }
+    $extra = [string][Environment]::GetEnvironmentVariable('GSYNC_ENTERPRISE_ADAPTER_PATH')
+    if ($extra) {
+        foreach ($dir in @($extra -split ';' | Where-Object { $_ })) {
+            if (Test-Path -LiteralPath $dir -PathType Container) {
+                foreach ($f in @(Get-ChildItem -LiteralPath $dir -Filter '*.psm1' -File -ErrorAction SilentlyContinue)) {
+                    Import-Module $f.FullName -Force -DisableNameChecking -Scope Global -ErrorAction SilentlyContinue
+                }
+            }
+        }
     }
 }
+
+Import-EnterpriseAdapters
 
 Export-ModuleMember -Function @(
     'Get-CurrentUser', 'Set-CurrentUser', 'Test-Permission', 'Invoke-SsoCallback', 'New-AuthToken', 'Revoke-AuthToken',
@@ -55,5 +86,6 @@ Export-ModuleMember -Function @(
     'Register-ApiRoute', 'Get-ApiRoutes', 'Clear-ApiRoutes', 'Start-ApiServer', 'Get-OpenApiSpec',
     'Get-EnvSecret', 'Set-EnvSecret', 'Test-EnvSecret',
     'Add-AuditEntry', 'Read-AuditEntries', 'Test-AuditChain', 'Get-AuditFile', 'Set-AuditFile',
-    'Get-LocalLicense', 'Test-LocalLicenseValid'
+    'Get-LocalLicense', 'Test-LocalLicenseValid',
+    'Get-EnterpriseAdapters', 'Import-EnterpriseAdapters'
 )

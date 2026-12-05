@@ -135,7 +135,9 @@ $script:SyncOneRepo = {
         [bool]$DoPush = $false,
         [bool]$DryRun = $false,
         [string]$StatePath = '',
-        [bool]$Resume = $false
+        [bool]$Resume = $false,
+        [string]$RepoStepsJson = '',
+        [string]$RepoPluginsJson = ''
     )
     Set-StrictMode -Version 1.0
 
@@ -174,8 +176,26 @@ $script:SyncOneRepo = {
                 }
                 if (-not $exe) { $exe = (Get-Process -Id $PID -ErrorAction SilentlyContinue).Path }
                 if (-not $exe) { $exe = 'pwsh' }
-                $null = & $exe -NoProfile -NonInteractive -File $GsyncScript -Project $RepoPath -Yes 2>&1
-                $code = $LASTEXITCODE
+                $overlayPath = ''
+                $prevOverlay = $env:GSYNC_CONFIG_OVERLAY
+                if ($RepoStepsJson -or $RepoPluginsJson) {
+                    $overlay = @{}
+                    if ($RepoStepsJson) { $overlay['steps'] = $RepoStepsJson | ConvertFrom-Json }
+                    if ($RepoPluginsJson) { $overlay['plugins'] = $RepoPluginsJson | ConvertFrom-Json }
+                    $overlayPath = Join-Path ([System.IO.Path]::GetTempPath()) ("gsync-repo-overlay-" + [guid]::NewGuid().ToString('N') + ".json")
+                    $overlay | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $overlayPath -Encoding UTF8
+                    $env:GSYNC_CONFIG_OVERLAY = $overlayPath
+                }
+                try {
+                    $null = & $exe -NoProfile -NonInteractive -File $GsyncScript -Project $RepoPath -Yes 2>&1
+                    $code = $LASTEXITCODE
+                }
+                finally {
+                    if ($overlayPath) {
+                        $env:GSYNC_CONFIG_OVERLAY = $prevOverlay
+                        Remove-Item -LiteralPath $overlayPath -Force -ErrorAction SilentlyContinue
+                    }
+                }
                 if ($code -ne 0) {
                     $status = 'error'
                     $message = "gsync.ps1 exited $code"
@@ -524,9 +544,13 @@ function Start-MultiRepoSync {
             $ov = $null
             if ($overrides.ContainsKey($repoKey)) { $ov = $overrides[$repoKey] }
             elseif ($overrides.ContainsKey($baseKey)) { $ov = $overrides[$baseKey] }
+            $repoStepsJson = ''
+            $repoPluginsJson = ''
             if ($ov) {
                 if ($ov.mode) { $repoMode = [string]$ov.mode }
                 if ($ov.pullMode) { $repoPull = [string]$ov.pullMode }
+                if ($ov.steps) { $repoStepsJson = [string]($ov.steps | ConvertTo-Json -Depth 8 -Compress) }
+                if ($ov.plugins) { $repoPluginsJson = [string]($ov.plugins | ConvertTo-Json -Depth 8 -Compress) }
             }
             $ps = [PowerShell]::Create()
             $ps.RunspacePool = $pool
@@ -541,6 +565,8 @@ function Start-MultiRepoSync {
             $null = $ps.AddArgument([bool]$cfg['DryRun'])
             $null = $ps.AddArgument($statePath)
             $null = $ps.AddArgument([bool]$cfg['Resume'])
+            $null = $ps.AddArgument($repoStepsJson)
+            $null = $ps.AddArgument($repoPluginsJson)
             $jobs += [PSCustomObject]@{ PowerShell = $ps; Handle = $ps.BeginInvoke(); Repo = $repo; Start = (Get-Date) }
         }
 

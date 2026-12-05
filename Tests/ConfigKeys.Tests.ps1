@@ -34,7 +34,7 @@ BeforeAll {
                 $null = $sb.AppendLine((Get-Content -LiteralPath $f.FullName -Raw))
             }
         }
-        foreach ($f in @('gsync.ps1', 'run-tests.ps1')) {
+        foreach ($f in @('gsync.ps1', 'gsync.module.psm1', 'run-tests.ps1')) {
             $p = Join-Path $Root $f
             if (Test-Path -LiteralPath $p -PathType Leaf) { $null = $sb.AppendLine((Get-Content -LiteralPath $p -Raw)) }
         }
@@ -143,5 +143,24 @@ Describe 'Config hygiene (gsync.config.json vs schema vs code)' {
         $dead = @(& $script:FindDeadSections $schema $source)
         $dead.Count | Should -BeGreaterThan 0
         (($dead -join ',')) | Should -Match 'beta'
+    }
+
+    It 'has no dead extension key at the plugin/step/hook seam' {
+        $source = & $script:ProdText $script:SyncRoot
+        $required = @(
+            'plugins.enabled',
+            'plugins.executeLanguagePlugins',
+            'contentGate.gateTypes',
+            'steps.failOnError',
+            'hooks.scripts',
+            'hooks.commands'
+        )
+        $missing = @()
+        foreach ($key in $required) {
+            $leaf = $key.Split('.')[-1]
+            if ($source -notmatch [regex]::Escape($leaf)) { $missing += $key }
+        }
+        if ($missing.Count -gt 0) { $missing | ForEach-Object { Write-Host "DEAD EXTENSION KEY: $_" } }
+        $missing.Count | Should -Be 0 -Because 'an extension key nobody reads documents behaviour that does not exist'
     }
 }

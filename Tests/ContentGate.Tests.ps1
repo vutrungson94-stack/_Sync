@@ -92,3 +92,80 @@ Describe "gsync content gate (pre-push)" {
         }
     }
 }
+
+Describe 'contentGate.gateTypes live wiring' {
+    BeforeAll {
+        $global:ScriptRoot = Split-Path -Parent $PSScriptRoot
+        Import-Module (Join-Path $global:ScriptRoot "Modules\gsync-Hooks.ps1") -Force -Global -DisableNameChecking -ErrorAction Stop
+        Import-Module (Join-Path $global:ScriptRoot "Modules\ContentGate.psm1") -Force -Global -DisableNameChecking -ErrorAction Stop
+        function New-GateRepo {
+            $repo = Join-Path $TestDrive ("gate-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+            New-Item -ItemType Directory -Path $repo -Force | Out-Null
+            Push-Location $repo
+            & git init -q 2>&1 | Out-Null
+            & git config user.email 'test@example.invalid' 2>&1 | Out-Null
+            & git config user.name 'Test' 2>&1 | Out-Null
+            return $repo
+        }
+    }
+
+    It 'blocks a push when a configured gateType finds an offender' {
+        New-GateRepo
+        try {
+            Set-Content -LiteralPath (Join-Path (Get-Location) 'note.txt') -Value "no license header here" -Encoding utf8
+            & git add note.txt 2>&1 | Out-Null
+            $cfg = [PSCustomObject]@{
+                contentGate = [PSCustomObject]@{
+                    enabled = $true
+                    runProjectGates = $false
+                    gateTypes = @('licenseHeader')
+                    textExtensions = @('.txt')
+                }
+            }
+            $verdict = Invoke-GSyncHook -HookType 'pre-push' -Config $cfg
+            $verdict | Should -BeFalse -Because 'licenseHeader is now a live gate type'
+        } finally {
+            Pop-Location
+        }
+    }
+
+    It 'passes when no gateTypes are configured' {
+        New-GateRepo
+        try {
+            Set-Content -LiteralPath (Join-Path (Get-Location) 'note.txt') -Value "no license header here" -Encoding utf8
+            & git add note.txt 2>&1 | Out-Null
+            $cfg = [PSCustomObject]@{
+                contentGate = [PSCustomObject]@{
+                    enabled = $true
+                    runProjectGates = $false
+                    gateTypes = @()
+                    textExtensions = @('.txt')
+                }
+            }
+            $verdict = Invoke-GSyncHook -HookType 'pre-push' -Config $cfg
+            $verdict | Should -BeTrue
+        } finally {
+            Pop-Location
+        }
+    }
+
+    It 'passes when the configured gateType finds no offender' {
+        New-GateRepo
+        try {
+            Set-Content -LiteralPath (Join-Path (Get-Location) 'note.txt') -Value "Copyright 2026 Example Corp" -Encoding utf8
+            & git add note.txt 2>&1 | Out-Null
+            $cfg = [PSCustomObject]@{
+                contentGate = [PSCustomObject]@{
+                    enabled = $true
+                    runProjectGates = $false
+                    gateTypes = @('licenseHeader')
+                    textExtensions = @('.txt')
+                }
+            }
+            $verdict = Invoke-GSyncHook -HookType 'pre-push' -Config $cfg
+            $verdict | Should -BeTrue
+        } finally {
+            Pop-Location
+        }
+    }
+}

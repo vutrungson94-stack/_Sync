@@ -43,6 +43,7 @@
   "gsync.msg.recovery.snapshotFailed": "Không thể khôi phục ảnh chụp {0}",
   "gsync.msg.plugin.registrationFailed": "Đăng ký plugin thất bại: {0}",
   "gsync.msg.plugin.completed": "Plugin '{0}' đã hoàn tất",
+  "gsync.msg.plugin.disabled": "Thực thi plugin bị tắt theo cấu hình",
   "gsync.msg.plugin.failed": "Plugin '{0}' thất bại: {1}",
   "gsync.msg.plugin.notRegistered": "Plugin '{0}' chưa được đăng ký",
   "gsync.msg.plugin.noCommand": "Plugin '{0}' không cung cấp lệnh '{1}'",

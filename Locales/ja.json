@@ -43,6 +43,7 @@
   "gsync.msg.recovery.snapshotFailed": "スナップショット {0} を復元できませんでした",
   "gsync.msg.plugin.registrationFailed": "プラグインの登録に失敗しました: {0}",
   "gsync.msg.plugin.completed": "プラグイン '{0}' が完了しました",
+  "gsync.msg.plugin.disabled": "プラグイン実行は設定により無効です",
   "gsync.msg.plugin.failed": "プラグイン '{0}' が失敗しました: {1}",
   "gsync.msg.plugin.notRegistered": "プラグイン '{0}' は登録されていません",
   "gsync.msg.plugin.noCommand": "プラグイン '{0}' はコマンド '{1}' を提供していません",
