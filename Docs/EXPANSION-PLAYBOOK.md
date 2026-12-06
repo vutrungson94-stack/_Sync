@@ -410,6 +410,14 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - `Invoke-ApiRoute -Method -Path` dispatch route; `Start-ApiServer -Config` import routes.
 - Test: `EnterpriseDiscovery.Tests.ps1` (config routes, malformed entries).
 
+### 7.18. P10 — API bearer auth (2026-12-06)
+
+- `enterprise.api.requireAuth` (mặc định `true`), `tokenEnv` (mặc định `GSYNC_API_TOKEN`).
+- `Test-ApiAuthorized` so sánh constant-time; thiếu token -> 401.
+- `Invoke-ApiRoute -RequireAuth`; response `Cache-Control: no-store`.
+- Token chỉ đọc từ env, không log.
+- Test: `EnterpriseDiscovery.Tests.ps1` (auth 401/200).
+
 ### 7.15. P7 — real HttpListener (2026-12-06)
 
 - `Start-ApiServer -Start` chạy `System.Net.HttpListener`; `Stop-ApiServer` dừng.

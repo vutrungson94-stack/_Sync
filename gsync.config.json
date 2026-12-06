@@ -498,7 +498,9 @@
       "enabled": true,
       "bind": "127.0.0.1",
       "port": 8080,
-      "routes": []
+      "routes": [],
+      "requireAuth": true,
+      "tokenEnv": "GSYNC_API_TOKEN"
     }
   },
   "git": {

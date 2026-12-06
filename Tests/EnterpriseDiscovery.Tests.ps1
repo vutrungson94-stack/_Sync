@@ -79,7 +79,7 @@ Describe 'Config-driven API routes' {
         $cfg = @{ enterprise = @{ api = @{ enabled = $true; routes = @(@{ method = 'GET'; path = '/health'; handler = 'Write-Output ok' }) } } }
         Import-ApiRoutesFromConfig -Config $cfg
         @(Get-ApiRoutes).Count | Should -Be 1
-        Invoke-ApiRoute -Method 'GET' -Path '/health' | Should -Be 'ok'
+        Invoke-ApiRoute -Method 'GET' -Path '/health' | Select-Object -ExpandProperty Body | Should -Be 'ok'
     }
 
     It 'ignores malformed route entries' {
@@ -108,6 +108,21 @@ Describe 'Config-driven API routes' {
         }
         finally {
             Stop-ApiServer -Server $server
+        }
+    }
+
+    It 'requires bearer auth when GSYNC_API_TOKEN is set' {
+        $old = $env:GSYNC_API_TOKEN
+        $env:GSYNC_API_TOKEN = 'test-token'
+        try {
+            Test-ApiAuthorized -Authorization 'Bearer test-token' | Should -BeTrue
+            Test-ApiAuthorized -Authorization 'Bearer wrong' | Should -BeFalse
+            Test-ApiAuthorized -Authorization '' | Should -BeFalse
+            $r = Invoke-ApiRoute -Method 'GET' -Path '/health' -RequireAuth -Authorization 'Bearer wrong'
+            $r.StatusCode | Should -Be 401
+        }
+        finally {
+            $env:GSYNC_API_TOKEN = $old
         }
     }
 }

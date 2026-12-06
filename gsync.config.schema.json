@@ -1306,6 +1306,14 @@
                   }
                 }
               }
+            },
+            "requireAuth": {
+              "type": "boolean",
+              "default": true
+            },
+            "tokenEnv": {
+              "type": "string",
+              "default": "GSYNC_API_TOKEN"
             }
           }
         }

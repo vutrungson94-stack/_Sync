@@ -39,18 +39,59 @@ function Import-ApiRoutesFromConfig {
     }
 }
 
+function Test-ApiConstantTimeEquals {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param([string]$Left, [string]$Right)
+    $a = [System.Text.Encoding]::UTF8.GetBytes([string]$Left)
+    $b = [System.Text.Encoding]::UTF8.GetBytes([string]$Right)
+    $max = [Math]::Max($a.Length, $b.Length)
+    $diff = $a.Length -bxor $b.Length
+    for ($i = 0; $i -lt $max; $i++) {
+        $x = if ($i -lt $a.Length) { $a[$i] } else { 0 }
+        $y = if ($i -lt $b.Length) { $b[$i] } else { 0 }
+        $diff = $diff -bor ($x -bxor $y)
+    }
+    return $diff -eq 0
+}
+
+function Test-ApiAuthorized {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [string]$Authorization,
+        [string]$TokenEnv = 'GSYNC_API_TOKEN'
+    )
+    $expected = [string][Environment]::GetEnvironmentVariable($TokenEnv)
+    if ([string]::IsNullOrWhiteSpace($expected)) { return $false }
+    if ([string]::IsNullOrWhiteSpace($Authorization)) { return $false }
+    $provided = ''
+    if ($Authorization -match '^Bearer\s+(.+)$') { $provided = $Matches[1].Trim() }
+    if ([string]::IsNullOrWhiteSpace($provided)) { return $false }
+    return (Test-ApiConstantTimeEquals -Left $provided -Right $expected)
+}
+
 function Invoke-ApiRoute {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory)][string]$Method,
         [Parameter(Mandatory)][string]$Path,
-        $Body = $null
+        $Body = $null,
+        [string]$Authorization = '',
+        [switch]$RequireAuth,
+        [string]$TokenEnv = 'GSYNC_API_TOKEN'
     )
+    if ($RequireAuth -and -not (Test-ApiAuthorized -Authorization $Authorization -TokenEnv $TokenEnv)) {
+        return [pscustomobject]@{ StatusCode = 401; Body = 'unauthorized' }
+    }
     $route = @(Get-ApiRoutes) | Where-Object { $_.Method -eq $Method -and $_.Path -eq $Path } | Select-Object -First 1
-    if (-not $route) { return $null }
-    if ($route.Handler -is [scriptblock]) { return & $route.Handler $Body }
-    $hostExe = if ($PSVersionTable.PSVersion.Major -ge 6) { 'pwsh' } else { 'powershell' }
-    return & $hostExe -NoProfile -NonInteractive -Command ([string]$route.Handler)
+    if (-not $route) { return [pscustomobject]@{ StatusCode = 404; Body = 'not found' } }
+    if ($route.Handler -is [scriptblock]) { $result = & $route.Handler $Body }
+    else {
+        $hostExe = if ($PSVersionTable.PSVersion.Major -ge 6) { 'pwsh' } else { 'powershell' }
+        $result = & $hostExe -NoProfile -NonInteractive -Command ([string]$route.Handler)
+    }
+    return [pscustomobject]@{ StatusCode = 200; Body = $result }
 }
 
 function Start-ApiServer {
@@ -60,6 +101,7 @@ function Start-ApiServer {
         [string]$Bind = '127.0.0.1',
         [switch]$Strict,
         [switch]$Start,
+        [switch]$RequireAuth,
         [object]$Config
     )
     if ($Config) { Import-ApiRoutesFromConfig -Config $Config }
@@ -75,7 +117,7 @@ function Start-ApiServer {
     $configJson = ''
     if ($Config) { $configJson = [string]($Config | ConvertTo-Json -Depth 8) }
     $job = Start-Job -ScriptBlock {
-        param($Prefix, $ModulePath, $StopFile, $ConfigJson)
+        param($Prefix, $ModulePath, $StopFile, $ConfigJson, $RequireAuth)
         Import-Module $ModulePath -Force -DisableNameChecking -ErrorAction Stop
         if ($ConfigJson) { Import-ApiRoutesFromConfig -Config ($ConfigJson | ConvertFrom-Json) }
         $listener = New-Object System.Net.HttpListener
@@ -86,15 +128,24 @@ function Start-ApiServer {
         while (-not (Test-Path -LiteralPath $StopFile)) {
             $ctx = $listener.GetContext()
             $body = New-Object System.IO.StreamReader($ctx.Request.InputStream).ReadToEnd()
-            $result = Invoke-ApiRoute -Method $ctx.Request.HttpMethod -Path $ctx.Request.Url.AbsolutePath -Body $body
-            $text = if ($null -eq $result) { 'not found' } else { [string]$result }
+            $auth = [string]$ctx.Request.Headers['Authorization']
+            $result = Invoke-ApiRoute -Method $ctx.Request.HttpMethod -Path $ctx.Request.Url.AbsolutePath -Body $body -Authorization $auth -RequireAuth:$RequireAuth
+            $status = 200
+            $text = 'not found'
+            if ($result -is [pscustomobject] -and ($result.PSObject.Properties.Name -contains 'StatusCode')) {
+                $status = [int]$result.StatusCode
+                $text = if ($null -eq $result.Body) { '' } else { [string]$result.Body }
+            }
+            elseif ($null -ne $result) { $text = [string]$result }
             $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
+            $ctx.Response.StatusCode = $status
             $ctx.Response.ContentType = 'text/plain'
+            $ctx.Response.Headers['Cache-Control'] = 'no-store'
             $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
             $ctx.Response.Close()
         }
         $listener.Stop()
-    } -ArgumentList $prefix, $modulePath, $stopFile, $configJson
+    } -ArgumentList $prefix, $modulePath, $stopFile, $configJson, [bool]$RequireAuth
 
     $ready = $false
     for ($i = 0; $i -lt 30; $i++) {
@@ -142,4 +193,4 @@ function Get-OpenApiSpec {
     }
 }
 
-Export-ModuleMember -Function @('Register-ApiRoute', 'Get-ApiRoutes', 'Clear-ApiRoutes', 'Import-ApiRoutesFromConfig', 'Invoke-ApiRoute', 'Start-ApiServer', 'Stop-ApiServer', 'Get-OpenApiSpec')
+Export-ModuleMember -Function @('Register-ApiRoute', 'Get-ApiRoutes', 'Clear-ApiRoutes', 'Import-ApiRoutesFromConfig', 'Invoke-ApiRoute', 'Test-ApiAuthorized', 'Test-ApiConstantTimeEquals', 'Start-ApiServer', 'Stop-ApiServer', 'Get-OpenApiSpec')
