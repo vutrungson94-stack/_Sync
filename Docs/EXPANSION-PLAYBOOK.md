@@ -426,4 +426,4 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 
 - `Run-Tests.ps1 -Shard/-ShardCount/-Coverage` chạy slice test, ghi `coverage-shard-<n>.xml`.
 - `Tests/Merge-Coverage.ps1` hợp nhất XML, enforce floor từ `Tests/process-baseline.json`.
-- CI: `test` 8 shard (loại ProcessMetrics), `process-metrics` job riêng, `windows-suite` 4 shard, `macos` 4 shard, `coverage` 16 shard + `coverage-merge`; giảm wall clock các job >3m.
+- CI: `test` 8 shard (loại ProcessMetrics), `process-metrics` job riêng, `windows-suite` 4 shard, `macos` 4 shard, `coverage` 24 shard + `coverage-merge`; giảm wall clock các job >3m.
