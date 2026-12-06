@@ -184,6 +184,7 @@ All extension seams are live and tested (see `Docs/EXPANSION-PLAYBOOK.md` sectio
 - **P7**: real `HttpListener` (`Start-ApiServer -Start`, `Stop-ApiServer`).
 - **P8**: file-backed queue (`QueueProvider.psm1`, `enterprise.queue`).
 - **P9**: sharded coverage + merge (`Run-Tests.ps1 -Shard`, `Tests/Merge-Coverage.ps1`).
+- **P10**: API bearer auth (`enterprise.api.requireAuth`, `GSYNC_API_TOKEN`, constant-time compare).
 
 ## Directory Structure
 
@@ -225,7 +226,7 @@ _Sync/
 ├── Locales/               # 8 locales (de, en, es, fr, ja, ko, vi, zh)
 ├── Enterprise/            # 6 adapters + 6 contracts (Auth, Audit, Secrets, Licensing, Tenancy, API)
 ├── Tools/                 # Check-Bom.ps1 (BOM guard)
-├── Tests/                 # 65 test files, 446 tests, 0 failed
+├── Tests/                 # 65 test files, 447 tests, 0 failed
 ├── .github/workflows/gsync.yml   # CI matrix (10 jobs)
 ├── README.md
 ├── Sync.psd1
