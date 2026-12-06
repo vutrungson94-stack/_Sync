@@ -130,12 +130,16 @@ jobs:
           Write-Host "Dockerfile contract OK ($($lines.Count) instructions)"
 
   test:
-    name: Pester batch (fail-closed)
+    name: Pester batch (fail-closed, shard ${{ matrix.shard }}/4)
     needs: syntax
     # Pinned image: ubuntu-latest migrates to Ubuntu 26 (starts 2026-10-19).
     # ubuntu-24.04 is a GitHub-hosted image with pwsh preinstalled, no setup action needed.
     timeout-minutes: 25
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -150,13 +154,13 @@ jobs:
               Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
           }
 
-      - name: Run Pester batch
+      - name: Run Pester batch (shard ${{ matrix.shard }}/4)
         shell: pwsh
         run: |
           # Run-Tests.ps1 reports the verdict through its EXIT CODE. A
           # try/catch only catches terminating errors, so the code was never
           # inspected and a failing suite still passed the job.
-          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults -Shard ${{ matrix.shard }} -ShardCount 4
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             Write-Error "_Sync test suite failed (exit code $code)"
@@ -164,6 +168,7 @@ jobs:
           }
 
       - name: Self-test gates
+        if: matrix.shard == 1
         shell: pwsh
         run: |
           & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./gsync.ps1 -SelfTest
@@ -173,7 +178,7 @@ jobs:
         # The L5 curve: appended by every SelfTest run (ci channel on CI, local
         # otherwise). Trend is per-checkout/history state, not a committed file;
         # the floor comparison inside the gate keeps fresh checkouts safe.
-        if: always()
+        if: always() && matrix.shard == 1
         uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
@@ -188,7 +193,7 @@ jobs:
         uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
-          name: gsync-testresults
+          name: gsync-testresults-shard-${{ matrix.shard }}
           path: TestResults/**
           retention-days: 3
           compression-level: 9
@@ -217,10 +222,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
   windows-suite:
-    name: Windows suite (Pester)
+    name: Windows suite (Pester, shard ${{ matrix.shard }}/4)
     needs: syntax
     timeout-minutes: 30
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -230,10 +239,10 @@ jobs:
       # end (PMI branch guards, file-id delete detection, separators). Linux and
       # macOS jobs ran it; Windows ran only the 5.1 self-test, so a Windows-only
       # regression could reach main with every job green.
-      - name: Run Pester batch
+      - name: Run Pester batch (shard ${{ matrix.shard }}/4)
         shell: pwsh
         run: |
-          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults -Shard ${{ matrix.shard }} -ShardCount 4
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             Write-Error "Windows Pester suite failed (exit code $code)"
@@ -245,7 +254,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: test-results-windows
+          name: test-results-windows-shard-${{ matrix.shard }}
           path: TestResults/**
           compression-level: 9
           if-no-files-found: ignore
@@ -287,14 +296,14 @@ jobs:
           if-no-files-found: ignore
 
   coverage:
-    name: Code coverage (shard ${{ matrix.shard }}/4)
+    name: Code coverage (shard ${{ matrix.shard }}/8)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: test
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -309,12 +318,12 @@ jobs:
               Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
           }
 
-      - name: Run the suite with code coverage (shard ${{ matrix.shard }}/4)
+      - name: Run the suite with code coverage (shard ${{ matrix.shard }}/8)
         shell: pwsh
         run: |
           $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
           & pwsh -NoProfile -NonInteractive -File (Join-Path $root 'Run-Tests.ps1') `
-            -Shard ${{ matrix.shard }} -ShardCount 4 -Coverage `
+            -Shard ${{ matrix.shard }} -ShardCount 8 -Coverage `
             -CoverageOutputPath (Join-Path $root ('coverage-shard-${{ matrix.shard }}.xml'))
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -459,10 +468,14 @@ jobs:
           cache-to: type=gha,mode=max
 
   macos:
-    name: macOS (Apple Silicon) self-test + suite
+    name: macOS (Apple Silicon) self-test + suite (shard ${{ matrix.shard }}/2)
     needs: syntax
     timeout-minutes: 25
     runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -487,16 +500,17 @@ jobs:
           }
 
       - name: Self-test gates
+        if: matrix.shard == 1
         shell: pwsh
         run: |
           $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
           & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'gsync.ps1') -SelfTest
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Run the test suite
+      - name: Run the test suite (shard ${{ matrix.shard }}/2)
         shell: pwsh
         run: |
           $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
-          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'Run-Tests.ps1') -OutputPath (Join-Path $root 'TestResults')
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $root 'Run-Tests.ps1') -OutputPath (Join-Path $root 'TestResults') -Shard ${{ matrix.shard }} -ShardCount 2
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
