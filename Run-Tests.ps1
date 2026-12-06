@@ -120,9 +120,11 @@ $jsonPath = Join-Path $OutputPath "gsync_tests_${timestamp}.json"
 
 $testFiles = @(Get-ChildItem -Path $TestPath -Filter '*.Tests.ps1' | Sort-Object FullName)
 if ($IncludeTests.Count -gt 0) {
+    $IncludeTests = @($IncludeTests | ForEach-Object { [string]$_ -split ',' } | Where-Object { $_ })
     $testFiles = @($testFiles | Where-Object { $IncludeTests -contains $_.Name })
 }
 if ($ExcludeTests.Count -gt 0) {
+    $ExcludeTests = @($ExcludeTests | ForEach-Object { [string]$_ -split ',' } | Where-Object { $_ })
     $testFiles = @($testFiles | Where-Object { $ExcludeTests -notcontains $_.Name })
 }
 if ($ShardCount -gt 1) {
