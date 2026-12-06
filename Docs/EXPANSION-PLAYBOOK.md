@@ -415,3 +415,9 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - `Start-ApiServer -Start` chạy `System.Net.HttpListener`; `Stop-ApiServer` dừng.
 - Route handler nhận `Body`; `Invoke-ApiRoute` dispatch.
 - Test listener thật skip trên Windows (HttpListener block khi stop); Linux CI chạy.
+
+### 7.16. P8 — file-backed queue (2026-12-06)
+
+- `Enterprise/Adapters/QueueProvider.psm1`: `New-SyncQueue`, `Add-SyncQueueJob`, `Get-SyncQueueJobs`, `Invoke-SyncQueue`, `Remove-SyncQueueJob`.
+- Config `enterprise.queue.enabled/path`.
+- Test: `Queue.Tests.ps1` (add/read, handler, failure, remove).

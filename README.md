@@ -182,6 +182,7 @@ All extension seams are live and tested (see `Docs/EXPANSION-PLAYBOOK.md` sectio
 - **P4**: `Get-GSyncToolRoot`; `enterprise.adapterPath`.
 - **P6**: config-driven API routes (`enterprise.api.routes`, `Invoke-ApiRoute`).
 - **P7**: real `HttpListener` (`Start-ApiServer -Start`, `Stop-ApiServer`).
+- **P8**: file-backed queue (`QueueProvider.psm1`, `enterprise.queue`).
 
 ## Directory Structure
 
@@ -223,7 +224,7 @@ _Sync/
 ├── Locales/               # 8 locales (de, en, es, fr, ja, ko, vi, zh)
 ├── Enterprise/            # 6 adapters + 6 contracts (Auth, Audit, Secrets, Licensing, Tenancy, API)
 ├── Tools/                 # Check-Bom.ps1 (BOM guard)
-├── Tests/                 # 63 test files, 440 tests, 0 failed
+├── Tests/                 # 64 test files, 444 tests, 0 failed
 ├── .github/workflows/gsync.yml   # CI matrix (10 jobs)
 ├── README.md
 ├── Sync.psd1
