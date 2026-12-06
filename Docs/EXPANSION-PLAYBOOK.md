@@ -418,6 +418,14 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - Token chỉ đọc từ env, không log.
 - Test: `EnterpriseDiscovery.Tests.ps1` (auth 401/200).
 
+### 7.19. P11 — API body/rate limits (2026-12-06)
+
+- `enterprise.api.maxBodyBytes` (mặc định 1 MiB), `rateLimitPerMinute` (60).
+- `Invoke-ApiRoute` trả 413 khi body quá lớn, 429 khi vượt rate.
+- `Start-ApiServer` kiểm tra `Content-Length` trước khi đọc body.
+- Rate bucket in-memory, tự dọn bucket cũ.
+- Test: `EnterpriseDiscovery.Tests.ps1` (413/429).
+
 ### 7.15. P7 — real HttpListener (2026-12-06)
 
 - `Start-ApiServer -Start` chạy `System.Net.HttpListener`; `Stop-ApiServer` dừng.

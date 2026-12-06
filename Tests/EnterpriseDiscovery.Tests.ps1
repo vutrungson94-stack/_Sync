@@ -120,6 +120,11 @@ Describe 'Config-driven API routes' {
             Test-ApiAuthorized -Authorization '' | Should -BeFalse
             $r = Invoke-ApiRoute -Method 'GET' -Path '/health' -RequireAuth -Authorization 'Bearer wrong'
             $r.StatusCode | Should -Be 401
+            $big = Invoke-ApiRoute -Method 'GET' -Path '/health' -Body ('x' * 100) -MaxBodyBytes 10
+            $big.StatusCode | Should -Be 413
+            $null = Invoke-ApiRoute -Method 'GET' -Path '/health' -RateLimitPerMinute 1 -RateKey 'probe'
+            $limited = Invoke-ApiRoute -Method 'GET' -Path '/health' -RateLimitPerMinute 1 -RateKey 'probe'
+            $limited.StatusCode | Should -Be 429
         }
         finally {
             $env:GSYNC_API_TOKEN = $old

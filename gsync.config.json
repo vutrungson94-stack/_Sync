@@ -500,7 +500,9 @@
       "port": 8080,
       "routes": [],
       "requireAuth": true,
-      "tokenEnv": "GSYNC_API_TOKEN"
+      "tokenEnv": "GSYNC_API_TOKEN",
+      "maxBodyBytes": 1048576,
+      "rateLimitPerMinute": 60
     }
   },
   "git": {
