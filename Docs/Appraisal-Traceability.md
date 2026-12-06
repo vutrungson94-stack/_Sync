@@ -1,4 +1,4 @@
-# Appraisal traceability — `_Sync` (2026-12-05)
+# Appraisal traceability — `_Sync` (2026-12-06)
 
 Self-assembled evidence index for a future appraiser. **Not a SCAMPI result,
 not a certificate, not an organizational claim.** Verdict remains
@@ -14,12 +14,12 @@ about future runs.
 
 | Item | Value | Artifact |
 |---|---|---|
-| Pester suite | 438 passed / 0 failed / 0 skipped, 63 test files | `Tests/process-baseline.json` |
+| Pester suite | 447 passed / 0 failed / 1 skipped, 65 test files | `Tests/process-baseline.json` |
 | SelfTest | self-test gates PASSED (parse, config, module, dependencies, process-metrics, security, plugins, metrics, sbom) | `gsync.ps1 -SelfTest` |
 | Adoption floors | `platformPathLiterals 119/119`, `localeKeyWiring 350/350`, `i18nProseCoverage 284/284` | SelfTest output + `Tests/process-baseline.json` |
 | Command coverage | measured 58.11%, floor 55 (raise-only) | `Tests/process-baseline.json` |
-| CI | 10/10 jobs green, latest main CI | `.github/workflows/gsync.yml`, GitHub Actions |
-| Runtimes | pwsh 438/438; Windows PowerShell 5.1 PS 5.1 smoke: 160 files parse, 0 failures | `ps51-suite` CI job |
+| CI | all CI jobs green, latest main CI | `.github/workflows/gsync.yml`, GitHub Actions |
+| Runtimes | pwsh 447 passed / 1 skipped; Windows PowerShell 5.1 PS 5.1 smoke: 160 files parse, 0 failures | `ps51-suite` CI job |
 | Ledgers | `Tests/qpm-ledger.json` (escaped defects with closure), `Tests/car-ledger.json` (2 verified CARs), `Tests/flake-ledger.json` (0 open) | `Tests/` |
 | SBOM / provenance | CycloneDX 1.5, 3 real components, provenance generated at run time | `build-reports/gsync-sbom.json`, `Modules/SupplyChain.psm1` |
 

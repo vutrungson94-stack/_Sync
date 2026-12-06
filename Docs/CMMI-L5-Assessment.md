@@ -163,8 +163,8 @@ What the code in this repository proves, with artifacts (not adjectives):
    post-fix; mttrMinutes reconciles closedAt − openedAt).
 * Docs drift is gated against `Tests/process-baseline.json`, with a
    planted-violation falsifiability fixture (`Tests/DocsDrift.Tests.ps1`).
-* Full suite 447/447; `gsync.ps1 -SelfTest` 6/13 classes at parity mean 0.5326;
-   CI latest main CI 10/10 jobs green across Linux / PS 5.1 / macOS / arm64 / container.
+* Full suite 447 passed / 1 skipped; `gsync.ps1 -SelfTest` 6/13 classes at parity mean 0.5326;
+   CI latest main CI all CI jobs green across Linux / PS 5.1 / macOS / arm64 / container.
 
 What is deliberately NOT claimed, because more code cannot close these gaps
 (ADR-0003):
@@ -179,18 +179,18 @@ What is deliberately NOT claimed, because more code cannot close these gaps
    population evidence needs time and failures).
 * The flake ledger is green by absence (0 entries ≠ proof).
 
-**Limit statement (2026-12-05).** The remaining work is organizational, not
+**Limit statement (2026-12-06).** The remaining work is organizational, not
 technical: (a) independent appraisal, (b) a routed incident feed long enough
 to baseline, (c) a second project measured the same way, (d) a CAR/flake
 evidence population, (e) sponsor + appraiser authority. Claiming anything
 further would be self-certification. The honest ceiling without those inputs
 is **L4 with several L5 mechanisms, fully measured** — reached on this date.
 
-## Trạng thái đóng (2026-12-05)
+## Trạng thái đóng (2026-12-06)
 
 Bản đánh giá cuối, số liệu mới nhất và điều kiện nâng verdict được gộp tại
 [`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md). Verdict không đổi:
-**L4 + L5-local**; 438 test/63 file, 10/10 job CI xanh (latest main CI), SCAMPI và
+**L4 + L5-local**; 447 passed / 1 skipped, 65 file test, toàn bộ CI job xanh (latest main CI), SCAMPI và
 dữ liệu incident vẫn là khoảng cách tổ chức.
 
 ## CI recovery (2026-12-02, latest main CI)
@@ -203,7 +203,7 @@ raw source including comments. `ProcessMetrics.psm1` is deliberately loaded
 on-demand by `gsync.ps1` (not in `$script:GSyncModules`), so `Get-Command` could
 not resolve the names. Fix: the validator now strips block and line comments
 before matching (the same comment-aware approach used in `ProcessMetrics.psm1`).
-Full suite **447/447**; CI latest main CI **10/10 jobs green**. No production code
+Full suite **447 passed / 1 skipped**; CI latest main CI **all CI jobs green**. No production code
 changed — this was a false positive in the gate, not a product defect.
 
 ## Evidence index

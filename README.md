@@ -227,7 +227,7 @@ _Sync/
 ├── Locales/               # 8 locales (de, en, es, fr, ja, ko, vi, zh)
 ├── Enterprise/            # 6 adapters + 6 contracts (Auth, Audit, Secrets, Licensing, Tenancy, API)
 ├── Tools/                 # Check-Bom.ps1 (BOM guard)
-├── Tests/                 # 65 test files, 447 tests, 0 failed
+├── Tests/                 # 65 test files, 447 passed, 1 skipped
 ├── .github/workflows/gsync.yml   # CI matrix (10 jobs)
 ├── README.md
 ├── Sync.psd1

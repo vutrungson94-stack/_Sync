@@ -17,7 +17,7 @@
 | 2 | Enterprise Alignment | `Modules/EventBus.psm1`, `Modules/Config.psm1` | ✅ Complete | 20 event constants, error-isolated dispatch, config-driven hooks, plugin contract validation |
 | 3 | Observability & Security | `Modules/Metrics.psm1`, `Modules/Security.psm1`, `Modules/Alerting.psm1` | ✅ Complete | Metrics wired + OTLP + HTTP server; DPAPI/AES stubs; Alerting (webhook/Slack/Teams/SMTP) |
 | 4 | Extensibility | `Modules/PluginRegistry.psm1`, `Modules/DeployTargets.psm1`, `Modules/MultiRepo.psm1` | ✅ Complete | Plugin registry, deploy targets (script/http/SSH), multi-repo (git + pipeline mode), 11 plugins |
-| 5 | CI/CD & Verification | `.github/workflows/gsync.yml`, `Run-Tests.ps1` | ✅ Complete | CI 10 jobs; Pester 438 tests; container cache; Windows suite job; PS5.1 smoke; auto-PR tự động |
+| 5 | CI/CD & Verification | `.github/workflows/gsync.yml`, `Run-Tests.ps1` | ✅ Complete | CI sharded jobs; Pester 447 tests; container cache; Windows suite job; PS5.1 smoke; auto-PR tự động |
 | 6 | Final Polish | `Docs/*`, `Enterprise/*` | ✅ Complete | Enterprise skeleton (ADR-0005), CMMI L4 + L5-local, all docs updated |
 
 ---
@@ -62,10 +62,10 @@
 ## Test Status
 
 ```
-Tests Passed: 438, Failed: 0, Skipped: 0
+Tests Passed: 447, Failed: 0, Skipped: 1
 ```
 
-CI: 10/10 jobs green (2026-12-04). Windows PowerShell 5.1 smoke xanh (BOM guard).
+CI: all CI jobs green (2026-12-04). Windows PowerShell 5.1 smoke xanh (BOM guard).
 
 ---
 

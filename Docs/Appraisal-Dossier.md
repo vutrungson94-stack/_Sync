@@ -1,6 +1,6 @@
 # Appraisal dossier — `_Sync`
 
-Assessment date: 2026-12-05 (self-assessed; NOT a SCAMPI appraisal)
+Assessment date: 2026-12-06 (self-assessed; NOT a SCAMPI appraisal)
 Verdict: **Level 4 (Quantitatively Managed), with Level 5-local mechanisms.**
 This document maps this repository to the practices an appraiser would ask
 about. It is NOT a SCAMPI appraisal, not a certificate, and cannot be cited
@@ -20,7 +20,7 @@ not grade them, and no evidence below comes from them.
 
 | Capability | Measured |
 |---|---|
-| Pester suite | 438 passed, 0 failed, 0 skipped (63 test files) |
+| Pester suite | 447 passed, 0 failed, 1 skipped (65 test files) |
 | SelfTest | self-test gates, parse 162 files, 6/13 process-metric classes at parity, mean 0.5326 |
 | Quality/coverage floors | floors 1.0 (adoption), floor 55 (coverage); coverage measured 58.11%, ratcheted up only after measured |
 | CI main-workflow, 90d | 41 success / 26 failure / 5 cancelled; change-failure rate 38.81% (72 runs, regenerated 2026-11-19) |
@@ -31,7 +31,7 @@ not grade them, and no evidence below comes from them.
 |---|---|---|
 | PAAN02 — Establishing a process | `AGENTS.md`, `README.md`, `gtest`-style gate set in `gsync.ps1 -SelfTest` | done |
 | PAAN03 — Defining process requirements | `gsync.config.json` + schema; `Tests/Documentation.Tests.ps1` | done |
-| PAAN05 — Developing the process plan | `.github/workflows/gsync.yml` (10 jobs, all green); `Docs/Process-Adoption.md` | done |
+| PAAN05 — Developing the process plan | `.github/workflows/gsync.yml` (sharded jobs, all green); `Docs/Process-Adoption.md` | done |
 | QIA01 — Collecting process data | `Tests/ProcessMetrics.psm1` trend + `Tests/TestResults/process-trend.jsonl` | done |
 | QIA02 — Process performance baseline | `Tests/process-baseline.json`, `Tests/ci-run-history.json` | done |
 | QIA03 — Establishing process performance baselines | `Tests/ProcessMetrics.Tests.ps1`, floors at parity | done |
@@ -51,10 +51,10 @@ not grade them, and no evidence below comes from them.
 4. SCAMPI appraisal: **none performed** — no lead appraiser, no sponsor, no interviews.
 5. CI failure data exists (`Tests/ci-run-history.json`) but is **not an escape-rate SLO** and is not labeled as one.
 
-## Cập nhật lần cuối (2026-12-05)
+## Cập nhật lần cuối (2026-12-06)
 
-Số liệu đóng: 438 passed / 0 failed / 0 skipped (63 file test), 10/10 job xanh
-(latest main CI), 438/438 trên pwsh và PS 5.1 smoke: 160 files parse, 0 failures trên PS 5.1. Xem
+Số liệu đóng: 447 passed / 0 failed / 1 skipped (65 file test), toàn bộ CI job xanh
+(latest main CI), 447 passed / 1 skipped trên pwsh và PS 5.1 smoke: 160 files parse, 0 failures trên PS 5.1. Xem
 [`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md) cho phạm vi, rủi ro đã xử lý
 và các hướng mở rộng tương lai được ghi chú nhưng cố ý chưa làm.
 
