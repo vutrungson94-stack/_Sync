@@ -16,7 +16,7 @@ Import-Module (Join-Path $root 'Modules/SmartCommitRules.psm1') -Force -DisableN
 Describe "Cross-platform _Sync e2e" {
     BeforeAll {
         $global:RuleConfig = @{ autoCommit = @{ excludedExtensions = @('.tmp'); excludedDirectories = @('bin/') } }
-        $global:tmp = Join-Path $env:TEMP ("gsync_e2e_$(New-Guid)")
+        $global:tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("gsync_e2e_$(New-Guid)")
         New-Item -ItemType Directory -Path $global:tmp -Force | Out-Null
         & git -C $global:tmp init -q 2>$null
         & git -C $global:tmp config user.email "ci@gsync.local"
