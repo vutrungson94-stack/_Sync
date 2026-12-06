@@ -426,6 +426,12 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - Rate bucket in-memory, tự dọn bucket cũ.
 - Test: `EnterpriseDiscovery.Tests.ps1` (413/429).
 
+### 7.20. CI note — comma/semicolon test lists (2026-12-06)
+
+- `Run-Tests.ps1 -IncludeTests/-ExcludeTests` nhận list phân tách bằng `,` hoặc `;`.
+- Workflow có thể truyền một token `A.ps1,B.ps1`; runner tự tách.
+- Tránh tái phạm lỗi `noTestFiles` khi include nhiều file.
+
 ### 7.15. P7 — real HttpListener (2026-12-06)
 
 - `Start-ApiServer -Start` chạy `System.Net.HttpListener`; `Stop-ApiServer` dừng.
