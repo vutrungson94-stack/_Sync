@@ -130,7 +130,7 @@ jobs:
           Write-Host "Dockerfile contract OK ($($lines.Count) instructions)"
 
   test:
-    name: Pester batch (fail-closed, shard ${{ matrix.shard }}/6)
+    name: Pester batch (fail-closed, shard ${{ matrix.shard }}/8)
     needs: syntax
     # Pinned image: ubuntu-latest migrates to Ubuntu 26 (starts 2026-10-19).
     # ubuntu-24.04 is a GitHub-hosted image with pwsh preinstalled, no setup action needed.
@@ -139,7 +139,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -160,7 +160,7 @@ jobs:
           # Run-Tests.ps1 reports the verdict through its EXIT CODE. A
           # try/catch only catches terminating errors, so the code was never
           # inspected and a failing suite still passed the job.
-          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults -Shard ${{ matrix.shard }} -ShardCount 6 -ExcludeTests ProcessMetrics.Tests.ps1
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults -Shard ${{ matrix.shard }} -ShardCount 8 -ExcludeTests ProcessMetrics.Tests.ps1
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             Write-Error "_Sync test suite failed (exit code $code)"
@@ -332,14 +332,14 @@ jobs:
           if-no-files-found: ignore
 
   coverage:
-    name: Code coverage (shard ${{ matrix.shard }}/12)
+    name: Code coverage (shard ${{ matrix.shard }}/16)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     needs: test
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -359,7 +359,7 @@ jobs:
         run: |
           $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
           & pwsh -NoProfile -NonInteractive -File (Join-Path $root 'Run-Tests.ps1') `
-            -Shard ${{ matrix.shard }} -ShardCount 12 -Coverage `
+            -Shard ${{ matrix.shard }} -ShardCount 16 -Coverage `
             -CoverageOutputPath (Join-Path $root ('coverage-shard-${{ matrix.shard }}.xml'))
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

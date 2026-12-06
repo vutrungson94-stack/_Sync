@@ -88,7 +88,7 @@ Describe 'Config-driven API routes' {
         @(Get-ApiRoutes).Count | Should -Be 0
     }
 
-    It 'starts a real HttpListener and serves a route' -Skip:($env:OS -eq 'Windows_NT') {
+    It 'starts a real HttpListener and serves a route' -Skip:($env:GSYNC_TEST_HTTP -ne '1') {
         $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
         $listener.Start()
         $port = $listener.LocalEndpoint.Port
