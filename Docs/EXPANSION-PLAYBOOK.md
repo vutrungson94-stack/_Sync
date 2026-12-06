@@ -403,3 +403,9 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - `MultiRepo.Tests.ps1`: hai repo trong `mode=pipeline`, mỗi repo có `repoOverrides` khác nhau (`steps`, `deploy`, `plugins`, `contentGate`), xác nhận overlay riêng từng repo.
 - Thay đổi nhỏ: MultiRepo truyền overlay qua `-ConfigOverlay` thay vì env var chung.
 - Bổ sung contract test cho seam đã có.
+
+### 7.14. P6 — config-driven API routes (2026-12-06)
+
+- `enterprise.api.routes`: mảng `{ method, path, handler }`; `Import-ApiRoutesFromConfig`.
+- `Invoke-ApiRoute -Method -Path` dispatch route; `Start-ApiServer -Config` import routes.
+- Test: `EnterpriseDiscovery.Tests.ps1` (config routes, malformed entries).

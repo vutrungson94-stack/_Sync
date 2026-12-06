@@ -66,3 +66,25 @@ Describe 'Tool root discovery' {
         Test-Path -LiteralPath (Join-Path $root 'gsync.ps1') | Should -BeTrue
     }
 }
+
+Describe 'Config-driven API routes' {
+    BeforeAll {
+        $script:Root = (Resolve-Path (Split-Path -Parent $PSScriptRoot)).Path
+        Import-Module (Join-Path $script:Root 'Enterprise/Adapters/ApiProvider.psm1') -Force -Global -DisableNameChecking -ErrorAction Stop
+    }
+
+    BeforeEach { Clear-ApiRoutes }
+
+    It 'imports routes from enterprise.api.routes' {
+        $cfg = @{ enterprise = @{ api = @{ enabled = $true; routes = @(@{ method = 'GET'; path = '/health'; handler = 'Write-Output ok' }) } } }
+        Import-ApiRoutesFromConfig -Config $cfg
+        @(Get-ApiRoutes).Count | Should -Be 1
+        Invoke-ApiRoute -Method 'GET' -Path '/health' | Should -Be 'ok'
+    }
+
+    It 'ignores malformed route entries' {
+        $cfg = @{ enterprise = @{ api = @{ routes = @(@{ method = 'GET'; path = '/bad' }) } } }
+        { Import-ApiRoutesFromConfig -Config $cfg } | Should -Not -Throw
+        @(Get-ApiRoutes).Count | Should -Be 0
+    }
+}
