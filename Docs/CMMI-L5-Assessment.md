@@ -23,7 +23,7 @@ organizational, not technical.
 | Defect prevention | **L5-local** | pre-commit / pre-push / post-commit hooks wired (`Install-GSyncHooks`), flake ledger with falsifiable gate, `syntax` CI job |
 | Causal analysis | **L4** | `Run-Tests.ps1` opens a CAR per failing test; `Tests/CarGate.Tests.ps1` fails Open >14 days; `Tests/CarEffectiveness.Tests.ps1` demands ≥ 2 verified consecutive green executions post-fix plus mttrMinutes evidence |
 | Continuous improvement | **L4/L5** | trend file appended by every SelfTest; raise-only floors; `Invoke-SyncProcessRatchet` available in `Modules/ProcessMetrics.psm1` |
-| Verification & validation | **L4** | 444 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
+| Verification & validation | **L4** | 446 tests, all jobs green across Linux / Windows (PS 5.1) / macOS (Apple Silicon) / arm64 / container |
 | Configuration management | **L4** | `gsync.config.json` + schema, pre-push branch-protection rule, git tags + release provenance |
 | Portability | **L5** | macOS + Linux + Windows CI jobs, native arm64 native self-test job, container build gate |
 | Supply chain | **L5-local** | SBOM policy gate (`sbom` job), CycloneDX 1.5 |
@@ -117,7 +117,7 @@ is that the gauge was calibrated before the reading:
 All 42 real offender sites were localized across **all 8 locales** with
 new keys key parity 350/350. The committed
 `i18nProseCoverage` floor was raised from 0.80 to **1.0** and the measured
-value is now **284/284**. Full suite **444 passed** (64 test files,
+value is now **284/284**. Full suite **446 passed** (65 test files,
 including 17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup and the
 6-test CAR closure-effectiveness gate);
 `gsync.ps1 -SelfTest` 6/13 classes at parity (process-metrics expanded to 13
@@ -163,7 +163,7 @@ What the code in this repository proves, with artifacts (not adjectives):
    post-fix; mttrMinutes reconciles closedAt − openedAt).
 * Docs drift is gated against `Tests/process-baseline.json`, with a
    planted-violation falsifiability fixture (`Tests/DocsDrift.Tests.ps1`).
-* Full suite 444/444; `gsync.ps1 -SelfTest` 6/13 classes at parity mean 0.5326;
+* Full suite 446/446; `gsync.ps1 -SelfTest` 6/13 classes at parity mean 0.5326;
    CI latest main CI 10/10 jobs green across Linux / PS 5.1 / macOS / arm64 / container.
 
 What is deliberately NOT claimed, because more code cannot close these gaps
@@ -203,7 +203,7 @@ raw source including comments. `ProcessMetrics.psm1` is deliberately loaded
 on-demand by `gsync.ps1` (not in `$script:GSyncModules`), so `Get-Command` could
 not resolve the names. Fix: the validator now strips block and line comments
 before matching (the same comment-aware approach used in `ProcessMetrics.psm1`).
-Full suite **444/444**; CI latest main CI **10/10 jobs green**. No production code
+Full suite **446/446**; CI latest main CI **10/10 jobs green**. No production code
 changed — this was a false positive in the gate, not a product defect.
 
 ## Evidence index

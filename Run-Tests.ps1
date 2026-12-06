@@ -7,7 +7,12 @@
 param(
     [string]$TestPath = (Join-Path $PSScriptRoot 'Tests'),
     [string]$OutputPath = (Join-Path $PSScriptRoot 'TestResults'),
-    [string]$LogLevel = 'Info'
+    [string]$LogLevel = 'Info',
+    [int]$Shard = 0,
+    [int]$ShardCount = 1,
+    [switch]$Coverage,
+    [string]$CoverageOutputPath = '',
+    [double]$MinCoveragePct = 0
 )
 
 # The locale resolver: the tool speaks the operator's language.
@@ -100,7 +105,14 @@ $timestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $xmlPath = Join-Path $OutputPath "gsync_tests_${timestamp}.xml"
 $jsonPath = Join-Path $OutputPath "gsync_tests_${timestamp}.json"
 
-$testFiles = Get-ChildItem -Path $TestPath -Filter '*.Tests.ps1' | Sort-Object FullName
+$testFiles = @(Get-ChildItem -Path $TestPath -Filter '*.Tests.ps1' | Sort-Object FullName)
+if ($ShardCount -gt 1) {
+    $allFiles = @($testFiles)
+    $testFiles = @()
+    for ($i = 0; $i -lt $allFiles.Count; $i++) {
+        if (($i % $ShardCount) -eq ($Shard - 1)) { $testFiles += $allFiles[$i] }
+    }
+}
 if ($testFiles.Count -eq 0) {
     # A checkout with no tests is an infrastructure failure, not a green build:
     # a silent pass made empty-test CI jobs look green (audited 2026-11-13).
@@ -120,6 +132,20 @@ $cfg.Run.Path        = $testPaths
 $cfg.Run.PassThru    = $true
 $cfg.Run.Exit        = $false
 $cfg.Output.Verbosity = 'Normal'
+
+if ($Coverage) {
+    $cfg.CodeCoverage.Enabled = $true
+    $cfg.CodeCoverage.Path = @((Join-Path $Root 'Modules'), (Join-Path $Root 'Core'))
+    $cfg.CodeCoverage.RecursePaths = $true
+    if ($ShardCount -gt 1) {
+        $cfg.CodeCoverage.OutputPath = if ($CoverageOutputPath) { $CoverageOutputPath } else { Join-Path $OutputPath ("coverage-shard-$Shard.xml") }
+        $cfg.CodeCoverage.CoveragePercentTarget = 0
+    }
+    else {
+        $cfg.CodeCoverage.OutputPath = if ($CoverageOutputPath) { $CoverageOutputPath } else { Join-Path $Root 'coverage.xml' }
+        $cfg.CodeCoverage.CoveragePercentTarget = $MinCoveragePct
+    }
+}
 
 $result = Invoke-Pester -Configuration $cfg
 

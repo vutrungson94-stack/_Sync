@@ -421,3 +421,9 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - `Enterprise/Adapters/QueueProvider.psm1`: `New-SyncQueue`, `Add-SyncQueueJob`, `Get-SyncQueueJobs`, `Invoke-SyncQueue`, `Remove-SyncQueueJob`.
 - Config `enterprise.queue.enabled/path`.
 - Test: `Queue.Tests.ps1` (add/read, handler, failure, remove).
+
+### 7.17. P9 — sharded coverage + merge (2026-12-06)
+
+- `Run-Tests.ps1 -Shard/-ShardCount/-Coverage` chạy slice test, ghi `coverage-shard-<n>.xml`.
+- `Tests/Merge-Coverage.ps1` hợp nhất XML, enforce floor từ `Tests/process-baseline.json`.
+- CI `coverage` matrix 4 shard + `coverage-merge`; giảm wall clock từ ~10m xuống ~3m.
