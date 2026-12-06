@@ -461,6 +461,10 @@
   "enterprise": {
     "enabled": true,
     "adapterPath": [],
+    "queue": {
+      "enabled": false,
+      "path": ""
+    },
     "auth": {
       "provider": "env",
       "tokenTtlMinutes": 60
