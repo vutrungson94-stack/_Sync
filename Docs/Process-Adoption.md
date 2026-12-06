@@ -6,7 +6,7 @@ steps, 6 enterprise adapters, git hooks auto-install, contentGate, SLO
 deploymentFrequency, defect-prevention metrics).
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **444 passed, 0 failed, 1 skipped** (64 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **446 passed, 0 failed, 1 skipped** (65 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 162 files, config, module, dependencies 54,
   process-metrics 3/9 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),
@@ -113,7 +113,7 @@ the dead alerting event API (`Initialize-Alerting`, `Send-Alert`,
 `Test-Alerting`, `Clear-Alerting`) — zero callers, and an `Add-SyncEventListener`
 branch wired to a `$script:EventManager` nothing ever assigned — plus its two
 unused locale keys. Final measured state: i18nProseCoverage **350/350**,
-localeKeyWiring **350/350**, mean adoption 1.0. Full suite **444 passed**
+localeKeyWiring **350/350**, mean adoption 1.0. Full suite **446 passed**
 (38 files); SelfTest 6/13 classes at parity. The stale claims 179 tests /
 177 tests / 37.98% coverage / 7 classes parity in this document were
 corrected to the measured values — and the coverage floor was ratcheted
@@ -195,7 +195,7 @@ Still **not** closable in code: independent SCAMPI appraisal, a production incid
 The full suite previously skipped 31 `SyncCore` tests on PS 5.1 and had 10
 real cross-runtime defects. Both runtimes now run the same suite green:
 
-- PS 7 / pwsh: **444 passed, 0 failed**
+- PS 7 / pwsh: **446 passed, 0 failed**
 - Windows PowerShell 5.1: **339 passed, 0 failed** (Pester 5.9; 11 fewer
   discovered cases from Pester-version differences, no PS7-only skip remains)
 
@@ -224,7 +224,7 @@ is no longer run as a separate full-suite job (`ps51-suite` removed).
 | Plugins ran in discovery order with no contract between them | manifest fields `Provides`/`Requires`; `Get-SyncPluginExecutionOrder` topologically orders execution and the pre-push-style gate fails on cycles/missing capabilities; `plugins.settings` exposed as `GSYNC_PLUGIN_SETTINGS` | `Tests/Extensibility.Tests.ps1` |
 | Enterprise contracts existed but the sync path never called them | `Modules/EnterpriseBridge.psm1`: `sync:run` permission check when `enterprise.rbac.enabled`, audit outcome written via `Write-AuditEntry` when `enterprise.audit.enabled`; defaults are no-ops | `Tests/EnterpriseBridge.Tests.ps1` |
 
-Both runtimes remain green: pwsh 444/444, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current).
+Both runtimes remain green: pwsh 446/446, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current).
 
 ## 2026-11-26 (fifth wave) — security of third-party plugins
 
@@ -234,7 +234,7 @@ Chosen because external plugin roots execute arbitrary PowerShell inside the syn
 - Plugins loaded from outside the shipped `Plugins/` directory are marked `External` and **always run in a child job**, even when `plugins.isolation` is left at `none`.
 - Tests use a generated RSA keypair and falsify both a tampered plugin and a missing-key configuration.
 
-Both runtimes remain green: pwsh 444/444, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current). Secret scan, sensitive-file scan and dependency audit still pass.
+Both runtimes remain green: pwsh 446/446, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current). Secret scan, sensitive-file scan and dependency audit still pass.
 
 ## 2026-12-02 (sixth wave) — extensibility wave
 
@@ -254,7 +254,7 @@ Both runtimes remain green: pwsh 444/444, Windows PowerShell 5.1 smoke: 160 file
 | EventBus not wired to sync lifecycle | `gsync.module.psm1`: emits sync.start/complete/failed, commit.started/success/failed, push.start/complete; 8 subscribers log each event | `Tests/ProcessControl.Tests.ps1` |
 | No slack/teams alerting channels | `Alerting.psm1`: slack and teams webhook cases | `gsync.config.json` `alerting.channels` |
 
-Both runtimes remain green: pwsh 444/444, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current). Secret scan, sensitive-file scan and dependency audit still pass.
+Both runtimes remain green: pwsh 446/446, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current). Secret scan, sensitive-file scan and dependency audit still pass.
 
 ## Đóng dự án
 
@@ -269,5 +269,5 @@ Suite đỏ run #108–#122 vì `Tests/LiveCommandWiring.Tests.ps1` quét cả c
 `Get-SyncProcessMetrics` / `Get-SloDeploymentFrequency` chỉ được nêu trong comment
 locale-key đầu `gsync.module.psm1` nên bị tính là import thiếu (ProcessMetrics nạp
 on-demand, không trong `$script:GSyncModules`). Đã sửa validator strip comment
-trước khi khớp. Full suite **444/444**, latest main CI **10/10 job xanh**. Không đổi code
+trước khi khớp. Full suite **446/446**, latest main CI **10/10 job xanh**. Không đổi code
 production.

@@ -287,10 +287,14 @@ jobs:
           if-no-files-found: ignore
 
   coverage:
-    name: Code coverage
+    name: Code coverage (shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 20
     needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -305,29 +309,63 @@ jobs:
               Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
           }
 
-      - name: Run the suite with code coverage
+      - name: Run the suite with code coverage (shard ${{ matrix.shard }}/4)
         shell: pwsh
         run: |
           $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
-          Import-Module Pester -Force
-          # The floor is MEASURED and versioned in Tests/process-baseline.json
-          # (coverage.minCommandCoverage). Read it instead of repeating a magic
-          # number here: the old literal drifted from the baseline and could be
-          # edited without the reviewable ratchet change.
+          & pwsh -NoProfile -NonInteractive -File (Join-Path $root 'Run-Tests.ps1') `
+            -Shard ${{ matrix.shard }} -ShardCount 4 -Coverage `
+            -CoverageOutputPath (Join-Path $root ('coverage-shard-${{ matrix.shard }}.xml'))
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload coverage shard
+        if: always()
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: gsync-coverage-shard-${{ matrix.shard }}
+          path: |
+            coverage-shard-*.xml
+            TestResults/**
+          retention-days: 3
+          compression-level: 9
+          if-no-files-found: ignore
+
+  coverage-merge:
+    name: Code coverage (merged)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs: coverage
+    if: always() && (github.event_name == 'pull_request' || github.event_name == 'push')
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download coverage shards
+        uses: actions/download-artifact@v7
+        with:
+          pattern: gsync-coverage-shard-*
+          path: shards
+          merge-multiple: false
+
+      - name: Merge coverage and enforce the gate
+        shell: pwsh
+        run: |
+          $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
+          $flat = Join-Path $root 'coverage-flat'
+          New-Item -ItemType Directory -Path $flat -Force | Out-Null
+          $xmls = @(Get-ChildItem -LiteralPath (Join-Path $root 'shards') -Recurse -Filter 'coverage-shard-*.xml' -File)
+          if ($xmls.Count -eq 0) { Write-Error 'No coverage shard XMLs found'; exit 1 }
+          foreach ($x in $xmls) { Copy-Item -LiteralPath $x.FullName -Destination $flat -Force }
           $baseline = Get-Content -LiteralPath (Join-Path $root 'Tests/process-baseline.json') -Raw | ConvertFrom-Json
           $floor = [double]$baseline.coverage.minCommandCoverage
-          $config = [PesterConfiguration]::Default
-          $config.Run.Path = (Join-Path $root 'Tests')
-          $config.Run.Exit = $true
-          $config.CodeCoverage.Enabled = $true
-          $config.CodeCoverage.OutputPath = (Join-Path $root 'coverage.xml')
-          $config.CodeCoverage.CoveragePercentTarget = $floor
-          $config.CodeCoverage.Path = @((Join-Path $root 'Modules'), (Join-Path $root 'Core'))
-          $config.CodeCoverage.RecursePaths = $true
-          Invoke-Pester -Configuration $config
+          & pwsh -NoProfile -NonInteractive -File (Join-Path $root 'Tests/Merge-Coverage.ps1') `
+            -InputPath $flat -OutputPath (Join-Path $root 'coverage.xml') -Floor $floor
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Upload coverage report
-        if: always()  # always: the report is evidence the gate produces, not a debug artefact
+      - name: Upload merged coverage report
+        if: always()
         uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
