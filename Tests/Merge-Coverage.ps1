@@ -13,54 +13,49 @@ if ($files.Count -eq 0) { Write-Error "No coverage XML files found in $InputPath
 $lineMap = @{}
 foreach ($file in $files) {
     [xml]$doc = Get-Content -LiteralPath $file.FullName -Raw
-    foreach ($pkg in @($doc.coverage.packages.package)) {
-        foreach ($cls in @($pkg.classes.class)) {
-            $fileName = if ($cls.filename) { [string]$cls.filename } elseif ($cls.name) { [string]$cls.name } else { 'unknown' }
-            foreach ($ln in @($cls.lines.line)) {
-                $key = "$fileName|$([string]$ln.number)"
-                $hits = 0
-                if ($null -ne $ln.hits) { [void][int]::TryParse([string]$ln.hits, [ref]$hits) }
-                if (-not $lineMap.ContainsKey($key) -or $hits -gt $lineMap[$key]) { $lineMap[$key] = $hits }
+    if (-not $doc.report) { continue }
+    foreach ($pkg in @($doc.report.package)) {
+        foreach ($src in @($pkg.sourcefile)) {
+            $sourceName = if ($src.name) { [string]$src.name } else { 'unknown' }
+            foreach ($ln in @($src.line)) {
+                $nr = if ($null -ne $ln.nr) { [string]$ln.nr } else { '0' }
+                $key = "$sourceName|$nr"
+                $covered = 0
+                $missed = 0
+                [void][int]::TryParse([string]$ln.ci, [ref]$covered)
+                [void][int]::TryParse([string]$ln.mi, [ref]$missed)
+                if (-not $lineMap.ContainsKey($key) -or $covered -gt $lineMap[$key].Covered) {
+                    $lineMap[$key] = [pscustomobject]@{ Source = $sourceName; Nr = $nr; Covered = $covered; Missed = $missed }
+                }
             }
         }
     }
 }
 
-$total = $lineMap.Count
 $covered = 0
-foreach ($v in $lineMap.Values) { if ($v -gt 0) { $covered++ } }
-$rate = if ($total -gt 0) { [math]::Round($covered / $total, 4) } else { 0 }
-$percent = [math]::Round($rate * 100, 2)
+$missed = 0
+foreach ($v in $lineMap.Values) { $covered += $v.Covered; $missed += $v.Missed }
+$total = $covered + $missed
+$percent = if ($total -gt 0) { [math]::Round($covered / $total * 100, 2) } else { 0 }
 
 $xml = New-Object System.Xml.XmlDocument
-$cov = $xml.AppendChild($xml.CreateElement('coverage'))
-$cov.SetAttribute('version', '1.0')
-$cov.SetAttribute('timestamp', (Get-Date).ToString('o'))
-$cov.SetAttribute('lines-valid', [string]$total)
-$cov.SetAttribute('lines-covered', [string]$covered)
-$cov.SetAttribute('line-rate', [string]$rate)
-$packages = $cov.AppendChild($xml.CreateElement('packages'))
-
-$grouped = @($lineMap.Keys | ForEach-Object {
-        $parts = [string]$_ -split '\|', 2
-        [pscustomobject]@{ File = $parts[0]; Number = $parts[1]; Hits = $lineMap[$_] }
-    } | Group-Object -Property File)
-
+$report = $xml.AppendChild($xml.CreateElement('report'))
+$report.SetAttribute('name', 'Pester merged coverage')
+$packages = $report.AppendChild($xml.CreateElement('package'))
+$packages.SetAttribute('name', 'merged')
+$grouped = @($lineMap.Values | Group-Object -Property Source)
 foreach ($group in $grouped) {
-    $pkg = $packages.AppendChild($xml.CreateElement('package'))
-    $pkg.SetAttribute('name', [string]$group.Name)
-    $classes = $pkg.AppendChild($xml.CreateElement('classes'))
-    $cls = $classes.AppendChild($xml.CreateElement('class'))
-    $cls.SetAttribute('name', [string]$group.Name)
-    $cls.SetAttribute('filename', [string]$group.Name)
-    $lines = $cls.AppendChild($xml.CreateElement('lines'))
-    foreach ($entry in @($group.Group | Sort-Object { [int]$_.Number })) {
-        $line = $lines.AppendChild($xml.CreateElement('line'))
-        $line.SetAttribute('number', [string]$entry.Number)
-        $line.SetAttribute('hits', [string]$entry.Hits)
+    $src = $packages.AppendChild($xml.CreateElement('sourcefile'))
+    $src.SetAttribute('name', [string]$group.Name)
+    foreach ($entry in @($group.Group | Sort-Object { [int]$_.Nr })) {
+        $line = $src.AppendChild($xml.CreateElement('line'))
+        $line.SetAttribute('nr', [string]$entry.Nr)
+        $line.SetAttribute('mi', [string]$entry.Missed)
+        $line.SetAttribute('ci', [string]$entry.Covered)
+        $line.SetAttribute('mb', '0')
+        $line.SetAttribute('cb', '0')
     }
 }
-
 $xml.Save($OutputPath)
 Write-Host ("merged {0} coverage file(s): {1}% ({2}/{3} lines) -> {4}" -f $files.Count, $percent, $covered, $total, $OutputPath)
 if ($Floor -gt 0 -and $percent -lt $Floor) {
