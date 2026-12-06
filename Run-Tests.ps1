@@ -87,6 +87,13 @@ if (Test-Path $mocksPath) {
     }
 }
 
+# Sharded runs execute test files in a different order than the full suite.
+# Some modules read $global:GSync under StrictMode; initialize a non-interactive
+# default so a shard does not depend on another test file setting it first.
+if (-not (Get-Variable -Name GSync -Scope Global -ErrorAction SilentlyContinue)) {
+    $global:GSync = [PSCustomObject]@{ No = $false; Yes = $false; NonInteractive = $true }
+}
+
 if (-not (Get-Module Pester -ListAvailable)) {
     Write-Host (Get-LocaleMessage -Key 'gsync.msg.test.pesterMissing') -ForegroundColor Red
     exit 1
