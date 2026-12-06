@@ -224,7 +224,7 @@ is no longer run as a separate full-suite job (`ps51-suite` removed).
 | Plugins ran in discovery order with no contract between them | manifest fields `Provides`/`Requires`; `Get-SyncPluginExecutionOrder` topologically orders execution and the pre-push-style gate fails on cycles/missing capabilities; `plugins.settings` exposed as `GSYNC_PLUGIN_SETTINGS` | `Tests/Extensibility.Tests.ps1` |
 | Enterprise contracts existed but the sync path never called them | `Modules/EnterpriseBridge.psm1`: `sync:run` permission check when `enterprise.rbac.enabled`, audit outcome written via `Write-AuditEntry` when `enterprise.audit.enabled`; defaults are no-ops | `Tests/EnterpriseBridge.Tests.ps1` |
 
-Both runtimes remain green: pwsh 447/447, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current).
+Both runtimes remain green: pwsh 447 passed / 1 skipped, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current).
 
 ## 2026-11-26 (fifth wave) — security of third-party plugins
 
@@ -234,7 +234,7 @@ Chosen because external plugin roots execute arbitrary PowerShell inside the syn
 - Plugins loaded from outside the shipped `Plugins/` directory are marked `External` and **always run in a child job**, even when `plugins.isolation` is left at `none`.
 - Tests use a generated RSA keypair and falsify both a tampered plugin and a missing-key configuration.
 
-Both runtimes remain green: pwsh 447/447, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current). Secret scan, sensitive-file scan and dependency audit still pass.
+Both runtimes remain green: pwsh 447 passed / 1 skipped, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current). Secret scan, sensitive-file scan and dependency audit still pass.
 
 ## 2026-12-02 (sixth wave) — extensibility wave
 
@@ -254,7 +254,7 @@ Both runtimes remain green: pwsh 447/447, Windows PowerShell 5.1 smoke: 160 file
 | EventBus not wired to sync lifecycle | `gsync.module.psm1`: emits sync.start/complete/failed, commit.started/success/failed, push.start/complete; 8 subscribers log each event | `Tests/ProcessControl.Tests.ps1` |
 | No slack/teams alerting channels | `Alerting.psm1`: slack and teams webhook cases | `gsync.config.json` `alerting.channels` |
 
-Both runtimes remain green: pwsh 447/447, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current). Secret scan, sensitive-file scan and dependency audit still pass.
+Both runtimes remain green: pwsh 447 passed / 1 skipped, Windows PowerShell 5.1 smoke: 160 files parse, 0 failures (current). Secret scan, sensitive-file scan and dependency audit still pass.
 
 ## Đóng dự án
 
@@ -269,5 +269,5 @@ Suite đỏ run #108–#122 vì `Tests/LiveCommandWiring.Tests.ps1` quét cả c
 `Get-SyncProcessMetrics` / `Get-SloDeploymentFrequency` chỉ được nêu trong comment
 locale-key đầu `gsync.module.psm1` nên bị tính là import thiếu (ProcessMetrics nạp
 on-demand, không trong `$script:GSyncModules`). Đã sửa validator strip comment
-trước khi khớp. Full suite **447/447**, latest main CI **10/10 job xanh**. Không đổi code
+trước khi khớp. Full suite **447 passed / 1 skipped**, latest main CI **toàn bộ CI job xanh**. Không đổi code
 production.
