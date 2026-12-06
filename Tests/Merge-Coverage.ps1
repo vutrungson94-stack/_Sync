@@ -13,28 +13,19 @@ if ($files.Count -eq 0) { Write-Error "No coverage XML files found in $InputPath
 $lineMap = @{}
 foreach ($file in $files) {
     [xml]$doc = Get-Content -LiteralPath $file.FullName -Raw
-    $report = $doc.report
-    if (-not $report) { continue }
-    foreach ($pkg in @($report.package)) {
-        foreach ($cls in @($pkg.class)) {
-            $className = if ($cls.name) { [string]$cls.name } else { [string]$cls.sourcefilename }
-            foreach ($method in @($cls.method)) {
-                $line = if ($null -ne $method.line) { [string]$method.line } else { '0' }
-                $key = "$className|$line"
+    if (-not $doc.report) { continue }
+    foreach ($pkg in @($doc.report.package)) {
+        foreach ($src in @($pkg.sourcefile)) {
+            $sourceName = if ($src.name) { [string]$src.name } else { 'unknown' }
+            foreach ($ln in @($src.line)) {
+                $nr = if ($null -ne $ln.nr) { [string]$ln.nr } else { '0' }
+                $key = "$sourceName|$nr"
                 $covered = 0
                 $missed = 0
-                foreach ($counter in @($method.counter)) {
-                    if ([string]$counter.type -eq 'LINE') {
-                        [void][int]::TryParse([string]$counter.covered, [ref]$covered)
-                        [void][int]::TryParse([string]$counter.missed, [ref]$missed)
-                    }
-                }
-                if (-not $lineMap.ContainsKey($key)) {
-                    $lineMap[$key] = [pscustomobject]@{ Class = $className; Line = $line; Covered = $covered; Missed = $missed }
-                }
-                else {
-                    if ($covered -gt $lineMap[$key].Covered) { $lineMap[$key].Covered = $covered }
-                    if ($missed -gt $lineMap[$key].Missed) { $lineMap[$key].Missed = $missed }
+                [void][int]::TryParse([string]$ln.ci, [ref]$covered)
+                [void][int]::TryParse([string]$ln.mi, [ref]$missed)
+                if (-not $lineMap.ContainsKey($key) -or $covered -gt $lineMap[$key].Covered) {
+                    $lineMap[$key] = [pscustomobject]@{ Source = $sourceName; Nr = $nr; Covered = $covered; Missed = $missed }
                 }
             }
         }
@@ -52,18 +43,18 @@ $report = $xml.AppendChild($xml.CreateElement('report'))
 $report.SetAttribute('name', 'Pester merged coverage')
 $packages = $report.AppendChild($xml.CreateElement('package'))
 $packages.SetAttribute('name', 'merged')
-$classes = $packages.AppendChild($xml.CreateElement('class'))
-$classes.SetAttribute('name', 'merged')
-$classes.SetAttribute('sourcefilename', 'merged')
-foreach ($entry in @($lineMap.Values | Sort-Object Class, { [int]$_.Line })) {
-    $method = $classes.AppendChild($xml.CreateElement('method'))
-    $method.SetAttribute('name', $entry.Class)
-    $method.SetAttribute('desc', '()')
-    $method.SetAttribute('line', [string]$entry.Line)
-    $counter = $method.AppendChild($xml.CreateElement('counter'))
-    $counter.SetAttribute('type', 'LINE')
-    $counter.SetAttribute('missed', [string]$entry.Missed)
-    $counter.SetAttribute('covered', [string]$entry.Covered)
+$grouped = @($lineMap.Values | Group-Object -Property Source)
+foreach ($group in $grouped) {
+    $src = $packages.AppendChild($xml.CreateElement('sourcefile'))
+    $src.SetAttribute('name', [string]$group.Name)
+    foreach ($entry in @($group.Group | Sort-Object { [int]$_.Nr })) {
+        $line = $src.AppendChild($xml.CreateElement('line'))
+        $line.SetAttribute('nr', [string]$entry.Nr)
+        $line.SetAttribute('mi', [string]$entry.Missed)
+        $line.SetAttribute('ci', [string]$entry.Covered)
+        $line.SetAttribute('mb', '0')
+        $line.SetAttribute('cb', '0')
+    }
 }
 $xml.Save($OutputPath)
 Write-Host ("merged {0} coverage file(s): {1}% ({2}/{3} lines) -> {4}" -f $files.Count, $percent, $covered, $total, $OutputPath)
