@@ -6,7 +6,7 @@ steps, 6 enterprise adapters, git hooks auto-install, contentGate, SLO
 deploymentFrequency, defect-prevention metrics).
 
 Measured evidence on this host (and confirmed by CI):
-- `Tests/Run-Tests.ps1` → **440 passed, 0 failed, 0 skipped** (63 test files), artefact `TestResults/gsync_tests_*.json`
+- `Tests/Run-Tests.ps1` → **440 passed, 0 failed, 1 skipped** (63 test files), artefact `TestResults/gsync_tests_*.json`
 - `gsync.ps1 -SelfTest` → **PASSED**: parse 162 files, config, module, dependencies 54,
   process-metrics 3/9 at parity mean 1.0, security (secret scan / sensitive files / vulnerable
   packages), plugins, metrics (prometheus + OTLP), SBOM (CycloneDX 1.5, policy block),

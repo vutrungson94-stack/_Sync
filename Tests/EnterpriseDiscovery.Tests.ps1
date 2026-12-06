@@ -87,4 +87,27 @@ Describe 'Config-driven API routes' {
         { Import-ApiRoutesFromConfig -Config $cfg } | Should -Not -Throw
         @(Get-ApiRoutes).Count | Should -Be 0
     }
+
+    It 'starts a real HttpListener and serves a route' -Skip:($env:OS -eq 'Windows_NT') {
+        $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        $port = $listener.LocalEndpoint.Port
+        $listener.Stop()
+        $cfg = @{ enterprise = @{ api = @{ enabled = $true; routes = @(@{ method = 'GET'; path = '/health'; handler = 'Write-Output ok' }) } } }
+        $server = Start-ApiServer -Port $port -Start -Config $cfg
+        try {
+            $ok = $false
+            for ($i = 0; $i -lt 20; $i++) {
+                try {
+                    $r = Invoke-WebRequest -Uri "http://127.0.0.1:$port/health" -UseBasicParsing -TimeoutSec 2
+                    if ($r.Content -eq 'ok') { $ok = $true; break }
+                }
+                catch { Start-Sleep -Milliseconds 100 }
+            }
+            $ok | Should -BeTrue
+        }
+        finally {
+            Stop-ApiServer -Server $server
+        }
+    }
 }

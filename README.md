@@ -181,6 +181,7 @@ All extension seams are live and tested (see `Docs/EXPANSION-PLAYBOOK.md` sectio
 - **P3**: custom pipeline/step phase; `contentGate.gatePaths` + `ContentGates.<Type>.psm1`; `deploy.targetPaths`; `plugins.isolationTimeoutSec`; Core module auto-discovery.
 - **P4**: `Get-GSyncToolRoot`; `enterprise.adapterPath`.
 - **P6**: config-driven API routes (`enterprise.api.routes`, `Invoke-ApiRoute`).
+- **P7**: real `HttpListener` (`Start-ApiServer -Start`, `Stop-ApiServer`).
 
 ## Directory Structure
 
