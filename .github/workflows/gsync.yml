@@ -160,7 +160,7 @@ jobs:
           # Run-Tests.ps1 reports the verdict through its EXIT CODE. A
           # try/catch only catches terminating errors, so the code was never
           # inspected and a failing suite still passed the job.
-          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults -Shard ${{ matrix.shard }} -ShardCount 6
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults -Shard ${{ matrix.shard }} -ShardCount 6 -ExcludeTests ProcessMetrics.Tests.ps1
           $code = $LASTEXITCODE
           if ($code -ne 0) {
             Write-Error "_Sync test suite failed (exit code $code)"
@@ -194,6 +194,42 @@ jobs:
         continue-on-error: true
         with:
           name: gsync-testresults-shard-${{ matrix.shard }}
+          path: TestResults/**
+          retention-days: 3
+          compression-level: 9
+          if-no-files-found: ignore
+
+  process-metrics:
+    name: Process metrics (isolated)
+    needs: syntax
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install Pester
+        shell: pwsh
+        run: |
+          if (-not (Get-Module -ListAvailable -Name Pester | Where-Object { $_.Version -ge [version]'5.0.0' -and $_.Version -lt [version]'6.0.0' })) {
+              [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+              Set-PSRepository PSGallery -InstallationPolicy Trusted
+              Install-Module Pester -RequiredVersion 5.7.1 -Scope CurrentUser -Force -SkipPublisherCheck
+          }
+
+      - name: Run ProcessMetrics tests
+        shell: pwsh
+        run: |
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults -IncludeTests ProcessMetrics.Tests.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: gsync-process-metrics-results
           path: TestResults/**
           retention-days: 3
           compression-level: 9
