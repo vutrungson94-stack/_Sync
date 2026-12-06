@@ -643,6 +643,10 @@ function Start-GSync {
         Import-EnterpriseAdapters -AdditionalPath @($cfg.enterprise.adapterPath)
     }
 
+    if ((Get-Command Import-ApiRoutesFromConfig -ErrorAction SilentlyContinue) -and $cfg.enterprise -and $cfg.enterprise.api -and $cfg.enterprise.api.enabled) {
+        Import-ApiRoutesFromConfig -Config $cfg
+    }
+
     # Enterprise controls are opt-in: with enterprise.enabled=false this is a
     # no-op and existing installs behave exactly as before.
     if (Get-Command Test-GSyncEnterprisePermission -ErrorAction SilentlyContinue) {
