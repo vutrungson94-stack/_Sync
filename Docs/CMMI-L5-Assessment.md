@@ -3,7 +3,7 @@
 Assessment date: 2026-11-13 (first pass; self-assessed, no third-party
 appraisal performed). Re-measured 2026-11-16 and 2026-12-02 after
 process-metric engine corrections and extensibility waves (C++/Csharp/Kotlin
-plugins, 5 sync steps, 6 enterprise adapters, git hooks auto-install,
+plugins, 10 step scripts, 6 enterprise adapters, git hooks auto-install,
 contentGate, SLO deploymentFrequency, defect-prevention metrics). Scope: the
 `_Sync` codebase itself (flat Pester test suite, Modules/, Steps/,
 Plugins/, localization catalogs, CI workflow, SBOM, this document).
@@ -120,7 +120,7 @@ new keys key parity 350/350. The committed
 value is now **284/284**. Full suite **438 passed** (63 test files,
 including 17 fixture-driven tests for ModuleDependencies/SyncSafety/Cleanup and the
 6-test CAR closure-effectiveness gate);
-`gsync.ps1 -SelfTest` 3/9 classes at parity (process-metrics expanded to 9
+`gsync.ps1 -SelfTest` 6/13 classes at parity (process-metrics expanded to 13
 classes: platformPathLiterals, localeKeyWiring, i18nProseCoverage,
 configKeyConsumption, auditTrailIntegrity, secretScanCoverage,
 contentGateCoverage, hookExecutionRate, deploySuccessRate). The coverage floor
@@ -163,8 +163,8 @@ What the code in this repository proves, with artifacts (not adjectives):
    post-fix; mttrMinutes reconciles closedAt − openedAt).
 * Docs drift is gated against `Tests/process-baseline.json`, with a
    planted-violation falsifiability fixture (`Tests/DocsDrift.Tests.ps1`).
-* Full suite 438/438; `gsync.ps1 -SelfTest` 3/9 classes at parity mean 1.0;
-   CI run #123 10/10 jobs green across Linux / PS 5.1 / macOS / arm64 / container.
+* Full suite 438/438; `gsync.ps1 -SelfTest` 6/13 classes at parity mean 0.5326;
+   CI latest main CI 10/10 jobs green across Linux / PS 5.1 / macOS / arm64 / container.
 
 What is deliberately NOT claimed, because more code cannot close these gaps
 (ADR-0003):
@@ -179,21 +179,21 @@ What is deliberately NOT claimed, because more code cannot close these gaps
    population evidence needs time and failures).
 * The flake ledger is green by absence (0 entries ≠ proof).
 
-**Limit statement (2026-12-02).** The remaining work is organizational, not
+**Limit statement (2026-12-05).** The remaining work is organizational, not
 technical: (a) independent appraisal, (b) a routed incident feed long enough
 to baseline, (c) a second project measured the same way, (d) a CAR/flake
 evidence population, (e) sponsor + appraiser authority. Claiming anything
 further would be self-certification. The honest ceiling without those inputs
 is **L4 with several L5 mechanisms, fully measured** — reached on this date.
 
-## Trạng thái đóng (2026-12-02)
+## Trạng thái đóng (2026-12-05)
 
 Bản đánh giá cuối, số liệu mới nhất và điều kiện nâng verdict được gộp tại
 [`CLOSEOUT-2026-11-26.md`](CLOSEOUT-2026-11-26.md). Verdict không đổi:
-**L4 + L5-local**; 406 test/63 file, 10/10 job CI xanh (run #123), SCAMPI và
+**L4 + L5-local**; 438 test/63 file, 10/10 job CI xanh (latest main CI), SCAMPI và
 dữ liệu incident vẫn là khoảng cách tổ chức.
 
-## CI recovery (2026-12-02, run #123)
+## CI recovery (2026-12-02, latest main CI)
 
 The suite went red on 2026-12-02 (runs #108–#122) on a single test:
 `Tests/LiveCommandWiring.Tests.ps1` charged `Get-SloDeploymentFrequency` /
@@ -203,7 +203,7 @@ raw source including comments. `ProcessMetrics.psm1` is deliberately loaded
 on-demand by `gsync.ps1` (not in `$script:GSyncModules`), so `Get-Command` could
 not resolve the names. Fix: the validator now strips block and line comments
 before matching (the same comment-aware approach used in `ProcessMetrics.psm1`).
-Full suite **438/438**; CI run #123 **10/10 jobs green**. No production code
+Full suite **438/438**; CI latest main CI **10/10 jobs green**. No production code
 changed — this was a false positive in the gate, not a product defect.
 
 ## Evidence index

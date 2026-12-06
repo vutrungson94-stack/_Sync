@@ -37,4 +37,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           BRANCH="${GITHUB_REF#refs/heads/}"
-          gh pr merge --auto --squash "$BRANCH" || true
+          gh pr merge --auto --squash --delete-branch "$BRANCH" || true
