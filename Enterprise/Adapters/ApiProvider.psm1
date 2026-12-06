@@ -59,11 +59,72 @@ function Start-ApiServer {
         [int]$Port = 8080,
         [string]$Bind = '127.0.0.1',
         [switch]$Strict,
+        [switch]$Start,
         [object]$Config
     )
     if ($Config) { Import-ApiRoutesFromConfig -Config $Config }
-    if ($Strict) { throw [System.NotImplementedException]::new('Start-ApiServer: wire HttpListener/Kestrel') }
-    Write-Host "API server skeleton: would bind $Bind`:$Port with $(@($script:ApiRoutes).Count) route(s). No listener started."
+    if ($Strict) { throw [System.NotImplementedException]::new('Start-ApiServer: use -Start to start the HttpListener') }
+    if (-not $Start) {
+        Write-Host "API server skeleton: would bind $Bind`:$Port with $(@($script:ApiRoutes).Count) route(s). Use -Start to start."
+        return
+    }
+
+    $prefix = "http://$Bind`:$Port/"
+    $stopFile = Join-Path ([System.IO.Path]::GetTempPath()) ("gsync-api-stop-" + [guid]::NewGuid().ToString('N'))
+    $modulePath = Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'Enterprise/Adapters/ApiProvider.psm1'
+    $configJson = ''
+    if ($Config) { $configJson = [string]($Config | ConvertTo-Json -Depth 8) }
+    $job = Start-Job -ScriptBlock {
+        param($Prefix, $ModulePath, $StopFile, $ConfigJson)
+        Import-Module $ModulePath -Force -DisableNameChecking -ErrorAction Stop
+        if ($ConfigJson) { Import-ApiRoutesFromConfig -Config ($ConfigJson | ConvertFrom-Json) }
+        $listener = New-Object System.Net.HttpListener
+        $listener.Prefixes.Add($Prefix)
+        try { $listener.Start() }
+        catch { Write-Output ("ERROR: " + $_.Exception.Message); exit 1 }
+        Write-Output 'READY'
+        while (-not (Test-Path -LiteralPath $StopFile)) {
+            $ctx = $listener.GetContext()
+            $body = New-Object System.IO.StreamReader($ctx.Request.InputStream).ReadToEnd()
+            $result = Invoke-ApiRoute -Method $ctx.Request.HttpMethod -Path $ctx.Request.Url.AbsolutePath -Body $body
+            $text = if ($null -eq $result) { 'not found' } else { [string]$result }
+            $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
+            $ctx.Response.ContentType = 'text/plain'
+            $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+            $ctx.Response.Close()
+        }
+        $listener.Stop()
+    } -ArgumentList $prefix, $modulePath, $stopFile, $configJson
+
+    $ready = $false
+    for ($i = 0; $i -lt 30; $i++) {
+        Start-Sleep -Milliseconds 100
+        $out = Receive-Job -Job $job -Keep 2>$null
+        if ($out -contains 'READY') { $ready = $true; break }
+        if ($out -match 'ERROR:') { break }
+    }
+    if (-not $ready) {
+        Stop-Job -Job $job -ErrorAction SilentlyContinue
+        Remove-Job -Job $job -Force -ErrorAction SilentlyContinue
+        throw [System.InvalidOperationException]::new('Start-ApiServer: listener did not become ready')
+    }
+
+    return [pscustomobject]@{ Job = $job; StopFile = $stopFile; Prefix = $prefix }
+}
+
+function Stop-ApiServer {
+    [CmdletBinding()]
+    param([Parameter(Mandatory)][object]$Server)
+    if ($Server.Prefix) {
+        try { $null = Invoke-WebRequest -Uri $Server.Prefix -UseBasicParsing -TimeoutSec 2 -ErrorAction SilentlyContinue } catch { }
+    }
+    if ($Server.StopFile) { New-Item -ItemType File -Path $Server.StopFile -Force | Out-Null }
+    if ($Server.Job) {
+        Wait-Job -Job $Server.Job -Timeout 5 | Out-Null
+        Stop-Job -Job $Server.Job -ErrorAction SilentlyContinue
+        Remove-Job -Job $Server.Job -Force -ErrorAction SilentlyContinue
+    }
+    if ($Server.StopFile) { Remove-Item -LiteralPath $Server.StopFile -Force -ErrorAction SilentlyContinue }
 }
 
 function Get-OpenApiSpec {
@@ -81,4 +142,4 @@ function Get-OpenApiSpec {
     }
 }
 
-Export-ModuleMember -Function @('Register-ApiRoute', 'Get-ApiRoutes', 'Clear-ApiRoutes', 'Import-ApiRoutesFromConfig', 'Invoke-ApiRoute', 'Start-ApiServer', 'Get-OpenApiSpec')
+Export-ModuleMember -Function @('Register-ApiRoute', 'Get-ApiRoutes', 'Clear-ApiRoutes', 'Import-ApiRoutesFromConfig', 'Invoke-ApiRoute', 'Start-ApiServer', 'Stop-ApiServer', 'Get-OpenApiSpec')

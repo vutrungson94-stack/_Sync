@@ -409,3 +409,9 @@ Các phase được gọi tại: `pre-sync`, `post-fetch`, `pre-commit`, `post-c
 - `enterprise.api.routes`: mảng `{ method, path, handler }`; `Import-ApiRoutesFromConfig`.
 - `Invoke-ApiRoute -Method -Path` dispatch route; `Start-ApiServer -Config` import routes.
 - Test: `EnterpriseDiscovery.Tests.ps1` (config routes, malformed entries).
+
+### 7.15. P7 — real HttpListener (2026-12-06)
+
+- `Start-ApiServer -Start` chạy `System.Net.HttpListener`; `Stop-ApiServer` dừng.
+- Route handler nhận `Body`; `Invoke-ApiRoute` dispatch.
+- Test listener thật skip trên Windows (HttpListener block khi stop); Linux CI chạy.
