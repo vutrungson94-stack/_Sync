@@ -1314,6 +1314,18 @@
             "tokenEnv": {
               "type": "string",
               "default": "GSYNC_API_TOKEN"
+            },
+            "maxBodyBytes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 104857600,
+              "default": 1048576
+            },
+            "rateLimitPerMinute": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000000,
+              "default": 60
             }
           }
         }

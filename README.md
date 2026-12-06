@@ -185,6 +185,7 @@ All extension seams are live and tested (see `Docs/EXPANSION-PLAYBOOK.md` sectio
 - **P8**: file-backed queue (`QueueProvider.psm1`, `enterprise.queue`).
 - **P9**: sharded coverage + merge (`Run-Tests.ps1 -Shard`, `Tests/Merge-Coverage.ps1`).
 - **P10**: API bearer auth (`enterprise.api.requireAuth`, `GSYNC_API_TOKEN`, constant-time compare).
+- **P11**: API body/rate limits (`maxBodyBytes`, `rateLimitPerMinute`, 413/429).
 
 ## Directory Structure
 

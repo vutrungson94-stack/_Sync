@@ -71,6 +71,31 @@ function Test-ApiAuthorized {
     return (Test-ApiConstantTimeEquals -Left $provided -Right $expected)
 }
 
+$script:ApiRateBuckets = @{}
+
+function Test-ApiRateLimit {
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory)][string]$Key,
+        [int]$Limit = 60,
+        [int]$WindowSec = 60
+    )
+    if ($Limit -le 0) { return $true }
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    $bucket = [math]::Floor($now / $WindowSec)
+    $mapKey = "$Key|$bucket"
+    if (-not $script:ApiRateBuckets.ContainsKey($mapKey)) { $script:ApiRateBuckets[$mapKey] = 0 }
+    $script:ApiRateBuckets[$mapKey] = [int]$script:ApiRateBuckets[$mapKey] + 1
+    if ($script:ApiRateBuckets.Count -gt 4096) {
+        foreach ($k in @($script:ApiRateBuckets.Keys)) {
+            $parts = [string]$k -split '\|'
+            if ($parts.Count -eq 2 -and [long]$parts[1] -lt ($bucket - 2)) { $script:ApiRateBuckets.Remove($k) }
+        }
+    }
+    return ([int]$script:ApiRateBuckets[$mapKey] -le $Limit)
+}
+
 function Invoke-ApiRoute {
     [CmdletBinding()]
     param(
@@ -79,14 +104,24 @@ function Invoke-ApiRoute {
         $Body = $null,
         [string]$Authorization = '',
         [switch]$RequireAuth,
-        [string]$TokenEnv = 'GSYNC_API_TOKEN'
+        [string]$TokenEnv = 'GSYNC_API_TOKEN',
+        [int]$MaxBodyBytes = 1048576,
+        [int]$RateLimitPerMinute = 0,
+        [string]$RateKey = ''
     )
     if ($RequireAuth -and -not (Test-ApiAuthorized -Authorization $Authorization -TokenEnv $TokenEnv)) {
         return [pscustomobject]@{ StatusCode = 401; Body = 'unauthorized' }
     }
+    $bodyText = if ($null -eq $Body) { '' } else { [string]$Body }
+    if ($MaxBodyBytes -gt 0 -and [System.Text.Encoding]::UTF8.GetByteCount($bodyText) -gt $MaxBodyBytes) {
+        return [pscustomobject]@{ StatusCode = 413; Body = 'payload too large' }
+    }
+    if ($RateLimitPerMinute -gt 0 -and $RateKey -and -not (Test-ApiRateLimit -Key $RateKey -Limit $RateLimitPerMinute)) {
+        return [pscustomobject]@{ StatusCode = 429; Body = 'too many requests' }
+    }
     $route = @(Get-ApiRoutes) | Where-Object { $_.Method -eq $Method -and $_.Path -eq $Path } | Select-Object -First 1
     if (-not $route) { return [pscustomobject]@{ StatusCode = 404; Body = 'not found' } }
-    if ($route.Handler -is [scriptblock]) { $result = & $route.Handler $Body }
+    if ($route.Handler -is [scriptblock]) { $result = & $route.Handler $bodyText }
     else {
         $hostExe = if ($PSVersionTable.PSVersion.Major -ge 6) { 'pwsh' } else { 'powershell' }
         $result = & $hostExe -NoProfile -NonInteractive -Command ([string]$route.Handler)
@@ -102,6 +137,8 @@ function Start-ApiServer {
         [switch]$Strict,
         [switch]$Start,
         [switch]$RequireAuth,
+        [int]$MaxBodyBytes = 1048576,
+        [int]$RateLimitPerMinute = 0,
         [object]$Config
     )
     if ($Config) { Import-ApiRoutesFromConfig -Config $Config }
@@ -117,7 +154,7 @@ function Start-ApiServer {
     $configJson = ''
     if ($Config) { $configJson = [string]($Config | ConvertTo-Json -Depth 8) }
     $job = Start-Job -ScriptBlock {
-        param($Prefix, $ModulePath, $StopFile, $ConfigJson, $RequireAuth)
+        param($Prefix, $ModulePath, $StopFile, $ConfigJson, $RequireAuth, $MaxBodyBytes, $RateLimitPerMinute)
         Import-Module $ModulePath -Force -DisableNameChecking -ErrorAction Stop
         if ($ConfigJson) { Import-ApiRoutesFromConfig -Config ($ConfigJson | ConvertFrom-Json) }
         $listener = New-Object System.Net.HttpListener
@@ -127,9 +164,19 @@ function Start-ApiServer {
         Write-Output 'READY'
         while (-not (Test-Path -LiteralPath $StopFile)) {
             $ctx = $listener.GetContext()
-            $body = New-Object System.IO.StreamReader($ctx.Request.InputStream).ReadToEnd()
             $auth = [string]$ctx.Request.Headers['Authorization']
-            $result = Invoke-ApiRoute -Method $ctx.Request.HttpMethod -Path $ctx.Request.Url.AbsolutePath -Body $body -Authorization $auth -RequireAuth:$RequireAuth
+            $rateKey = [string]$ctx.Request.RemoteEndPoint.Address
+            if ($MaxBodyBytes -gt 0 -and $ctx.Request.ContentLength64 -gt $MaxBodyBytes) {
+                $bytes = [System.Text.Encoding]::UTF8.GetBytes('payload too large')
+                $ctx.Response.StatusCode = 413
+                $ctx.Response.ContentType = 'text/plain'
+                $ctx.Response.Headers['Cache-Control'] = 'no-store'
+                $ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+                $ctx.Response.Close()
+                continue
+            }
+            $body = New-Object System.IO.StreamReader($ctx.Request.InputStream).ReadToEnd()
+            $result = Invoke-ApiRoute -Method $ctx.Request.HttpMethod -Path $ctx.Request.Url.AbsolutePath -Body $body -Authorization $auth -RequireAuth:$RequireAuth -MaxBodyBytes $MaxBodyBytes -RateLimitPerMinute $RateLimitPerMinute -RateKey $rateKey
             $status = 200
             $text = 'not found'
             if ($result -is [pscustomobject] -and ($result.PSObject.Properties.Name -contains 'StatusCode')) {
@@ -145,7 +192,7 @@ function Start-ApiServer {
             $ctx.Response.Close()
         }
         $listener.Stop()
-    } -ArgumentList $prefix, $modulePath, $stopFile, $configJson, [bool]$RequireAuth
+    } -ArgumentList $prefix, $modulePath, $stopFile, $configJson, [bool]$RequireAuth, [int]$MaxBodyBytes, [int]$RateLimitPerMinute
 
     $ready = $false
     for ($i = 0; $i -lt 30; $i++) {
@@ -193,4 +240,4 @@ function Get-OpenApiSpec {
     }
 }
 
-Export-ModuleMember -Function @('Register-ApiRoute', 'Get-ApiRoutes', 'Clear-ApiRoutes', 'Import-ApiRoutesFromConfig', 'Invoke-ApiRoute', 'Test-ApiAuthorized', 'Test-ApiConstantTimeEquals', 'Start-ApiServer', 'Stop-ApiServer', 'Get-OpenApiSpec')
+Export-ModuleMember -Function @('Register-ApiRoute', 'Get-ApiRoutes', 'Clear-ApiRoutes', 'Import-ApiRoutesFromConfig', 'Invoke-ApiRoute', 'Test-ApiAuthorized', 'Test-ApiConstantTimeEquals', 'Test-ApiRateLimit', 'Start-ApiServer', 'Stop-ApiServer', 'Get-OpenApiSpec')

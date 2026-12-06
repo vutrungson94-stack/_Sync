@@ -221,7 +221,7 @@ jobs:
       - name: Run ProcessMetrics tests
         shell: pwsh
         run: |
-          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults -IncludeTests ProcessMetrics.Tests.ps1
+          & pwsh -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ./Run-Tests.ps1 -OutputPath ./TestResults -IncludeTests ProcessMetrics.Tests.ps1,ProcessMetrics.NewMetrics.Tests.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload test results
@@ -359,7 +359,7 @@ jobs:
         run: |
           $root = (Get-Item -LiteralPath $env:GITHUB_WORKSPACE).FullName
           & pwsh -NoProfile -NonInteractive -File (Join-Path $root 'Run-Tests.ps1') `
-            -Shard ${{ matrix.shard }} -ShardCount 24 -Coverage `
+            -Shard ${{ matrix.shard }} -ShardCount 24 -Coverage -ExcludeTests ProcessMetrics.NewMetrics.Tests.ps1 `
             -CoverageOutputPath (Join-Path $root ('coverage-shard-${{ matrix.shard }}.xml'))
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
