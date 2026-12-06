@@ -93,6 +93,10 @@ if (Test-Path $mocksPath) {
 if (-not (Get-Variable -Name GSync -Scope Global -ErrorAction SilentlyContinue)) {
     $global:GSync = [PSCustomObject]@{ No = $false; Yes = $false; NonInteractive = $true }
 }
+if (-not (Get-Variable -Name tmp -Scope Global -ErrorAction SilentlyContinue)) {
+    $global:tmp = Join-Path ([System.IO.Path]::GetTempPath()) 'gsync-runner-tmp'
+    New-Item -ItemType Directory -Path $global:tmp -Force | Out-Null
+}
 
 if (-not (Get-Module Pester -ListAvailable)) {
     Write-Host (Get-LocaleMessage -Key 'gsync.msg.test.pesterMissing') -ForegroundColor Red
